@@ -6,7 +6,7 @@ Project guidance for AI agents. This file routes; detailed content lives in the 
 
 1. [REQUIREMENTS.md](REQUIREMENTS.md) — what must be true. Check a box only when implemented and verified.
 2. [ARCHITECTURE.md](ARCHITECTURE.md) — current architecture summary and open decisions.
-3. [README.md#decisions](README.md#decisions) — the decision index. ADRs are the source of truth.
+3. [ADR/README.md](ADR/README.md) — the decision index. ADRs are the source of truth.
 4. [.claude/commands/create-c4.md](.claude/commands/create-c4.md) — the canonical C4 drawing standard, naming, and review gates. The drawing index is the C4 table in [README.md](README.md).
 
 ## Rules

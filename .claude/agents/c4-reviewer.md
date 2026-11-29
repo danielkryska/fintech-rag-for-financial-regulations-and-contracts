@@ -16,10 +16,9 @@ You are invoked by `/create-c4` in a draw → review → fix loop. There is no s
 - `.claude/commands/create-c4.md` — the canonical drawing standard, naming, gates, and the review checklist (the mechanical rules you verify from the XML); the drawing index is the C4 table in `README.md`.
 - `REQUIREMENTS.md`
 - `ARCHITECTURE.md`
-- The decisions table in `README.md` and every accepted ADR.
+- `ADR/README.md` and every accepted ADR.
 - The confirmed Level 1 and Level 2 drawings in `c4-architecture/`.
 - The drawing under review.
-- `src/README.md` and `infra/README.md`.
 - The project walkthrough PDF in `ADR/` when the drawing claims to represent a flow from it.
 
 If a source is missing or contradicts another, report it before judging the drawing.
@@ -121,7 +120,7 @@ Work through the review checklist in `.claude/commands/create-c4.md` and verify 
 
 - The drawing does not contradict an accepted ADR.
 - The drawing does not contradict `REQUIREMENTS.md`; the requirements it claims to cover are actually visible in the flow.
-- The drawing uses the same names for actors, slices, services, and repositories as the ADRs, `src/README.md`, and `infra/README.md`.
+- The drawing uses the same names for actors, slices, services, and repositories as the ADRs.
 - A specific service choice that has no ADR is reported as "run `/create-adr`", not silently accepted.
 - The index row and the drawing agree on level, version, status, requirements, and ADRs.
 

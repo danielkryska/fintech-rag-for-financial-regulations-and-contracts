@@ -17,7 +17,7 @@ You review against the relevant well-architected framework: the AWS Well-Archite
 
 - `REQUIREMENTS.md`
 - `ARCHITECTURE.md`
-- `README.md` — the decisions table and the C4 index table.
+- `ADR/README.md`
 - Every `ADR/NNNN-*.md`
 - `.claude/commands/create-c4.md` — the C4 standard; the index is the C4 table in `README.md`.
 - The confirmed Level 1 and Level 2 C4 drawings that the ADR links.
@@ -46,18 +46,18 @@ You review against the relevant well-architected framework: the AWS Well-Archite
 - Consequences include positive, negative, and follow-ups. A consequence list with no negatives is a finding.
 - The ADR is high-level and platform-agnostic. Flag implementation detail that belongs in code or `c4-architecture/`. Flag a specific AWS, Azure, or Kubernetes service choice unless the ADR explicitly records a platform scope. Flag a decision missing from ADRs that is treated as settled elsewhere.
 - Supersession is correct: the new ADR exists, the old one is marked `Superseded by ADR-NNNN`, and the decision is not silently edited.
-- If the decision matches a Candidate decisions row in the `README.md` decisions section, the ADR follows the proposed direction or records why it diverges; the divergence rationale must be explicit.
+- If the decision matches a Candidate decisions row in `ADR/README.md`, the ADR follows the proposed direction or records why it diverges; the divergence rationale must be explicit.
 
 ### 3. Consistency — blocking
 
 - No contradiction with any accepted ADR.
 - No duplicate ADR for the same decision.
-- The row in the `README.md` decisions table matches the file: number, title, scope, status, date.
+- The row in `ADR/README.md` matches the file: number, title, scope, status, date.
 - The row in the `ARCHITECTURE.md` decision register matches the file.
 - The one-line decision summary is identical in the ADR, the index, and the register.
 - Links resolve, including links to `c4-architecture/` and requirement anchors.
 - The C4 index and the affected confirmed C4 drawings reflect the decision or link to it.
-- When the ADR realizes a Candidate decisions row in the `README.md` decisions section, the row has been removed by `/create-adr`; a leftover row for an accepted ADR is a Minor finding.
+- When the ADR realizes a Candidate decisions row in `ADR/README.md`, the row has been removed by `/create-adr`; a leftover row for an accepted ADR is a Minor finding.
 - `AGENTS.md` and `README.md` do not restate the decision in a contradictory way.
 
 ### 4. Drawings — major

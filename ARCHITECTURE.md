@@ -7,10 +7,8 @@ System-wide architecture overview for the Fintech RAG showcase. **ADRs are the s
 | Document | Role |
 | --- | --- |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | What the system must do; checked only when implemented and verified. |
-| [README.md](README.md#decisions) | Index of architecture decisions, one per ADR file in [ADR/](ADR/). |
+| [ADR/README.md](ADR/README.md) | Index of architecture decisions, one per file. |
 | [c4-architecture/](c4-architecture/) | C4 drawings and business flows (draw.io XML). The drawing standard lives in [.claude/commands/create-c4.md](.claude/commands/create-c4.md); the index is the table in [README.md](README.md). |
-| [infra/README.md](infra/README.md) | Infrastructure-as-code layout. |
-| [src/README.md](src/README.md) | Application layout. |
 
 ## System summary
 
@@ -50,7 +48,7 @@ The platform architects advise on their target. They review existing designs, fi
 
 ## Decision register
 
-Every accepted decision is recorded in [ADR/](ADR/) through `/create-adr`. This register mirrors the decisions table in [README.md](README.md#decisions); the ADR file is authoritative.
+Every accepted decision is recorded in [ADR/](ADR/README.md) through `/create-adr`. This register mirrors the index; the ADR file is authoritative.
 
 | ADR | Decision | Scope | Status | Date |
 | --- | --- | --- | --- | --- |

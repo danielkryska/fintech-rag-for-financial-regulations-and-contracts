@@ -38,7 +38,7 @@ test -d c4-architecture && test ! -d ARCHITECTURE
 2. `ARCHITECTURE.md` — the summary and register.
 3. `REQUIREMENTS.md` — what must be true.
 4. `.claude/commands/create-c4.md` — the canonical C4 drawing standard.
-5. `README.md` — landing page, the decisions table, and the C4 index table.
+5. `README.md` — landing page and the C4 index table.
 6. Subfolder READMEs — local layout and scope.
 
 `AGENTS.md` and `CLAUDE.md` only route; they must not contain rules that contradict the documents above.
@@ -49,10 +49,10 @@ If two sources disagree, the ADR wins and the lower source is corrected. If the 
 
 | ID | Check |
 | --- | --- |
-| DOC-01 | `README.md` is a landing page: no repository layout tree, no requirement list. It holds the decisions table (`## Decisions`, before the C4 section) and the C4 index table, and links to `REQUIREMENTS.md`, `ARCHITECTURE.md`, and `c4-architecture/`. |
+| DOC-01 | `README.md` is a landing page: no repository layout tree, no requirement list, no architecture decisions. It links to `ADR/README.md`, `REQUIREMENTS.md`, and `c4-architecture/`. |
 | DOC-02 | `REQUIREMENTS.md` uses `- [ ]` / `- [x]` checkboxes, IDs are unique and sequential, no service or library prescriptions, and no box is checked without implementation evidence. |
 | DOC-03 | `ARCHITECTURE.md` register has one row per ADR and no stale rows. Number, one-line decision, scope, status, and date match the ADR files. No decision appears that is not in an ADR. Open decisions are labelled Open. |
-| DOC-04 | The `README.md` decisions table has one row per ADR file and no stale rows. Columns are Nr, Title, Context, Decided, and Source file; Context and Decided stay high-level (at most ~150 words per cell). Rows are sorted by number. Status, scope, date, deciders, and contributor live in the ADR files. A Candidate decisions table, if present, is a backlog, not the index: candidate rows are not ADR rows and are not synced from ADR files. |
+| DOC-04 | `ADR/README.md` holds the decisions table with one row per ADR file and no stale rows. Columns are Nr, Title, Context, Decided, and Source file; Context and Decided stay high-level (at most ~150 words per cell). Rows are sorted by number. Status, scope, date, deciders, and contributor live in the ADR files. A Candidate decisions table, if present, is a backlog, not the index: candidate rows are not ADR rows and are not synced from ADR files. |
 | DOC-05 | ADR filenames match `NNNN-kebab-title.md`; numbers are unique, four digits, and sequential without unexplained gaps; required header fields (Status, Date, Deciders, Contributor, Scope, Related) and sections (Context, Options considered, Decision, Well-architected assessment, Simplification check, Consequences) exist; status and scope values are valid; dates are ISO. |
 | DOC-06 | ADRs are high-level and platform-agnostic: flag implementation detail, a specific AWS/Azure/Kubernetes service choice in a high-level ADR, missing alternatives, missing negatives in Consequences, an assessment that ignores security, reliability, or cost, missing simplification, or a settled decision recorded outside an ADR. Implementation detail belongs in code or `c4-architecture/`. |
 | DOC-07 | Every referenced `.drawio`, `.xml`, or `.png` exists. ADR sketches use `NNNN-<drawing-name>.xml` and `.png`; every PNG has its XML source; no claimed render is missing; inline XML is a complete `<mxfile>` in a fenced `xml` block. C4 files are complete `<mxfile>` documents with one `<diagram>` page. |
@@ -76,7 +76,7 @@ Self-scan note: this command file quotes the stale folder name and prohibited na
 
 Safe to fix without asking, in `fix` mode:
 
-- Sync the `README.md` decisions table and the `ARCHITECTURE.md` register from the ADR files.
+- Sync `ADR/README.md` and the `ARCHITECTURE.md` register from the ADR files.
 - Sync the C4 index table in `README.md` from the XML files and their title blocks.
 - Fix a broken relative link when the target is unambiguous.
 - Sort tables by ADR number or by C4 level and version; normalize dates to ISO; normalize status and scope values.
@@ -100,12 +100,12 @@ Never:
 - Fabricate a PNG or claim a render exists.
 - Create `ADR/template.md`.
 - Create, supersede, or deprecate an ADR. That belongs to `/create-adr`.
-- Add or remove a row in the Candidate decisions table in `README.md`. Rows leave only when `/create-adr` realizes them as ADRs.
+- Add or remove a row in the Candidate decisions table in `ADR/README.md`. Rows leave only when `/create-adr` realizes them as ADRs.
 - Draw or edit a C4 diagram. That belongs to `/create-c4` and the platform architects.
 
 ## 5. Sync the indexes
 
-For each ADR file, extract the title, status, scope, date, deciders, contributor, and the one-line decision. Ensure both the `README.md` decisions table and the `ARCHITECTURE.md` decision register have the row. When an ADR is `Superseded by ADR-NNNN`, keep the row and show the status. Remove only rows whose ADR file no longer exists, after confirming the deletion was intentional.
+For each ADR file, extract the title, status, scope, date, deciders, contributor, and the one-line decision. Ensure both `ADR/README.md` and the `ARCHITECTURE.md` decision register have the row. When an ADR is `Superseded by ADR-NNNN`, keep the row and show the status. Remove only rows whose ADR file no longer exists, after confirming the deletion was intentional.
 
 For each `c4-architecture/*.drawio`, extract the level and version from the filename, and the level, drawing name, version, status, requirements, and ADRs from the title block. Ensure the C4 index table in `README.md` has exactly one current row per drawing. Superseded versions are removed from the folder after the newer version is committed (git history keeps them). Do not change a `Confirmed` status without explicit user approval.
 
