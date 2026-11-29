@@ -54,8 +54,7 @@ Every accepted decision is recorded in [ADR/](ADR/README.md) through `/create-ad
 
 | ADR | Decision | Scope | Status | Date |
 | --- | --- | --- | --- | --- |
-
-_No decisions yet. Run `/create-adr` to start._
+| 0001 | LLM hosting and selection for answer generation | Cross-cutting | Proposed | 2026-11-29 |
 
 ## Open decisions
 
