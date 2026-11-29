@@ -17,7 +17,7 @@ Read in this order:
 2. `ARCHITECTURE.md` — current summary, open decisions, and the well-architected lens.
 3. `ADR/README.md` and every `ADR/NNNN-*.md` — the decisions you must design within.
 4. `.claude/commands/create-c4.md` — the C4 standard and the Level 3 checklist.
-5. The confirmed Level 1 and Level 2 drawings in `c4-architecture/`.
+5. The confirmed Level 1 and Level 2 drawings in `architecture/c4/`.
 
 If these are missing or contradict each other, report it and stop before writing anything.
 
@@ -67,7 +67,7 @@ Read the confirmed Level 1 and Level 2 XML, the accepted ADRs, and the standard 
 
 For each drawing:
 
-- Draw one confirmed Level 2 slice for Azure. File: `c4-architecture/lvl3_v<K>_azure_<drawing_name>.drawio`; use the confirmed Level 2 slice name as the drawing name.
+- Draw one confirmed Level 2 slice for Azure. File: `architecture/azure/lvl3_v<K>_azure_<drawing_name>.drawio`; use the confirmed Level 2 slice name as the drawing name.
 - Follow the standard: draw.io XML, one `<diagram>` page, the three bands (Representation on top, Business logic in the middle, Repository on the bottom), no line crossings, every edge labelled with `[protocol] action`, queues/streams/brokers on edges and never as boxes, and bullet points inside business blocks.
 - Overlay the full Azure topology: region and availability zones, VNet and CIDR, public/private/isolated subnets, route tables/UDR, internet egress, NAT Gateway, private endpoints, VNet peering/hub, NSGs and rules, Application Gateway/Front Door/API Management, WAF, DNS and certificates, Entra ID managed identities and RBAC, Key Vault, compute and autoscaling, model endpoints, data stores, backup and geo-replication, Azure Monitor/Log Analytics and audit export, and every egress path. Nothing is skipped; if an item is not applicable, add a note.
 - Map every Level 2 element to an Azure component. Return the mapping matrix; a Level 2 element that does not map needs a recorded reason.

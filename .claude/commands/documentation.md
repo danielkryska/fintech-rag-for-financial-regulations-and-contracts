@@ -22,14 +22,14 @@ git ls-files --others --exclude-standard '*.md'
 Read every file. Also inventory drawing assets:
 
 ```bash
-git ls-files 'ADR/*.xml' 'ADR/*.png' 'c4-architecture/*.drawio' 'c4-architecture/*.png'
-git ls-files --others --exclude-standard 'ADR/*.xml' 'ADR/*.png' 'c4-architecture/*.drawio' 'c4-architecture/*.png'
+git ls-files 'ADR/*.xml' 'ADR/*.png' 'architecture/**/*.drawio' 'architecture/**/*.png'
+git ls-files --others --exclude-standard 'ADR/*.xml' 'ADR/*.png' 'architecture/**/*.drawio' 'architecture/**/*.png'
 ```
 
 Confirm the folder move:
 
 ```bash
-test -d c4-architecture && test ! -d ARCHITECTURE
+test -d architecture && test ! -d c4-architecture && test ! -d ARCHITECTURE
 ```
 
 ## 2. Precedence when documents disagree
@@ -49,26 +49,26 @@ If two sources disagree, the ADR wins and the lower source is corrected. If the 
 
 | ID | Check |
 | --- | --- |
-| DOC-01 | `README.md` is a landing page: no repository layout tree, no requirement list, no architecture decisions. It links to `ADR/README.md`, `REQUIREMENTS.md`, and `c4-architecture/`. |
+| DOC-01 | `README.md` is a landing page: no repository layout tree, no requirement list, no architecture decisions. It links to `ADR/README.md`, `REQUIREMENTS.md`, and `architecture/`. |
 | DOC-02 | `REQUIREMENTS.md` uses `- [ ]` / `- [x]` checkboxes, IDs are unique and sequential, no service or library prescriptions, and no box is checked without implementation evidence. |
 | DOC-03 | `ARCHITECTURE.md` register has one row per ADR and no stale rows. Number, one-line decision, scope, status, and date match the ADR files. No decision appears that is not in an ADR. Open decisions are labelled Open. |
 | DOC-04 | `ADR/README.md` holds the decisions table with one row per ADR file and no stale rows. Columns are Nr, Title, Context, Decided, and Source file; Context and Decided stay high-level (at most ~150 words per cell). Rows are sorted by number. Status, scope, date, deciders, and contributor live in the ADR files. A Candidate decisions table, if present, is a backlog, not the index: candidate rows are not ADR rows and are not synced from ADR files. |
 | DOC-05 | ADR filenames match `NNNN-kebab-title.md`; numbers are unique, four digits, and sequential without unexplained gaps; required header fields (Status, Date, Deciders, Contributor, Scope, Related) and sections (Context, Options considered, Decision, Well-architected assessment, Simplification check, Consequences) exist; status and scope values are valid; dates are ISO. |
-| DOC-06 | ADRs are high-level and platform-agnostic: flag implementation detail, a specific AWS/Azure/Kubernetes service choice in a high-level ADR, missing alternatives, missing negatives in Consequences, an assessment that ignores security, reliability, or cost, missing simplification, or a settled decision recorded outside an ADR. Implementation detail belongs in code or `c4-architecture/`. |
+| DOC-06 | ADRs are high-level and platform-agnostic: flag implementation detail, a specific AWS/Azure/Kubernetes service choice in a high-level ADR, missing alternatives, missing negatives in Consequences, an assessment that ignores security, reliability, or cost, missing simplification, or a settled decision recorded outside an ADR. Implementation detail belongs in code or the C4 drawings in `architecture/`. |
 | DOC-07 | Every referenced `.drawio`, `.xml`, or `.png` exists. ADR sketches use `NNNN-<drawing-name>.xml` and `.png`; every PNG has its XML source; no claimed render is missing; inline XML is a complete `<mxfile>` in a fenced `xml` block. C4 files are complete `<mxfile>` documents with one `<diagram>` page. |
 | DOC-08 | Every relative Markdown link resolves, case-sensitively, including anchors when the anchor target is checkable. |
-| DOC-09 | Terminology is consistent: the drawing folder is `c4-architecture/`; there is no `ARCHITECTURE/` folder and no link to one; "C4" is uppercase; "draw.io" is spelled consistently; Level 3 technology tokens in filenames are lowercase (`aws`, `azure`, `k8s`); no stale `kubernetes/` path or `template.md` reference. |
+| DOC-09 | Terminology is consistent: drawings live in `architecture/` (system-wide in `architecture/c4/`, platform-specific in `architecture/<aws\|azure\|k8s>/`); there is no `c4-architecture/` or `ARCHITECTURE/` folder and no link to one; "C4" is uppercase; "draw.io" is spelled consistently; Level 3 technology tokens in filenames are lowercase (`aws`, `azure`, `k8s`); no stale `kubernetes/` path or `template.md` reference. |
 | DOC-10 | `CLAUDE.md` imports `AGENTS.md`; `AGENTS.md` stays thin, routes to canonical documents, directs ADR creation to `/create-adr`, directs C4 creation to `/create-c4`, and neither duplicates nor contradicts the canonical documents. |
 | DOC-11 | No secrets, credentials, tokens, account IDs, or real personal data. Synthetic data only. |
 | DOC-12 | The canonical ADR template lives in `.claude/commands/create-adr.md`; ADR files use its fields and sections. The platform agents must not contain a competing template, and `ADR/template.md` must not exist. The canonical C4 standard lives in `.claude/commands/create-c4.md`; agents and commands must not contain a competing drawing standard. |
-| DOC-13 | `c4-architecture/` exists and holds the current C4 drawings (XML sources with their PNG renders) plus the walkthrough PDF; `ARCHITECTURE/` does not exist. The C4 index is the table in `README.md` with one row per C4 drawing file and no stale rows. |
+| DOC-13 | `architecture/` exists and holds the current drawings: system-wide C4 XML sources with their PNG renders and the walkthrough PDF under `architecture/c4/`, platform drawings under `architecture/<aws\|azure\|k8s>/`; `c4-architecture/` and `ARCHITECTURE/` do not exist. The C4 index is the table in `README.md` with one row per C4 drawing file and no stale rows. |
 | DOC-14 | Requirement IDs cited by ADRs exist. A requirement affected by a decision is referenced; no ADR cites a nonexistent ID. |
 | DOC-15 | Each ADR's `## Well-architected assessment` covers operational excellence, security, reliability, performance efficiency, cost optimization, and sustainability. Each row has an impact and evidence, or an explicit `N/A` reason. `## Simplification check` names removed, merged, or deferred components and the simplest viable option. Material gaps are in Consequences → Follow-ups with severity and owner. |
 | DOC-16 | The platform agent files own only C4 Level 3 drawings for their target. They reference `/create-adr` for high-level decisions and `/create-c4` plus `.claude/commands/create-c4.md` for the C4 process. They do not own Levels 1 or 2, do not contain an ADR template, and do not contain a competing drawing standard. |
 | DOC-17 | `.claude/commands/create-adr.md` exists and contains the platform-agnostic scope gate, the ADR template, and the review/fix loop with `adr-reviewer` that asks which findings to fix and repeats until no Blocking or Major findings remain. |
 | DOC-18 | `.claude/commands/create-c4.md` exists and contains the draw → review → fix → user confirmation gate, the level sequence, and the Level 3 handoff. `.claude/agents/c4-reviewer.md` exists, is read-only, blocks confirmation on Blocking or Major findings, and performs the mechanical checks from the review checklist in `.claude/commands/create-c4.md` (there is no static validator). |
 | DOC-19 | C4 naming and versioning: Level 1 files match `lvl1_v<K>_<drawing_name>.drawio` and Level 2 files match `step<K>_lvl2_v<N>_<drawing_name>.drawio`; Level 3 files match `lvl3_v<K>_<aws\|azure\|k8s>_<drawing_name>.drawio`; version numbers are not reused; confirmed versions are not overwritten; the index row matches the file's level, version, drawing name, and status. |
-| DOC-20 | Every `c4-architecture/*.drawio` is well-formed XML with one `<diagram>` page, and the mechanical rules of the review checklist in `.claude/commands/create-c4.md` hold (naming, ids, title block, colours, shapes, type tags, edge directions, no crossings or overlaps), or the Blocking findings are reported for `/create-c4` to fix. The semantic review belongs to `c4-reviewer`; this pass checks presence, naming, indexing, and mechanical well-formedness. |
+| DOC-20 | Every `architecture/**/*.drawio` is well-formed XML with one `<diagram>` page, and the mechanical rules of the review checklist in `.claude/commands/create-c4.md` hold (naming, ids, title block, colours, shapes, type tags, edge directions, no crossings or overlaps), or the Blocking findings are reported for `/create-c4` to fix. The semantic review belongs to `c4-reviewer`; this pass checks presence, naming, indexing, and mechanical well-formedness. |
 
 Self-scan note: this command file quotes the stale folder name and prohibited names. When applying DOC-09 and DOC-12, treat those occurrences as instructions, not content; do not flag this file for them.
 
@@ -80,7 +80,7 @@ Safe to fix without asking, in `fix` mode:
 - Sync the C4 index table in `README.md` from the XML files and their title blocks.
 - Fix a broken relative link when the target is unambiguous.
 - Sort tables by ADR number or by C4 level and version; normalize dates to ISO; normalize status and scope values.
-- Fix stale terminology and folder names (`ARCHITECTURE/` to `c4-architecture/`, `kubernetes/` to `k8s/`).
+- Fix stale terminology and folder names (`c4-architecture/` or `ARCHITECTURE/` to `architecture/`, `kubernetes/` to `k8s/`).
 - Add missing canonical-document links to a README.
 - Fix the ADR index or C4 index heading levels or table headers.
 
@@ -107,11 +107,11 @@ Never:
 
 For each ADR file, extract the title, status, scope, date, deciders, contributor, and the one-line decision. Ensure both `ADR/README.md` and the `ARCHITECTURE.md` decision register have the row. When an ADR is `Superseded by ADR-NNNN`, keep the row and show the status. Remove only rows whose ADR file no longer exists, after confirming the deletion was intentional.
 
-For each `c4-architecture/*.drawio`, extract the level and version from the filename, and the level, drawing name, version, status, requirements, and ADRs from the title block. Ensure the C4 index table in `README.md` has exactly one current row per drawing. Superseded versions are removed from the folder after the newer version is committed (git history keeps them). Do not change a `Confirmed` status without explicit user approval.
+For each `architecture/**/*.drawio`, extract the level and version from the filename, and the level, drawing name, version, status, requirements, and ADRs from the title block. Ensure the C4 index table in `README.md` has exactly one current row per drawing. Superseded versions are removed from the folder after the newer version is committed (git history keeps them). Do not change a `Confirmed` status without explicit user approval.
 
 ## 6. Run the mechanical C4 check
 
-For each `c4-architecture/*.drawio`, go through the review checklist in `.claude/commands/create-c4.md` by hand: parse the XML, check the file naming, one `<mxfile>`/one `<diagram>`, unique cell ids, edge endpoints and waypoints, title block, Level 1 ids/order/shapes/colours/type tags/edge directions/line styles/legend, Level 2/3 bands, `[technology]` and `[protocol]` tags, business bullets, vendor leakage, queue-on-edge, orphan boxes, overlaps, crossings, and edges through boxes.
+For each `architecture/**/*.drawio`, go through the review checklist in `.claude/commands/create-c4.md` by hand: parse the XML, check the file naming, one `<mxfile>`/one `<diagram>`, unique cell ids, edge endpoints and waypoints, title block, Level 1 ids/order/shapes/colours/type tags/edge directions/line styles/legend, Level 2/3 bands, `[technology]` and `[protocol]` tags, business bullets, vendor leakage, queue-on-edge, orphan boxes, overlaps, crossings, and edges through boxes.
 
 Report Blocking findings as DOC-20. Report Major findings for `/create-c4` and `c4-reviewer` to resolve; this pass does not waive them. If there are no C4 drawing files yet, state that the check is not applicable.
 

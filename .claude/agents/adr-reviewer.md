@@ -44,7 +44,7 @@ You review against the relevant well-architected framework: the AWS Well-Archite
 - Cost, operational burden, lock-in, residency, and failure modes are addressed for a cloud or SaaS decision.
 - The decision is unambiguous and actionable, includes rationale, and states what would reverse it.
 - Consequences include positive, negative, and follow-ups. A consequence list with no negatives is a finding.
-- The ADR is high-level and platform-agnostic. Flag implementation detail that belongs in code or `c4-architecture/`. Flag a specific AWS, Azure, or Kubernetes service choice unless the ADR explicitly records a platform scope. Flag a decision missing from ADRs that is treated as settled elsewhere.
+- The ADR is high-level and platform-agnostic. Flag implementation detail that belongs in code or the C4 drawings in `architecture/`. Flag a specific AWS, Azure, or Kubernetes service choice unless the ADR explicitly records a platform scope. Flag a decision missing from ADRs that is treated as settled elsewhere.
 - Supersession is correct: the new ADR exists, the old one is marked `Superseded by ADR-NNNN`, and the decision is not silently edited.
 - If the decision matches a Candidate decisions row in `ADR/README.md`, the ADR follows the proposed direction or records why it diverges; the divergence rationale must be explicit.
 
@@ -55,15 +55,15 @@ You review against the relevant well-architected framework: the AWS Well-Archite
 - The row in `ADR/README.md` matches the file: number, title, scope, status, date.
 - The row in the `ARCHITECTURE.md` decision register matches the file.
 - The one-line decision summary is identical in the ADR, the index, and the register.
-- Links resolve, including links to `c4-architecture/` and requirement anchors.
+- Links resolve, including links to `architecture/` and requirement anchors.
 - The C4 index and the affected confirmed C4 drawings reflect the decision or link to it.
 - When the ADR realizes a Candidate decisions row in `ADR/README.md`, the row has been removed by `/create-adr`; a leftover row for an accepted ADR is a Minor finding.
 - `AGENTS.md` and `README.md` do not restate the decision in a contradictory way.
 
 ### 4. Drawings — major
 
-- A high-level, system-wide ADR links the confirmed C4 Level 1 or Level 2 drawing in `c4-architecture/` that explains it, or names the drawing `/create-c4` must create and records why it does not exist yet.
-- C4 XML embedded in an ADR is a finding: C4 drawings live in `c4-architecture/` and are owned by `/create-c4`.
+- A high-level, system-wide ADR links the confirmed C4 Level 1 or Level 2 drawing in `architecture/c4/` that explains it, or names the drawing `/create-c4` must create and records why it does not exist yet.
+- C4 XML embedded in an ADR is a finding: C4 drawings live in `architecture/` and are owned by `/create-c4`.
 - The linked C4 file exists, matches the naming pattern (`lvl1_v<K>_...`, `step<K>_lvl2_v<N>_...`, `lvl3_v<K>_<technology>_...`), and its index row matches the file.
 - A non-C4 sidecar sketch is named `NNNN-<drawing-name>.xml`, is linked from the ADR, and is a complete `<mxfile>` if inline. A render `NNNN-<drawing-name>.png` exists if the ADR claims one. No PNG without its XML source, and no claimed render that does not exist.
 - The drawing matches the decision and does not contradict the text. Geometry, band layout, and line crossings are reviewed by `c4-reviewer`, not here.

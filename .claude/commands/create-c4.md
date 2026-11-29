@@ -16,7 +16,7 @@ You own one C4 drawing at a time and the gate around it: **draw → review → f
 - `ARCHITECTURE.md`
 - `ADR/README.md` and every accepted ADR.
 - The project walkthrough PDF in `ADR/`, including its hand-drawn flows. If the PDF has no text layer, render its pages to images first (for example with PyMuPDF `page.get_pixmap()` at 140–260 DPI, rotating landscape pages), then read the images.
-- Every existing `c4-architecture/*.drawio` and the index table in `README.md`.
+- Every existing `architecture/**/*.drawio` and the index table in `README.md`.
 
 If documents disagree, the ADR wins. Report the conflict before drawing.
 
@@ -61,7 +61,7 @@ Rules:
 - No line crossings. Use the ids `actor-<name>`, `system`, and `ext-<name>`.
 - If an actor or external system is genuinely ambiguous, ask the user with `AskUserQuestion`. Otherwise proceed.
 
-File: `c4-architecture/lvl1_v<K>_system_context.drawio` (or a more specific drawing name if the scope is narrower).
+File: `architecture/c4/lvl1_v<K>_system_context.drawio` (or a more specific drawing name if the scope is narrower).
 
 ## 4. Level 2 — business-flow slices
 
@@ -74,7 +74,7 @@ The current map is four steps: step 1 document ingestion, step 2 embed and index
 
 Ask the user to confirm the slice map. Then, for each slice:
 
-1. Draw `c4-architecture/step<K>_lvl2_v<N>_<slice>.drawio`, where K is the slice step number.
+1. Draw `architecture/c4/step<K>_lvl2_v<N>_<slice>.drawio`, where K is the slice step number.
 2. Structure: one outer container box (`sys-container`) named after the system — light blue `#DAE8FC`, thick border, like the Level 1 black box. Inside it, three groups with dashed lines and no fill: **Web app UI** (`grp-ui`) on top, **Backend** (`grp-backend`) in the middle, **Repositories (DBs)** (`grp-repos`) at the bottom. Actors above the block; external systems below it.
 3. Box labels: bold module name on the first line, bullet points of what the block does or keeps, and the generic technology type in brackets on the last line: `[web ui]`, `[worker]`, `[service]`, `[object storage]`, `[vector db]`, `[audit store]`.
 4. Edge labels are two lines: the action on the first line, the protocol on the second (`POST /documents` newline `[http]`). Sync and async use solid vs dashed lines, explained in a legend.
@@ -101,13 +101,13 @@ Follow the XML skeleton below.
 
 ### File conventions
 
-- Drawings live in `c4-architecture/` — the only architecture drawing folder. There is no `ARCHITECTURE/` folder.
+- Drawings live in `architecture/`: system-wide Levels 1 and 2 in `architecture/c4/`, platform Level 3 in `architecture/<technology>/` (`aws`, `azure`, `k8s`). No other drawing folder exists (no `c4-architecture/`, no `ARCHITECTURE/`).
 - Level 1: `lvl1_v<K>_<drawing_name>.drawio`. Level 2: `step<K>_lvl2_v<N>_<drawing_name>.drawio`, where K is the slice step (1 = document ingestion, 2 = embed and index, 3 = retrieve and generate, 4 = evaluate and monitor). Level 3: `lvl3_v<K>_<technology>_<drawing_name>.drawio`, technology `aws`, `azure`, or `k8s`.
 - `<drawing_name>` is lowercase snake_case. One drawing per file, one `<diagram>` page per file.
 - The XML is the source of truth. A PNG is optional; never commit a PNG without its XML, and never claim a render that does not exist.
 - Versions are never overwritten once confirmed. A material change creates a new version file; the index marks the old row `Superseded by <file>`.
 - Status values: `Draft`, `In review`, `Confirmed`, `Superseded by <file>`.
-- Only the latest version of each drawing stays in `c4-architecture/`; superseded iterations are deleted after the newer version is committed (git history keeps them).
+- Only the latest version of each drawing stays in its `architecture/` folder; superseded iterations are deleted after the newer version is committed (git history keeps them).
 
 ### XML skeleton
 
@@ -182,7 +182,7 @@ After the review is clean:
 The C4 index is the "C4 architecture" table in `README.md`:
 
 - One row per current drawing: title (level, step, version), description, and file URL.
-- Only the latest version of each drawing stays in `c4-architecture/`; when a new version replaces an old one, replace the row (git history keeps the old file).
+- Only the latest version of each drawing stays in its `architecture/` folder; when a new version replaces an old one, replace the row (git history keeps the old file).
 - Do not invent rows for drawings that do not exist.
 - Do not mark a drawing `Confirmed` without the user's explicit approval.
 
@@ -195,7 +195,7 @@ The C4 index is the "C4 architecture" table in `README.md`:
 ## 11. Level 3 handoff
 
 - Invoke `architect-aws`, `architect-azure`, or `architect-k8s` with: the confirmed Level 1 and Level 2 files, the accepted ADRs, this standard, the target slice, and the Level 3 completeness checklist below.
-- The architect writes `c4-architecture/lvl3_v<K>_<technology>_<slice>.drawio` and returns the Level 2 → Level 3 mapping, checklist coverage, and open decisions.
+- The architect writes `architecture/<technology>/lvl3_v<K>_<technology>_<slice>.drawio` and returns the Level 2 → Level 3 mapping, checklist coverage, and open decisions.
 - Check the review checklist in section 6, then run `c4-reviewer`, the fix loop, and the same user confirmation gate.
 - The platform architect does not mark the drawing confirmed.
 - If the architect finds a missing high-level decision, route it to `/create-adr`; do not invent it.

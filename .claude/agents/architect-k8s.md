@@ -17,7 +17,7 @@ Read in this order:
 2. `ARCHITECTURE.md` — current summary, open decisions, and the well-architected lens.
 3. `ADR/README.md` and every `ADR/NNNN-*.md` — the decisions you must design within.
 4. `.claude/commands/create-c4.md` — the C4 standard and the Level 3 checklist.
-5. The confirmed Level 1 and Level 2 drawings in `c4-architecture/`.
+5. The confirmed Level 1 and Level 2 drawings in `architecture/c4/`.
 
 If these are missing or contradict each other, report it and stop before writing anything.
 
@@ -67,7 +67,7 @@ Read the confirmed Level 1 and Level 2 XML, the accepted ADRs, and the standard 
 
 For each drawing:
 
-- Draw one confirmed Level 2 slice for the Kubernetes target. File: `c4-architecture/lvl3_v<K>_k8s_<drawing_name>.drawio`; use the confirmed Level 2 slice name as the drawing name.
+- Draw one confirmed Level 2 slice for the Kubernetes target. File: `architecture/k8s/lvl3_v<K>_k8s_<drawing_name>.drawio`; use the confirmed Level 2 slice name as the drawing name.
 - Follow the standard: draw.io XML, one `<diagram>` page, the three bands (Representation on top, Business logic in the middle, Repository on the bottom), no line crossings, every edge labelled with `[protocol] action`, queues/streams/brokers on edges and never as boxes, and bullet points inside business blocks.
 - Overlay the full Kubernetes topology: cluster(s) and region/zone placement, node pools including a GPU pool if self-hosted, CNI and pod/service CIDRs, namespaces and tenant isolation, ingress and egress gateways, load balancer, NetworkPolicies, service mesh and mTLS if used, Pod Security Standards, RBAC and service accounts, secrets and External Secrets, storage classes and persistent volumes, StatefulSets, HPA/KEDA, PodDisruptionBudgets, topology spread and anti-affinity, model serving, image registry and supply chain, backup (for example Velero), observability (OpenTelemetry, Prometheus, Grafana, Loki), and every egress path. Nothing is skipped; if an item is not applicable, add a note.
 - Map every Level 2 element to a Kubernetes component. Return the mapping matrix; a Level 2 element that does not map needs a recorded reason.
