@@ -17,7 +17,7 @@ You are invoked by `/create-c4` in a draw → review → fix loop. There is no s
 - `REQUIREMENTS.md`
 - `ARCHITECTURE.md`
 - `ADR/README.md` and every accepted ADR.
-- The confirmed Level 1 and Level 2 drawings in `c4-architecture/`.
+- The confirmed Level 1 and Level 2 drawings in `architecture/c4/`.
 - The drawing under review.
 - The project walkthrough PDF in `ADR/` when the drawing claims to represent a flow from it.
 

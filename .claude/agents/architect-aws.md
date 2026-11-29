@@ -17,7 +17,7 @@ Read in this order:
 2. `ARCHITECTURE.md` — current summary, open decisions, and the well-architected lens.
 3. `ADR/README.md` and every `ADR/NNNN-*.md` — the decisions you must design within.
 4. `.claude/commands/create-c4.md` — the C4 standard and the Level 3 checklist.
-5. The confirmed Level 1 and Level 2 drawings in `c4-architecture/`.
+5. The confirmed Level 1 and Level 2 drawings in `architecture/c4/`.
 
 If these are missing or contradict each other, report it and stop before writing anything.
 
@@ -67,7 +67,7 @@ Read the confirmed Level 1 and Level 2 XML, the accepted ADRs, and the standard 
 
 For each drawing:
 
-- Draw one confirmed Level 2 slice for AWS. File: `c4-architecture/lvl3_v<K>_aws_<drawing_name>.drawio`; use the confirmed Level 2 slice name as the drawing name.
+- Draw one confirmed Level 2 slice for AWS. File: `architecture/aws/lvl3_v<K>_aws_<drawing_name>.drawio`; use the confirmed Level 2 slice name as the drawing name.
 - Follow the standard: draw.io XML, one `<diagram>` page, the three bands (Representation on top, Business logic in the middle, Repository on the bottom), no line crossings, every edge labelled with `[protocol] action`, queues/streams/brokers on edges and never as boxes, and bullet points inside business blocks.
 - Overlay the full AWS topology: region and AZs, VPC and CIDR, public/private/isolated subnets, route tables, internet gateway, NAT gateway, VPC endpoints, peering/Transit Gateway, security groups and rules, load balancer/API Gateway, WAF, DNS and certificates, IAM roles and policies, KMS and Secrets Manager, compute and autoscaling, model endpoints, data stores, backups and replication, observability and audit export, and every egress path. Nothing is skipped; if an item is not applicable, add a note.
 - Map every Level 2 element to an AWS component. Return the mapping matrix; a Level 2 element that does not map needs a recorded reason.

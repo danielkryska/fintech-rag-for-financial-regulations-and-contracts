@@ -95,7 +95,7 @@ If the user declines, leave the ADR `Proposed` and report what remains.
 After acceptance, if the decision changes the architecture:
 
 - Run `/create-c4` for the affected Level 1 or Level 2 drawing. It owns the draw.io standard, validator, `c4-reviewer` loop, and user confirmation gate.
-- After Levels 1 and 2 are confirmed, `/create-c4` invokes the matching platform architect (`architect-aws`, `architect-azure`, or `architect-k8s`) for the Level 3 drawing in `c4-architecture/` and a platform advisory review.
+- After Levels 1 and 2 are confirmed, `/create-c4` invokes the matching platform architect (`architect-aws`, `architect-azure`, or `architect-k8s`) for the Level 3 drawing in `architecture/<technology>/` and a platform advisory review.
 
 The platform architects do not rewrite the ADR. If they find a conflict, they report it and the user runs `/create-adr` again for a superseding decision.
 
@@ -160,7 +160,7 @@ Material gaps found during this assessment are recorded in Consequences → Foll
 
 ## Diagram
 
-For a system-wide decision, link the confirmed C4 drawing in `c4-architecture/` once `/create-c4` has produced it (for example `step3_lvl2_v4_retrieve-generate-stream.drawio`). If no C4 drawing exists yet, name the Level 1 or Level 2 drawing that `/create-c4` must create. Do not embed C4 XML in the ADR. A non-C4 decision sketch may be inline draw.io XML in a fenced `xml` block or a sidecar `NNNN-<drawing-name>.xml`; include `NNNN-<drawing-name>.png` only when it exists.
+For a system-wide decision, link the confirmed C4 drawing in `architecture/c4/` once `/create-c4` has produced it (for example `step3_lvl2_v4_retrieve-generate-stream.drawio`). If no C4 drawing exists yet, name the Level 1 or Level 2 drawing that `/create-c4` must create. Do not embed C4 XML in the ADR. A non-C4 decision sketch may be inline draw.io XML in a fenced `xml` block or a sidecar `NNNN-<drawing-name>.xml`; include `NNNN-<drawing-name>.png` only when it exists.
 ```
 
 ## Output
