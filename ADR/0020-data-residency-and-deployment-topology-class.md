@@ -4,7 +4,7 @@
 - **Date:** 2026-11-29
 - **Deciders:** to be named at acceptance
 - **Scope:** Cross-cutting
-- **Related:** ADR-0007, ADR-0008, NFR-03, NFR-04
+- **Related:** ADR-0007, ADR-0008, ADR-0021, NFR-03, NFR-04
 
 ## Context
 
@@ -79,7 +79,7 @@ The AWS deployment pins `eu-central-1` (Frankfurt); the Azure deployment pins `S
 
 - **Positive:** compliant, cheapest, one operational model; DR is explicit and tested.
 - **Negative:** region outage is downtime within RTO; the DR story must be re-verified per platform change.
-- **Follow-ups:** RTO/RPO values per platform in the Level 3 drawings (owner: platform architects); first DR drill (owner: operations).
+- **Follow-ups:** RTO/RPO values and the active-passive backup topology per platform (owner: backup ADR-0021); first restore drill (owner: operations).
 
 ## Neglected
 

@@ -74,6 +74,7 @@ Every accepted decision is recorded in [ADR/](ADR/README.md) through `/create-ad
 | 0018 | Offline evaluation harness and CI regression gate | Cross-cutting | Proposed | 2026-11-29 |
 | 0019 | Online evaluation | Cross-cutting | Proposed | 2026-11-29 |
 | 0020 | Data residency and deployment topology class | Cross-cutting | Proposed | 2026-11-29 |
+| 0021 | Backup system: active-passive copies, multi-region keys, and restore drills | Cross-cutting | Proposed | 2026-11-29 |
 
 ## Open decisions
 

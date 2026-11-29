@@ -4,7 +4,7 @@
 - **Date:** 2026-11-29
 - **Deciders:** to be named at acceptance
 - **Scope:** Cross-cutting
-- **Related:** ADR-0006, NFR-03, NFR-06
+- **Related:** ADR-0006, ADR-0021, NFR-03, NFR-06
 
 ## Context
 
@@ -79,7 +79,7 @@ A chunk is written to the processed store: the store service fetches a data key 
 
 - **Positive:** default-on protection across all stores; auditable key use; tenant-optional customer keys.
 - **Negative:** dependency on the KMS availability for reads; key policies are per-platform to maintain.
-- **Follow-ups:** KMS/Key Vault naming and policies in each Level 3 drawing (owner: platform architects); token-map key rotation drill (owner: security review).
+- **Follow-ups:** KMS/Key Vault naming and policies in each Level 3 drawing (owner: platform architects); multi-region key replication for the passive backup region (owner: backup ADR-0021); token-map key rotation drill (owner: security review).
 
 ## Neglected
 
