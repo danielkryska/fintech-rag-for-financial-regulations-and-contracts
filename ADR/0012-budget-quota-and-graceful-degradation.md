@@ -1,8 +1,9 @@
 # 0012. Budget, quota, and graceful degradation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0001, ADR-0015, NFR-02, NFR-07
 

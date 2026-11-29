@@ -1,8 +1,9 @@
 # 0018. Offline evaluation harness and CI regression gate
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0001, ADR-0009, ADR-0010, ADR-0014, EVAL-01, EVAL-02, EVAL-03, EVAL-04
 

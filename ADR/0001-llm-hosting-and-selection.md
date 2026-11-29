@@ -1,8 +1,9 @@
 # 0001. LLM hosting and selection for answer generation
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0014, FR-05, FR-06, FR-07, NFR-01, NFR-02, NFR-03, NFR-04, NFR-06, NFR-07, NFR-08, EVAL-01, EVAL-02
 

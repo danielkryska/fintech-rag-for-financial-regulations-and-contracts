@@ -1,8 +1,9 @@
 # 0021. Backup system: active-passive copies, multi-region keys, and restore drills
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0006, ADR-0007, ADR-0020, NFR-03
 

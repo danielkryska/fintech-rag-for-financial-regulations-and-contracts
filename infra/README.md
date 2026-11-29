@@ -12,6 +12,6 @@ infra/
 └── modules/     # Shared Terraform and Helm building blocks
 ```
 
-Do not choose a provider or service here. Decisions that shape this layout are recorded in [ADR/README.md](../ADR/README.md); run `/create-adr` to make one.
+Do not choose a provider or service here. Decisions that shape this layout are recorded in the [README.md decisions table](../README.md#decisions); run `/create-adr` to make one.
 
 _Contents to be added._

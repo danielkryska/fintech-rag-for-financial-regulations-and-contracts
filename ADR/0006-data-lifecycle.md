@@ -1,8 +1,9 @@
 # 0006. Data lifecycle: archival, immutability, and access control
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0003, ADR-0007, ADR-0016, FR-07, NFR-06
 

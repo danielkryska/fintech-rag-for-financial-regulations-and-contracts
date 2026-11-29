@@ -7,7 +7,7 @@ System-wide architecture overview for the Fintech RAG showcase. **ADRs are the s
 | Document | Role |
 | --- | --- |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | What the system must do; checked only when implemented and verified. |
-| [ADR/README.md](ADR/README.md) | Index of architecture decisions, one per file. |
+| [README.md](README.md#decisions) | Index of architecture decisions, one per ADR file in [ADR/](ADR/). |
 | [c4-architecture/](c4-architecture/) | C4 drawings and business flows (draw.io XML). The drawing standard lives in [.claude/commands/create-c4.md](.claude/commands/create-c4.md); the index is the table in [README.md](README.md). |
 | [infra/README.md](infra/README.md) | Infrastructure-as-code layout. |
 | [src/README.md](src/README.md) | Application layout. |
@@ -50,47 +50,35 @@ The platform architects advise on their target. They review existing designs, fi
 
 ## Decision register
 
-Every accepted decision is recorded in [ADR/](ADR/README.md) through `/create-adr`. This register mirrors the index; the ADR file is authoritative.
+Every accepted decision is recorded in [ADR/](ADR/) through `/create-adr`. This register mirrors the decisions table in [README.md](README.md#decisions); the ADR file is authoritative.
 
 | ADR | Decision | Scope | Status | Date |
 | --- | --- | --- | --- | --- |
-| 0001 | LLM hosting and selection for answer generation | Cross-cutting | Proposed | 2026-11-29 |
-| 0002 | Ingestion orchestration: workflow engine vs custom orchestration service | Cross-cutting | Proposed | 2026-11-29 |
-| 0003 | Transformation worker model | Cross-cutting | Proposed | 2026-11-29 |
-| 0004 | PII redaction and re-hydration model | Cross-cutting | Proposed | 2026-11-29 |
-| 0005 | Chunking strategy | Cross-cutting | Proposed | 2026-11-29 |
-| 0006 | Data lifecycle: archival, immutability, and access control | Cross-cutting | Proposed | 2026-11-29 |
-| 0007 | Encryption at rest and in transit | Cross-cutting | Proposed | 2026-11-29 |
-| 0008 | Network access to the web app: VPN / private-only ingress | Cross-cutting | Proposed | 2026-11-29 |
-| 0009 | Embedding model and dimension policy | Cross-cutting | Proposed | 2026-11-29 |
-| 0010 | Hybrid retrieval engine and index topology | Cross-cutting | Proposed | 2026-11-29 |
-| 0011 | Query-time permission enforcement | Cross-cutting | Proposed | 2026-11-29 |
-| 0012 | Budget, quota, and graceful degradation | Cross-cutting | Proposed | 2026-11-29 |
-| 0013 | Guardrails and prompt-injection defenses | Cross-cutting | Proposed | 2026-11-29 |
-| 0014 | Reranker selection | Cross-cutting | Proposed | 2026-11-29 |
-| 0015 | Streaming transport: SSE vs WebSocket | Cross-cutting | Proposed | 2026-11-29 |
-| 0016 | Audit and provenance model | Cross-cutting | Proposed | 2026-11-29 |
-| 0017 | Observability, token accounting, and monitoring | Cross-cutting | Proposed | 2026-11-29 |
-| 0018 | Offline evaluation harness and CI regression gate | Cross-cutting | Proposed | 2026-11-29 |
-| 0019 | Online evaluation | Cross-cutting | Proposed | 2026-11-29 |
-| 0020 | Data residency and deployment topology class | Cross-cutting | Proposed | 2026-11-29 |
-| 0021 | Backup system: active-passive copies, multi-region keys, and restore drills | Cross-cutting | Proposed | 2026-11-29 |
+| 0001 | LLM hosting and selection for answer generation | Cross-cutting | Accepted | 2026-11-29 |
+| 0002 | Ingestion orchestration: workflow engine vs custom orchestration service | Cross-cutting | Accepted | 2026-11-29 |
+| 0003 | Transformation worker model | Cross-cutting | Accepted | 2026-11-29 |
+| 0004 | PII redaction and re-hydration model | Cross-cutting | Accepted | 2026-11-29 |
+| 0005 | Chunking strategy | Cross-cutting | Accepted | 2026-11-29 |
+| 0006 | Data lifecycle: archival, immutability, and access control | Cross-cutting | Accepted | 2026-11-29 |
+| 0007 | Encryption at rest and in transit | Cross-cutting | Accepted | 2026-11-29 |
+| 0008 | Network access to the web app: VPN / private-only ingress | Cross-cutting | Accepted | 2026-11-29 |
+| 0009 | Embedding model and dimension policy | Cross-cutting | Accepted | 2026-11-29 |
+| 0010 | Hybrid retrieval engine and index topology | Cross-cutting | Accepted | 2026-11-29 |
+| 0011 | Query-time permission enforcement | Cross-cutting | Accepted | 2026-11-29 |
+| 0012 | Budget, quota, and graceful degradation | Cross-cutting | Accepted | 2026-11-29 |
+| 0013 | Guardrails and prompt-injection defenses | Cross-cutting | Accepted | 2026-11-29 |
+| 0014 | Reranker selection | Cross-cutting | Accepted | 2026-11-29 |
+| 0015 | Streaming transport: SSE vs WebSocket | Cross-cutting | Accepted | 2026-11-29 |
+| 0016 | Audit and provenance model | Cross-cutting | Accepted | 2026-11-29 |
+| 0017 | Observability, token accounting, and monitoring | Cross-cutting | Accepted | 2026-11-29 |
+| 0018 | Offline evaluation harness and CI regression gate | Cross-cutting | Accepted | 2026-11-29 |
+| 0019 | Online evaluation | Cross-cutting | Accepted | 2026-11-29 |
+| 0020 | Data residency and deployment topology class | Cross-cutting | Accepted | 2026-11-29 |
+| 0021 | Backup system: active-passive copies, multi-region keys, and restore drills | Cross-cutting | Accepted | 2026-11-29 |
 
 ## Open decisions
 
-Tracked but not yet decided. Each high-level decision is resolved through `/create-adr`; a working preference is not a decision. C4 Levels 1 and 2 are drawn with `/create-c4`; Level 3 is drawn by the platform architects after the high-level ADRs and Levels 1 and 2 are confirmed.
-
-| Area | Targets | Owner | Status |
-| --- | --- | --- | --- |
-| Model and embedding provider | AWS, Azure, Kubernetes | `/create-adr` | Open |
-| Retrieval engine and vector store | AWS, Azure, Kubernetes | `/create-adr` | Open |
-| Document parsing and OCR | AWS, Azure, Kubernetes | `/create-adr` | Open |
-| API, orchestration, and streaming runtime | AWS, Azure, Kubernetes | `/create-adr` | Open |
-| Identity, tenancy, and permission enforcement | AWS, Azure, Kubernetes | `/create-adr` | Open |
-| Audit, observability, and retention | AWS, Azure, Kubernetes | `/create-adr` | Open |
-| Infrastructure as code and deployment topology | AWS, Azure, Kubernetes | `/create-adr` | Open |
-| Evaluation harness and CI gate | Cross-cutting | `/create-adr` | Open |
-| Guardrails and prompt-injection defenses | Cross-cutting | `/create-adr` | Open |
+None — every tracked area has been resolved by an ADR (0001–0021, all Accepted). New high-level decisions are resolved through `/create-adr`; a working preference is not a decision. C4 Levels 1 and 2 are drawn with `/create-c4`; platform-specific realisations are drawn by the platform architects after the high-level ADRs and Levels 1 and 2 are confirmed.
 
 ## Process models
 

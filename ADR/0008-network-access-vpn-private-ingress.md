@@ -1,8 +1,9 @@
 # 0008. Network access to the web app: VPN / private-only ingress
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0007, ADR-0011, NFR-06
 

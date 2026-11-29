@@ -1,8 +1,9 @@
 # 0014. Reranker selection
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0001, ADR-0010, FR-03, NFR-01, NFR-02
 

@@ -1,8 +1,9 @@
 # 0020. Data residency and deployment topology class
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0007, ADR-0008, ADR-0021, NFR-03, NFR-04
 

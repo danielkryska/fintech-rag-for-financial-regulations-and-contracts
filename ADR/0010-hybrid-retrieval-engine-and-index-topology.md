@@ -1,8 +1,9 @@
 # 0010. Hybrid retrieval engine and index topology
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0009, ADR-0011, ADR-0014, FR-03, FR-04, NFR-04, NFR-07
 
