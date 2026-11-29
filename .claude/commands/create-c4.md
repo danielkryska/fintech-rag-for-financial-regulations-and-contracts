@@ -14,9 +14,8 @@ You own one C4 drawing at a time and the gate around it: **draw → review → f
 - This command — the canonical drawing standard (sections 3–6 and 12) and the Level 3 checklist (section 11).
 - `REQUIREMENTS.md`
 - `ARCHITECTURE.md`
-- The decisions table in `README.md` and every accepted ADR.
+- `ADR/README.md` and every accepted ADR.
 - The project walkthrough PDF in `ADR/`, including its hand-drawn flows. If the PDF has no text layer, render its pages to images first (for example with PyMuPDF `page.get_pixmap()` at 140–260 DPI, rotating landscape pages), then read the images.
-- `src/README.md`, `infra/README.md`.
 - Every existing `c4-architecture/*.drawio` and the index table in `README.md`.
 
 If documents disagree, the ADR wins. Report the conflict before drawing.
