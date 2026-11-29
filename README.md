@@ -10,7 +10,7 @@ The repository covers the full path from document ingestion to a governed answer
 
 | Document | What it covers |
 | --- | --- |
-| **[ADR/README.md](ADR/README.md)** | **The list of architecture decisions. Start here for decisions.** |
+| **[ADR/README.md](ADR/README.md)** | **The list of architecture decisions and candidate ADRs. Start here for decisions.** |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Functional and non-functional requirements, with completion checkboxes. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | System-wide architecture summary and the decision register. |
 | [c4-architecture/](c4-architecture/) | C4 architecture drawings and business flows (draw.io XML). |
