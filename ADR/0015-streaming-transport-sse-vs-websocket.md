@@ -1,8 +1,9 @@
 # 0015. Streaming transport: SSE vs WebSocket
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0001, ADR-0008, ADR-0012, NFR-01
 

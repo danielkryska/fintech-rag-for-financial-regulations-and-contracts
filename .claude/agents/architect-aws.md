@@ -15,7 +15,7 @@ Read in this order:
 
 1. `REQUIREMENTS.md` — cite FR and NFR IDs.
 2. `ARCHITECTURE.md` — current summary, open decisions, and the well-architected lens.
-3. `ADR/README.md` and every `ADR/NNNN-*.md` — the decisions you must design within.
+3. Every `ADR/NNNN-*.md` and the decisions table in `README.md` — the decisions you must design within.
 4. `.claude/commands/create-c4.md` — the C4 standard and the Level 3 checklist.
 5. The confirmed Level 1 and Level 2 drawings in `c4-architecture/`.
 6. `infra/README.md` and `src/README.md` — planned layouts.

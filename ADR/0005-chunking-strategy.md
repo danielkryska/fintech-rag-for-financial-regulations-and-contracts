@@ -1,8 +1,9 @@
 # 0005. Chunking strategy
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0003, ADR-0009, FR-02, FR-05, NFR-08
 

@@ -14,6 +14,6 @@ src/
 └── observability/ # Audit log, token accounting, tracing
 ```
 
-Behavior is specified in [REQUIREMENTS.md](../REQUIREMENTS.md). Architecture decisions that shape this layout are recorded in [ADR/README.md](../ADR/README.md).
+Behavior is specified in [REQUIREMENTS.md](../REQUIREMENTS.md). Architecture decisions that shape this layout are recorded in the [README.md decisions table](../README.md#decisions).
 
 _Contents to be added._

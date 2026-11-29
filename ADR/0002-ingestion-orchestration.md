@@ -1,8 +1,9 @@
 # 0002. Ingestion orchestration: workflow engine vs custom orchestration service
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** FR-01, NFR-02, NFR-03, NFR-07
 

@@ -16,7 +16,7 @@ You are invoked by `/create-c4` in a draw → review → fix loop. There is no s
 - `.claude/commands/create-c4.md` — the canonical drawing standard, naming, gates, and the review checklist (the mechanical rules you verify from the XML); the drawing index is the C4 table in `README.md`.
 - `REQUIREMENTS.md`
 - `ARCHITECTURE.md`
-- `ADR/README.md` and every accepted ADR.
+- The decisions table in `README.md` and every accepted ADR.
 - The confirmed Level 1 and Level 2 drawings in `c4-architecture/`.
 - The drawing under review.
 - `src/README.md` and `infra/README.md`.

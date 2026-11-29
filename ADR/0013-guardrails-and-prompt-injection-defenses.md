@@ -1,8 +1,9 @@
 # 0013. Guardrails and prompt-injection defenses
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0001, ADR-0004, FR-05, FR-06, NFR-06
 

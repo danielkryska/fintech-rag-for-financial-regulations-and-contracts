@@ -1,8 +1,9 @@
 # 0017. Observability, token accounting, and monitoring
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-11-29
-- **Deciders:** to be named at acceptance
+- **Deciders:** Team Lead, Architect, Development Team
+- **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
 - **Related:** ADR-0012, ADR-0016, ADR-0019, NFR-01, NFR-02, NFR-07
 
