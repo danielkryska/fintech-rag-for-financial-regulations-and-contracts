@@ -4,7 +4,7 @@
 - **Date:** 2026-11-29
 - **Deciders:** to be named at acceptance
 - **Scope:** Cross-cutting
-- **Related:** reranker selection (candidate ADR), FR-05, FR-06, FR-07, NFR-01, NFR-02, NFR-03, NFR-04, NFR-06, NFR-07, NFR-08, EVAL-01, EVAL-02
+- **Related:** ADR-0014, FR-05, FR-06, FR-07, NFR-01, NFR-02, NFR-03, NFR-04, NFR-06, NFR-07, NFR-08, EVAL-01, EVAL-02
 
 ## Context
 

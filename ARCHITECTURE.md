@@ -55,6 +55,25 @@ Every accepted decision is recorded in [ADR/](ADR/README.md) through `/create-ad
 | ADR | Decision | Scope | Status | Date |
 | --- | --- | --- | --- | --- |
 | 0001 | LLM hosting and selection for answer generation | Cross-cutting | Proposed | 2026-11-29 |
+| 0002 | Ingestion orchestration: workflow engine vs custom orchestration service | Cross-cutting | Proposed | 2026-11-29 |
+| 0003 | Transformation worker model | Cross-cutting | Proposed | 2026-11-29 |
+| 0004 | PII redaction and re-hydration model | Cross-cutting | Proposed | 2026-11-29 |
+| 0005 | Chunking strategy | Cross-cutting | Proposed | 2026-11-29 |
+| 0006 | Data lifecycle: archival, immutability, and access control | Cross-cutting | Proposed | 2026-11-29 |
+| 0007 | Encryption at rest and in transit | Cross-cutting | Proposed | 2026-11-29 |
+| 0008 | Network access to the web app: VPN / private-only ingress | Cross-cutting | Proposed | 2026-11-29 |
+| 0009 | Embedding model and dimension policy | Cross-cutting | Proposed | 2026-11-29 |
+| 0010 | Hybrid retrieval engine and index topology | Cross-cutting | Proposed | 2026-11-29 |
+| 0011 | Query-time permission enforcement | Cross-cutting | Proposed | 2026-11-29 |
+| 0012 | Budget, quota, and graceful degradation | Cross-cutting | Proposed | 2026-11-29 |
+| 0013 | Guardrails and prompt-injection defenses | Cross-cutting | Proposed | 2026-11-29 |
+| 0014 | Reranker selection | Cross-cutting | Proposed | 2026-11-29 |
+| 0015 | Streaming transport: SSE vs WebSocket | Cross-cutting | Proposed | 2026-11-29 |
+| 0016 | Audit and provenance model | Cross-cutting | Proposed | 2026-11-29 |
+| 0017 | Observability, token accounting, and monitoring | Cross-cutting | Proposed | 2026-11-29 |
+| 0018 | Offline evaluation harness and CI regression gate | Cross-cutting | Proposed | 2026-11-29 |
+| 0019 | Online evaluation | Cross-cutting | Proposed | 2026-11-29 |
+| 0020 | Data residency and deployment topology class | Cross-cutting | Proposed | 2026-11-29 |
 
 ## Open decisions
 
