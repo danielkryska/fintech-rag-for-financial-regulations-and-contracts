@@ -13,7 +13,7 @@ This command does **not** choose AWS, Azure, or Kubernetes services. After the A
 
 - `REQUIREMENTS.md`
 - `ARCHITECTURE.md`
-- `ADR/README.md`
+- `ADR/README.md` — including its Candidate decisions table.
 - Every `ADR/NNNN-*.md`
 - `README.md` — the C4 index table, for linking or naming an existing drawing.
 
@@ -51,6 +51,8 @@ Use `AskUserQuestion` when available. Otherwise return a numbered question list 
 
 Present 2–3 viable high-level options. For each: what it is, pros, cons, cost and operational impact, lock-in, residency, failure modes, and pillar impact. Recommend one, state why, and state what would reverse it. No hype.
 
+If the topic matches a row in the Candidate decisions table in `ADR/README.md`, lead with the proposed direction recorded there — it reflects what the C4 drawings already assume — and state any divergence from it explicitly.
+
 Run a simplification pass: name the simplest viable option and the components or decisions it removes. Do not simplify away compliance, security, or reliability controls.
 
 Ask the user to choose before writing. Do not write an `Accepted` ADR without explicit approval.
@@ -63,6 +65,7 @@ In the same change:
 
 - Add the row to `ADR/README.md`.
 - Add the row to the `ARCHITECTURE.md` decision register.
+- If the ADR realizes a Candidate decisions row in `ADR/README.md`, remove that row — the candidate became a decision.
 - If the decision changes the architecture, note that `/create-c4` must update the affected C4 Levels 1 and 2 after acceptance, and that the matching platform architect must then update the Level 3 drawings.
 
 ## 6. Review/fix loop
