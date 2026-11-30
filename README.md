@@ -10,9 +10,10 @@ The repository covers the full path from document ingestion to a governed answer
 
 | Document | What it covers |
 | --- | --- |
-| **[ADR/README.md](ADR/README.md)** | **The list of architecture decisions and candidate ADRs. Start here for decisions.** |
+| **[ADR/README.md](ADR/README.md)** | **The list of architecture decisions. Start here for decisions.** |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Functional and non-functional requirements, with completion checkboxes. |
-| [architecture/](architecture/) | C4 architecture drawings and platform-specific realisations (draw.io XML). |
+| [architecture/](architecture/) | C4 architecture drawings (Levels 1–2) and platform-specific realisations for AWS, Azure, Kubernetes, and GCP (draw.io XML with PNG renders). |
+| [Project walkthrough (PDF)](architecture/c4/project%201%20-%20rag%20knowledge%20assistant%20fo%20regulation%20docs-2026-11-14-19-06.pdf) | Hand-drawn flows and the project walkthrough used as drawing input. |
 
 ## Architecture
 
@@ -25,7 +26,6 @@ The architecture follows the C4 model: system-wide Level 1 and Level 2 drawings 
 | Embed and index | Event-driven embedding and index writes to the vector DB, keyword index, and chunk store | <img src="architecture/c4/step2_lvl2_v5_embed-and-index.png" alt="Embed and index" width="240"><br><a href="architecture/c4/step2_lvl2_v5_embed-and-index.drawio">step2_lvl2_v5_embed-and-index.drawio</a> | [AWS](architecture/aws/aws_step2_lvl2_v4_embed-and-index.png) · [Azure](architecture/azure/azure_step2_lvl2_v2_embed-and-index.png) · [Kubernetes](architecture/k8s/k8s_step2_lvl2_v2_embed-and-index.png) · [GCP](architecture/gcp/gcp_step2_lvl2_v1_embed-and-index.png) |
 | Retrieve, generate, cite, stream, authorize | The question and answer path: retrieval, reranking, generation, citations, and SSE streaming | <img src="architecture/c4/step3_lvl2_v8_retrieve-generate-stream.png" alt="Retrieve, generate, cite, stream, authorize" width="240"><br><a href="architecture/c4/step3_lvl2_v8_retrieve-generate-stream.drawio">step3_lvl2_v8_retrieve-generate-stream.drawio</a> | [AWS](architecture/aws/aws_step3_lvl2_v6_retrieve-generate-stream.png) · [Azure](architecture/azure/azure_step3_lvl2_v2_retrieve-generate-stream.png) · [Kubernetes](architecture/k8s/k8s_step3_lvl2_v2_retrieve-generate-stream.png) · [GCP](architecture/gcp/gcp_step3_lvl2_v1_retrieve-generate-stream.png) |
 | Evaluate and monitor | Evaluation loop: golden set, RAG triad metrics, CI regression gate, feedback, and monitoring | <img src="architecture/c4/step4_lvl2_v5_evaluate-and-monitor.png" alt="Evaluate and monitor" width="240"><br><a href="architecture/c4/step4_lvl2_v5_evaluate-and-monitor.drawio">step4_lvl2_v5_evaluate-and-monitor.drawio</a> | [AWS](architecture/aws/aws_step4_lvl2_v3_evaluate-and-monitor.png) · [Azure](architecture/azure/azure_step4_lvl2_v2_evaluate-and-monitor.png) · [Kubernetes](architecture/k8s/k8s_step4_lvl2_v2_evaluate-and-monitor.png) · [GCP](architecture/gcp/gcp_step4_lvl2_v1_evaluate-and-monitor.png) |
-| Project walkthrough (PDF) | Hand-drawn flows and the project walkthrough used as drawing input | <a href="architecture/c4/project%201%20-%20rag%20knowledge%20assistant%20fo%20regulation%20docs-2026-11-14-19-06.pdf">project 1 - rag knowledge assistant fo regulation docs-2026-11-14-19-06.pdf</a> | — |
 
 ## Showcase
 
