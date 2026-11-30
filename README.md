@@ -27,10 +27,6 @@ The architecture follows the C4 model: system-wide Level 1 and Level 2 drawings 
 | Retrieve, generate, cite, stream, authorize | The question and answer path: retrieval, reranking, generation, citations, and SSE streaming | <img src="architecture/c4/step3_lvl2_v8_retrieve-generate-stream.png" alt="Retrieve, generate, cite, stream, authorize" width="240"><br><a href="architecture/c4/step3_lvl2_v8_retrieve-generate-stream.drawio">step3_lvl2_v8_retrieve-generate-stream.drawio</a> | [AWS](architecture/aws/aws_step3_lvl2_v6_retrieve-generate-stream.png) · [Azure](architecture/azure/azure_step3_lvl2_v2_retrieve-generate-stream.png) · [Kubernetes](architecture/k8s/k8s_step3_lvl2_v2_retrieve-generate-stream.png) · [GCP](architecture/gcp/gcp_step3_lvl2_v1_retrieve-generate-stream.png) |
 | Evaluate and monitor | Evaluation loop: golden set, RAG triad metrics, CI regression gate, feedback, and monitoring | <img src="architecture/c4/step4_lvl2_v5_evaluate-and-monitor.png" alt="Evaluate and monitor" width="240"><br><a href="architecture/c4/step4_lvl2_v5_evaluate-and-monitor.drawio">step4_lvl2_v5_evaluate-and-monitor.drawio</a> | [AWS](architecture/aws/aws_step4_lvl2_v3_evaluate-and-monitor.png) · [Azure](architecture/azure/azure_step4_lvl2_v2_evaluate-and-monitor.png) · [Kubernetes](architecture/k8s/k8s_step4_lvl2_v2_evaluate-and-monitor.png) · [GCP](architecture/gcp/gcp_step4_lvl2_v1_evaluate-and-monitor.png) |
 
-## Showcase
-
-_To be added: demo video or GIF, screenshots of the assistant with inline citations, a sample insufficient-context response, the evaluation dashboard, and benchmark results for latency, retrieval quality, and cost._
-
 ## License
 
 Released under the [MIT License](LICENSE).
