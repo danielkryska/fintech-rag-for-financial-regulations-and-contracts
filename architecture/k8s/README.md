@@ -1,6 +1,6 @@
 # Kubernetes architecture
 
-Kubernetes-specific C4 Level 3 realisations (self-hosted OSS) of the system-wide Level 2 flows, one drawing per step. The system-wide drawings live in [../c4/](../c4/), and the drawing standard lives in [.claude/commands/create-c4.md](../../.claude/commands/create-c4.md). Each PNG render is committed next to its `.drawio` source — open a `.drawio` file in [diagrams.net](https://app.diagrams.net) or the VS Code drawio extension to see or edit it.
+Kubernetes-specific visualizations (self-hosted OSS) of the system-wide Level 2 flows, one drawing per step. The system-wide drawings live in [../c4/](../c4/). Each PNG render is committed next to its `.drawio` source — open a `.drawio` file in [diagrams.net](https://app.diagrams.net) or the VS Code drawio extension to see or edit it.
 
 | Title | Description | Diagram |
 | --- | --- | --- |
