@@ -12,12 +12,12 @@ The repository covers the full path from document ingestion to a governed answer
 | --- | --- |
 | **[ADR/README.md](ADR/README.md)** | **The list of architecture decisions. Start here for decisions.** |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Functional and non-functional requirements, with completion checkboxes. |
-| [architecture/](architecture/) | C4 architecture drawings (Levels 1–2) and platform-specific realisations for AWS, Azure, Kubernetes, and GCP (draw.io XML with PNG renders). |
+| [architecture/](architecture/) | C4 architecture drawings (Levels 1–2) and platform-specific visualizations for AWS, Azure, Kubernetes, and GCP (draw.io XML with PNG renders). |
 | [Project walkthrough (PDF)](architecture/c4/project%201%20-%20rag%20knowledge%20assistant%20fo%20regulation%20docs-2026-11-14-19-06.pdf) | Hand-drawn flows and the project walkthrough used as drawing input. |
 
 ## Architecture
 
-The architecture follows the C4 model: system-wide Level 1 and Level 2 drawings in [architecture/c4/](architecture/c4/), platform-specific Level 3 realisations in [AWS](architecture/aws/README.md), [Azure](architecture/azure/README.md), [Kubernetes](architecture/k8s/README.md), and [GCP](architecture/gcp/README.md). Each PNG render is committed next to its `.drawio` source, and the drawing standard lives in [.claude/commands/create-c4.md](.claude/commands/create-c4.md). Open a `.drawio` file in [diagrams.net](https://app.diagrams.net) (File → Open from → URL, with the file's raw link) or with the VS Code drawio extension to see or edit the source diagram.
+The architecture follows the C4 model: system-wide Level 1 and Level 2 drawings in [architecture/c4/](architecture/c4/), and platform-specific visualizations in [AWS](architecture/aws/README.md), [Azure](architecture/azure/README.md), [Kubernetes](architecture/k8s/README.md), and [GCP](architecture/gcp/README.md). Each PNG render is committed next to its `.drawio` source. Open a `.drawio` file in [diagrams.net](https://app.diagrams.net) (File → Open from → URL, with the file's raw link) or with the VS Code drawio extension to see or edit the source diagram.
 
 | Title | Description | C4 | Platforms |
 | --- | --- | --- | --- |
