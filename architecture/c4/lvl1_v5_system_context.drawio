@@ -1,0 +1,151 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="l1-system-context" name="L1 System context">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2050" pageHeight="1510" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b&gt;C4 Level 1 - Enterprise RAG knowledge assistant (v5, 2026-11-29)&lt;/b&gt;" style="text;html=1;align=left;verticalAlign=top;fontSize=18;fontStyle=1;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="1700" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="actor-records" value="&lt;span style=&quot;color:#ffffff;font-weight:bold;font-size:15px&quot;&gt;Records administrator&lt;/span&gt;&lt;br&gt;[Person]&lt;br&gt;• uploads documents and sets their class&lt;br&gt;• tracks ingestion status and quarantined documents&lt;br&gt;• archives superseded documents (never deletes)" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="380" y="110" width="260" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="actor-employee" value="&lt;span style=&quot;color:#ffffff;font-weight:bold;font-size:15px&quot;&gt;Employee&lt;/span&gt;&lt;br&gt;[Person]&lt;br&gt;• asks questions over the corporate VPN&lt;br&gt;• verifies answers with citations&lt;br&gt;• marks answers helpful / not helpful" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="700" y="110" width="260" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="actor-engineer" value="&lt;span style=&quot;color:#ffffff;font-weight:bold;font-size:15px&quot;&gt;Engineer&lt;/span&gt;&lt;br&gt;[Person]&lt;br&gt;• defines access permissions&lt;br&gt;• reviews answer quality and regression cases&lt;br&gt;• operates and monitors; on call&lt;br&gt;• configures document and search quality" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1020" y="110" width="260" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="actor-compliance" value="&lt;span style=&quot;color:#ffffff;font-weight:bold;font-size:15px&quot;&gt;Compliance officer&lt;/span&gt;&lt;br&gt;[Person]&lt;br&gt;• reconstructs any answer from the audit trail&lt;br&gt;• verifies answer provenance (read-only, role-gated)" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1340" y="110" width="260" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="system" value="&lt;b style=&quot;font-size:15px&quot;&gt;Enterprise RAG knowledge assistant&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;• reachable only through the corporate VPN / private link, SSO + MFA&lt;br&gt;• ingests documents; quarantines malformed or poisoned ones&lt;br&gt;• redacts personal data before any embedding or model call&lt;br&gt;• organizes documents for search (hierarchical chunks)&lt;br&gt;• finds relevant passages for each question (keyword + semantic, reranked)&lt;br&gt;• enforces access permissions at query time (fail-closed)&lt;br&gt;• routes low-risk questions to a cheaper model (self-hosted risk classifier + evidence check)&lt;br&gt;• answers questions with citations; declines when evidence is insufficient&lt;br&gt;• records every answer in a write-once audit log&lt;br&gt;• archives instead of deleting&lt;br&gt;• learns from feedback; gates every change on the golden set&lt;br&gt;• keeps the chat context only in the user's browser (no chat history on the backend)&lt;br&gt;• runs in one pinned EU / Swiss region, backed up every 3 h to a passive in-boundary region" style="shape=mxgraph.c4.system;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=3;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="500" y="490" width="980" height="380" as="geometry" />
+        </mxCell>
+        <mxCell id="ext-embed" value="&lt;b style=&quot;font-size:15px&quot;&gt;Embedding model provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;Nebula-embed-v3: makes text searchable by meaning; redacted text only" style="shape=mxgraph.c4.external;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="500" y="1020" width="230" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="ext-rerank" value="&lt;b style=&quot;font-size:15px&quot;&gt;Reranking model provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;Nova-rerank-v2: orders results by relevance; redacted text only" style="shape=mxgraph.c4.external;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="750" y="1020" width="230" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="ext-gen" value="&lt;b style=&quot;font-size:15px&quot;&gt;Text generation model provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;Atlas-70B, Atlas-8B (low-risk), Meridian-72B self-hosted: writes answers from source evidence; sees placeholders only" style="shape=mxgraph.c4.external;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1000" y="1020" width="230" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="ext-idp" value="&lt;b style=&quot;font-size:15px&quot;&gt;Corporate identity provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;authenticates users (SSO + MFA); provides roles, groups and entitlements" style="shape=mxgraph.c4.external;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1250" y="1020" width="230" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="ext-ner" value="&lt;b style=&quot;font-size:15px&quot;&gt;NER model provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;finds names, organizations and addresses in documents and questions&lt;br&gt;sees unredacted text: internal or in-account private endpoint, inputs not logged" style="shape=mxgraph.c4.external;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="585" width="260" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="ext-siem" value="&lt;b style=&quot;font-size:15px&quot;&gt;SIEM / security monitoring&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;receives every audit event (continuous export) and security events" style="shape=mxgraph.c4.external;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1700" y="530" width="260" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-1" value="&lt;b&gt;Legend&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1240" width="760" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-person" value="Person" style="shape=mxgraph.c4.person2;whiteSpace=wrap;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=11;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="20" y="30" width="150" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-system" value="Software system" style="shape=mxgraph.c4.system;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#6C8EBF;strokeWidth=3;fontColor=#333333;fontSize=11;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="190" y="30" width="150" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-external" value="External software system" style="shape=mxgraph.c4.external;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=11;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="360" y="30" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-sync-src" style="rounded=0;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="legend-1">
+          <mxGeometry x="20" y="150" width="40" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-sync-tgt" style="rounded=0;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="legend-1">
+          <mxGeometry x="140" y="150" width="40" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-async-src" style="rounded=0;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="legend-1">
+          <mxGeometry x="420" y="150" width="40" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-async-tgt" style="rounded=0;html=1;fillColor=none;strokeColor=none;" vertex="1" parent="legend-1">
+          <mxGeometry x="540" y="150" width="40" height="14" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-sync-text" value="synchronous [https]" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend-1">
+          <mxGeometry x="200" y="140" width="180" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-async-text" value="asynchronous [event]" style="text;html=1;align=left;verticalAlign=middle;fontSize=11;" vertex="1" parent="legend-1">
+          <mxGeometry x="600" y="140" width="180" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-e-sync" style="html=1;endArrow=block;endFill=1;strokeWidth=1.5;" edge="1" parent="legend-1" source="legend-sync-src" target="legend-sync-tgt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-e-async" style="html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;" edge="1" parent="legend-1" source="legend-async-src" target="legend-async-tgt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-records" value="upload, track status,&#10;archive&#10;[https over VPN]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.7692;exitY=1.0;exitPerimeter=0;entryX=0.0816;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="actor-records" target="system">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-employee" value="ask questions, read cited&#10;answers, give feedback&#10;[https over VPN, SSE]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.3367;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="actor-employee" target="system">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-engineer" value="set access rules, review quality,&#10;operate and monitor&#10;[https over VPN]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.6633;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="actor-engineer" target="system">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-compliance" value="reconstruct answers,&#10;read audit trail&#10;[https over VPN]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3077;exitY=1.0;exitPerimeter=0;entryX=0.9388;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="actor-compliance" target="system">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-embed" value="embed redacted chunks&#10;and questions&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.1173;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="system" target="ext-embed">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-rerank" value="rerank top results&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3724;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="system" target="ext-rerank">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-gen" value="generate and verify answers&#10;(placeholders only)&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.6276;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="system" target="ext-gen">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-idp" value="authenticate (SSO + MFA),&#10;roles and entitlements&#10;[OIDC / https]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.8827;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="system" target="ext-idp">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-siem" value="audit events (continuous&#10;export), security events&#10;[event]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.3947;exitPerimeter=0;entryX=0.0;entryY=0.7857;entryPerimeter=0;" edge="1" parent="1" source="system" target="ext-siem">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ner" value="recognize names, organizations&#10;and addresses in documents&#10;and questions&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.5;exitPerimeter=0;entryX=1.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="system" target="ext-ner">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="ext-judge" value="&lt;b style=&quot;font-size:15px&quot;&gt;LLM judge provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;scores answers offline and on a 5% online sample; another model family; redacted text only" style="shape=mxgraph.c4.external;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1500" y="1020" width="230" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="ext-ci" value="&lt;b style=&quot;font-size:15px&quot;&gt;CI pipeline&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;GitHub Actions / GitLab CI: runs the evaluation gate on every prompt, retrieval or model change" style="shape=mxgraph.c4.external;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1700" y="710" width="260" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="ext-chat" value="&lt;b style=&quot;font-size:15px&quot;&gt;Team chat&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;on-call alert channel (product to be chosen)" style="shape=mxgraph.c4.external;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1760" y="1020" width="230" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="e-judge" value="score answers&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.98;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="system" target="ext-judge">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1460" y="960" />
+              <mxPoint x="1615" y="960" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ci" value="start evaluation run,&#10;read gate result&#10;[https, OIDC token]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.5;exitPerimeter=0;entryX=1.0;entryY=0.7763;entryPerimeter=0;" edge="1" parent="1" source="ext-ci" target="system">
+          <mxGeometry x="0.0" relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-chat" value="alerts&#10;[https, webhook]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.92;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="system" target="ext-chat">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1680" y="839" />
+              <mxPoint x="1680" y="990" />
+              <mxPoint x="1875" y="990" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

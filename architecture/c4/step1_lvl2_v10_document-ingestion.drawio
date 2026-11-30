@@ -1,0 +1,366 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="document-ingestion" name="Document ingestion">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2600" pageHeight="4315" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b style=&quot;font-size:16px&quot;&gt;C4 Level 2 - Document ingestion (step 1, v10, Draft)&lt;/b&gt;&lt;br&gt;Date: 2026-11-29&lt;br&gt;Requirements: FR-01, FR-02, FR-04, FR-07, FR-09, NFR-02, NFR-03, NFR-06, NFR-09, NFR-10&lt;br&gt;Flow: Web UI (corporate VPN) → API GW → BFF → raw store → file registration → metadata DB → workflow engine → workers (pdf, docx, html, text, ocr; hierarchical chunking) → temp store → temp file registration → temp metadata DB → PII redaction (NER model provider + stem index in the entity registry) → processed store (WORM) → embed and index (step 2). Malformed or poisoned input → quarantine store. Retired documents → archived store. Nothing is deleted (ADR-0006); every move is an audit event.&lt;br&gt;Cross-cutting services (keys, backup, region, observability) are listed in the dashed box at the right, not drawn per store. Yellow notes show example records (illustrative values).&lt;br&gt;ADRs: 0002 orchestration, 0003 worker model, 0004 PII, 0005 chunking, 0006 lifecycle, 0007 encryption, 0008 private ingress, 0016 audit, 0017 observability, 0020 residency, 0021 backup.&lt;br&gt;Open: ADR-0003 / ADR-0005 diagrams redact before chunking; this drawing chunks first and redacts the chunks, so chunk offsets still point at the source text (citations, ADR-0004 HR-5) - revise the ADR diagrams." style="text;html=1;align=left;verticalAlign=top;fontSize=12;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="2300" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="sys-container" value="&lt;b style=&quot;font-size:15px&quot;&gt;Enterprise RAG knowledge assistant&lt;/b&gt;&lt;br&gt;[Software System]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F4F8FD;strokeColor=#6C8EBF;strokeWidth=2;verticalAlign=top;align=center;spacingTop=6;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="420" y="180" width="2120" height="3815" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-representation" value="&lt;b&gt;Representation&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="sys-container">
+          <mxGeometry x="40" y="60" width="340" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-backend" value="&lt;b&gt;Backend&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="sys-container">
+          <mxGeometry x="440" y="295" width="520" height="3480" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-repos" value="&lt;b&gt;Repositories (DBs)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="sys-container">
+          <mxGeometry x="1220" y="295" width="420" height="3447" as="geometry" />
+        </mxCell>
+        <mxCell id="web-ui" value="&lt;b style=&quot;font-size:15px&quot;&gt;Web Application&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: web ui]&lt;/span&gt;&lt;br&gt;• reachable only over the corporate VPN / private link (ADR-0008)&lt;br&gt;• uploads documents via pre-signed URLs to the raw store&lt;br&gt;• shows ingestion status, rejections and quarantined documents&lt;br&gt;• lists / edits document records and the document class (general / regulated / client) through the BFF&lt;br&gt;• starts archival of superseded documents (records administrator only)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-representation">
+          <mxGeometry x="30" y="40" width="280" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="api-gateway" value="&lt;b style=&quot;font-size:15px&quot;&gt;API gateway&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: api gateway]&lt;/span&gt;&lt;br&gt;• private only: no public endpoint; WAF and rate limiting kept inside the boundary (ADR-0008)&lt;br&gt;• receives upload, CRUD and archive requests&lt;br&gt;• validates the JWT with the IDP and propagates groups / roles&lt;br&gt;• routes authenticated requests to the BFF" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="sys-container">
+          <mxGeometry x="40" y="390" width="340" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="actor-records" value="&lt;span style=&quot;color:#ffffff;font-weight:bold;font-size:15px&quot;&gt;Records administrator&lt;/span&gt;&lt;br&gt;[Person]&lt;br&gt;• uploads policy, contract and regulatory documents and sets their class&lt;br&gt;• archives superseded documents (never deletes)&lt;br&gt;• connects over the corporate VPN" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="265" width="240" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="ext-idp" value="&lt;b style=&quot;font-size:15px&quot;&gt;Corporate identity provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;authenticates users (SSO + MFA), resolves groups and roles, embeds them in the JWT" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="540" width="240" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="bff" value="&lt;b style=&quot;font-size:15px&quot;&gt;BFF service&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: service]&lt;/span&gt;&lt;br&gt;• generates pre-signed upload URLs for the raw store&lt;br&gt;• CRUD for document records (metadata, raw pointer, document class)&lt;br&gt;• RBAC on fixed roles (records administrator, compliance officer, engineer) plus ABAC rules in code, e.g. engineer → [can move data, can re-index]; no delete operation exists (ADR-0006)&lt;br&gt;• archive request: sets the status to archive requested; the workflow engine does the audited move" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="180" y="40" width="300" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="file-service" value="&lt;b style=&quot;font-size:15px&quot;&gt;File registration service&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: service]&lt;/span&gt;&lt;br&gt;• consumes document.uploaded events from the raw store&lt;br&gt;• validates and normalizes file metadata (id, type, size, owner) and computes the content hash&lt;br&gt;• records the ACL (tenant, allowed roles) and the document class; no class given → client, the most restrictive&lt;br&gt;• writes the document record to the metadata store" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="180" y="320" width="300" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="orchestrator" value="&lt;b style=&quot;font-size:15px&quot;&gt;Workflow engine&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: managed workflow engine]&lt;/span&gt;&lt;br&gt;• Step Functions / Durable Functions / K8s coordinator; the pipeline is a workflow definition, workers stay stateless (ADR-0002)&lt;br&gt;• consumes processing triggers, image-processing events and archive requests&lt;br&gt;• events and queue messages carry ids only; payloads are fetched from the stores by pointer&lt;br&gt;• idempotent: keyed by document id + content hash, so a retry never splits twice&lt;br&gt;• dispatches the worker per file type (pdf, docx, html, text, image): one queue per worker, each with retries and a dead-letter queue&lt;br&gt;• malformed or poisoned input (validation, or a quarantine verdict from a worker) → moves the raw document to the quarantine store with document.quarantined{reason}; nothing unparsed reaches the processed store (ADR-0003)&lt;br&gt;• tracks status and errors in the temp metadata store; emits metrics: documents per state, queue depth and age, dead letters, processing time per file type (step 4)&lt;br&gt;• when processing ends, moves the finished chunks from the temp bucket to a new version prefix of the processed store (s3 mv; WORM, never overwritten)&lt;br&gt;• archive requested → moves the processed versions to the archived store (audited)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="180" y="570" width="300" height="480" as="geometry" />
+        </mxCell>
+        <mxCell id="temp-reg-service" value="&lt;b style=&quot;font-size:15px&quot;&gt;Temp file registration service&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: service]&lt;/span&gt;&lt;br&gt;• consumes object-created events from the temp bucket&lt;br&gt;• does CRUD on the temp document metadata store: processing state, errors, processed files&lt;br&gt;• records the key document type (pdf / docx / html / text / image) per document" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="180" y="1090" width="300" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="ocr-worker" value="&lt;b style=&quot;font-size:15px&quot;&gt;Image / OCR worker&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• converts scanned pages and embedded PDF images to text (fallback only, when the text layer is missing)&lt;br&gt;• chunks by hierarchy (sections → child chunks); a unit over the 1,024-token budget is cut by fixed tokens with 10% overlap (ADR-0005); parent / prev / next ids; the overlap is marked so step 2 can skip it when embedding&lt;br&gt;• also processes images embedded in PDFs (dispatched on processed-store events)&lt;br&gt;• writes Markdown + JSON metadata to temp storage&lt;br&gt;• emits metrics: pages processed, mean OCR confidence, share of low-confidence pages (step 4)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="180" y="1350" width="300" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="pdf-worker" value="&lt;b style=&quot;font-size:15px&quot;&gt;PDF extractor worker&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• extracts text in reading order, keeping images in place&lt;br&gt;• chunks by hierarchy (sections → child chunks); a unit over the 1,024-token budget is cut by fixed tokens with 10% overlap (ADR-0005); parent / prev / next ids; the overlap is marked so step 2 can skip it when embedding&lt;br&gt;• falls back to the OCR worker if there is no text layer&lt;br&gt;• malformed input → returns a quarantine verdict with the reason to the workflow engine&lt;br&gt;• writes Markdown + JSON metadata to temp storage&lt;br&gt;• emits metrics: documents, pages, extraction failures, OCR fallback rate (step 4)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="180" y="1670" width="300" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="docx-worker" value="&lt;b style=&quot;font-size:15px&quot;&gt;DOCX extractor worker&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• extracts text and tables, keeping heading order&lt;br&gt;• chunks by hierarchy (sections → child chunks); a unit over the 1,024-token budget is cut by fixed tokens with 10% overlap (ADR-0005); parent / prev / next ids; the overlap is marked so step 2 can skip it when embedding&lt;br&gt;• malformed input → returns a quarantine verdict with the reason to the workflow engine (e.g. macros, broken package)&lt;br&gt;• writes Markdown + JSON metadata to temp storage" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="180" y="1990" width="300" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="html-worker" value="&lt;b style=&quot;font-size:15px&quot;&gt;HTML extractor worker&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• sanitizes the page (never executes scripts) and strips navigation, ads and boilerplate&lt;br&gt;• converts headings h1-h6, lists, tables and links to Markdown; headings become the section hierarchy&lt;br&gt;• chunks by hierarchy (sections → child chunks); a unit over the 1,024-token budget is cut by fixed tokens with 10% overlap (ADR-0005); parent / prev / next ids; the overlap is marked so step 2 can skip it when embedding&lt;br&gt;• malformed input → returns a quarantine verdict with the reason to the workflow engine&lt;br&gt;• writes Markdown + JSON metadata to temp storage" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="180" y="2270" width="300" height="270" as="geometry" />
+        </mxCell>
+        <mxCell id="text-worker" value="&lt;b style=&quot;font-size:15px&quot;&gt;Text extractor worker&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• reads plain text and Markdown: detects the encoding, normalizes line endings&lt;br&gt;• finds the structure from Markdown headings, numbered headings (1., 1.1) and blank-line blocks; no structure → fixed splits (documented behaviour)&lt;br&gt;• chunks by hierarchy (sections → child chunks); a unit over the 1,024-token budget is cut by fixed tokens with 10% overlap (ADR-0005); parent / prev / next ids; the overlap is marked so step 2 can skip it when embedding&lt;br&gt;• writes Markdown + JSON metadata to temp storage" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="180" y="2580" width="300" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="pii-worker" value="&lt;b style=&quot;font-size:15px&quot;&gt;PII redaction &amp;amp; chunk writer&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• runs on the chunks, after chunking, so chunk offsets still point at the source text and citations survive (ADR-0004 HR-5)&lt;br&gt;• detects personal data in layers: an NER model for names, organizations and addresses, run at the NER model provider (the corpus is English, ADR-0009, but names keep their de / fr / it / pl origin), then rules for structured identifiers (IBAN, AHV / AVS number, e-mail, phone, date of birth)&lt;br&gt;• entity resolution by stem: the stem of each name part (&quot;kowal&quot;) is looked up in the stem index of the entity registry, which returns the candidate entity ids; the set is narrowed by the other name parts, so &quot;J. Kowalski&quot; and &quot;Kowalski, Jan&quot; get the same placeholder&lt;br&gt;• no match → new entity (new id, stems and aliases written to the registry); several equally good candidates → manual review&lt;br&gt;• replaces mentions with typed placeholders such as &amp;lt;Person_17&amp;gt;, &amp;lt;Address_3&amp;gt;, &amp;lt;Iban_5&amp;gt;: the same entity always gets the same key (deterministic, ADR-0004 HR-2); entity ids per chunk go into the chunk metadata (entities: [...])&lt;br&gt;• reads chunks from temp storage and writes the anonymized chunks (JSON + Markdown) back to temp&lt;br&gt;• redaction counts per document go into the audit event of the document (ADR-0004 HR-6)&lt;br&gt;• emits metrics: entities per document by layer (NER, rules), stem hit rate, new entities, mentions sent to review, NER latency and errors (step 4)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="180" y="2870" width="300" height="570" as="geometry" />
+        </mxCell>
+        <mxCell id="raw-store" value="&lt;b style=&quot;font-size:15px&quot;&gt;Raw document store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: object storage]&lt;/span&gt;&lt;br&gt;• keeps original uploaded documents; versioned, append-only&lt;br&gt;• emits document.uploaded to the file registration service&lt;br&gt;• lifecycle: never deleted; a retired document is moved to the archived store (audited, ADR-0006)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="50" width="340" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="meta-store" value="&lt;b style=&quot;font-size:15px&quot;&gt;Document metadata store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: key-value store]&lt;/span&gt;&lt;br&gt;• document id, type, class (general / regulated / client), status, ACL (tenant, allowed roles), content hash (change detection)&lt;br&gt;• receives file meta from the file registration service and triggers processing, also on archive requested&lt;br&gt;• row-level security per tenant (ADR-0006)&lt;br&gt;• lifecycle: kept for the life of the document record; status history retained" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="320" width="340" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="processed-store" value="&lt;b style=&quot;font-size:15px&quot;&gt;Processed document store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: object storage]&lt;/span&gt;&lt;br&gt;• keeps anonymized chunks: Markdown text + JSON metadata; only placeholders such as &amp;lt;Person_17&amp;gt;&lt;br&gt;• WORM data lock: each processing run writes a new version prefix (doc42/v3); objects are never modified (ADR-0006)&lt;br&gt;• receives finished chunks moved from the temp bucket by the workflow engine (s3 mv)&lt;br&gt;• emits document.processed events to the indexing coordinator (step 2)&lt;br&gt;• emits image-processing events to the workflow engine for images embedded in PDFs&lt;br&gt;• lifecycle: active versions stay; retired versions move to the archived store" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="670" width="340" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="temp-meta-store" value="&lt;b style=&quot;font-size:15px&quot;&gt;Temp document metadata store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: key-value store]&lt;/span&gt;&lt;br&gt;• processing state per document: status, errors, processed files, key document type&lt;br&gt;• written by the temp file registration service; read and updated by the workflow engine&lt;br&gt;• lifecycle: scratch state, records expire 7 days after processing ends (TTL); not a record, so outside the no-deletion rule" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1150" width="340" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="temp-store" value="&lt;b style=&quot;font-size:15px&quot;&gt;Temp artifact storage&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: object storage]&lt;/span&gt;&lt;br&gt;• keeps intermediate PDF, OCR, DOCX, HTML and text chunk artifacts&lt;br&gt;• emits object-created events to the temp file registration service&lt;br&gt;• finished chunks are moved out (s3 mv) by the workflow engine when processing ends&lt;br&gt;• lifecycle: scratch data, auto-expires after 1 day (bucket lifecycle rule); not a record, so outside the no-deletion rule" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1430" width="340" height="1537" as="geometry" />
+        </mxCell>
+        <mxCell id="pii-store" value="&lt;b style=&quot;font-size:15px&quot;&gt;PII entity registry (token map)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: key-value store]&lt;/span&gt;&lt;br&gt;• one record per entity (person, address, IBAN ...): placeholder id, type, value encrypted with a dedicated KMS key (ADR-0007 HR-4), aliases&lt;br&gt;• stem index (secondary index): the stem of each name part points to the ids of the entities that contain it, e.g. &quot;kowal&quot; → [PERSON_17, PERSON_23]; a name resolves to ids, or a new id is created&lt;br&gt;• identity vault, access-restricted; read again in step 3: the PII hydration worker looks up stems, the context builder reads the values by key&lt;br&gt;• lifecycle: never deleted; an erasure request crypto-shreds the value (its key is destroyed) and removes the stems, the record stays as a tombstone, chunks keep only the placeholder (exception to ADR-0006, to be recorded)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="2997" width="340" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="note-raw" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example object (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;s3://raw/tenant-a/doc42/v3/contract.pdf&lt;br&gt;size: 2.4 MB&amp;nbsp;&amp;nbsp; sha256: 9f2c…e1&lt;br&gt;x-owner: u-1017&amp;nbsp;&amp;nbsp; x-doc-type: contract&lt;br&gt;versioning: on&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="200" width="340" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="note-meta" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example document record (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;{ &amp;quot;docId&amp;quot;: &amp;quot;doc42&amp;quot;, &amp;quot;version&amp;quot;: 3,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;type&amp;quot;: &amp;quot;pdf&amp;quot;, &amp;quot;status&amp;quot;: &amp;quot;processing&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;class&amp;quot;: &amp;quot;client&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;tenant&amp;quot;: &amp;quot;tenant-a&amp;quot;, &amp;quot;owner&amp;quot;: &amp;quot;u-1017&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;allowedRoles&amp;quot;: [&amp;quot;legal&amp;quot;, &amp;quot;compliance&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;contentHash&amp;quot;: &amp;quot;9f2c…e1&amp;quot; }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="530" width="340" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="note-processed" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example objects + chunk record (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;s3://processed/doc42/v3/chunks.json&lt;br&gt;s3://processed/doc42/v3/doc.md&lt;br&gt;{ &amp;quot;id&amp;quot;: &amp;quot;doc42@v3:c32&amp;quot;, &amp;quot;parent&amp;quot;: &amp;quot;doc42@v3:s7&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;prev&amp;quot;: &amp;quot;…:c31&amp;quot;, &amp;quot;next&amp;quot;: &amp;quot;…:c33&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;path&amp;quot;: [&amp;quot;4 Liability&amp;quot;, &amp;quot;4.2 Exclusions&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;pages&amp;quot;: [11, 11], &amp;quot;core&amp;quot;: [120, 860],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;tenant&amp;quot;: &amp;quot;tenant-a&amp;quot;, &amp;quot;roles&amp;quot;: [&amp;quot;legal&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;class&amp;quot;: &amp;quot;client&amp;quot;, &amp;quot;entities&amp;quot;: [&amp;quot;PERSON_17&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;text&amp;quot;: &amp;quot;… &amp;amp;lt;Person_17&amp;amp;gt; shall not be liable …&amp;quot; }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="920" width="340" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="note-tmeta" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example processing record (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;{ &amp;quot;docId&amp;quot;: &amp;quot;doc42&amp;quot;, &amp;quot;ttl&amp;quot;: &amp;quot;+7d&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;state&amp;quot;: &amp;quot;pii_done&amp;quot;, &amp;quot;errors&amp;quot;: [],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;docType&amp;quot;: &amp;quot;pdf&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;files&amp;quot;: [&amp;quot;chunks.json&amp;quot;, &amp;quot;doc.md&amp;quot;] }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1310" width="340" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="note-temp" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example objects (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;s3://temp/doc42/v3/pdf/chunks.json&lt;br&gt;s3://temp/doc42/v3/pdf/doc.md&lt;br&gt;(bucket rule: expire after 1 day)&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1606" width="340" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="note-registry" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example entity record + stem item (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;{ &amp;quot;entity&amp;quot;: &amp;quot;PERSON_17&amp;quot;, &amp;quot;type&amp;quot;: &amp;quot;PERSON&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;value&amp;quot;: &amp;quot;enc:Jan Kowalski&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;aliases&amp;quot;: [&amp;quot;J. Kowalski&amp;quot;, &amp;quot;Kowalski, Jan&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;tenant&amp;quot;: &amp;quot;tenant-a&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;docs&amp;quot;: [&amp;quot;doc42&amp;quot;, &amp;quot;doc57&amp;quot;] }&lt;br&gt;{ &amp;quot;stem&amp;quot;: &amp;quot;kowal&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;entities&amp;quot;: [&amp;quot;PERSON_17&amp;quot;, &amp;quot;PERSON_23&amp;quot;] }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="3277" width="340" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="slice-embed" value="&lt;b style=&quot;font-size:15px&quot;&gt;Indexing coordinator (step 2)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Internal slice: see step 2 diagram]&lt;/span&gt;&lt;br&gt;• consumes document.processed and document.archived events&lt;br&gt;• embeds the chunks (overlap skipped, content-hash cache) and fills the vector DB, keyword index and chunk store" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="2160" y="1235" width="300" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="ext-ner" value="&lt;b style=&quot;font-size:15px&quot;&gt;NER model provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;hosts the NER model that finds names, organizations and addresses in the chunk text. It sees unredacted text, so it is an internal or in-account private endpoint (no external API, inputs not logged; see ADR). Step 3 uses the same provider for questions" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="4065" width="300" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-1" value="&lt;b&gt;Legend&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="780" width="340" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-person" value="Person" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="34" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-system" value="System boundary" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F4F8FD;strokeColor=#6C8EBF;strokeWidth=2;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="72" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-external" value="External system" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="110" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-ui" value="UI / API container" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#666666;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="148" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-service" value="Service / worker" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="186" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-store" value="Data store" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="224" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-sync-text" value="sync call [http / api]" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="legend-1">
+          <mxGeometry x="150" y="266" width="180" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-async-text" value="async [event / queue]" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="legend-1">
+          <mxGeometry x="150" y="304" width="180" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-jump-text" value="arc = lines cross, not connected" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="342" width="310" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-e-sync" style="html=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.5;" edge="1" parent="legend-1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="15" y="278" as="sourcePoint" />
+            <mxPoint x="135" y="278" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-e-async" style="html=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;" edge="1" parent="legend-1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="15" y="316" as="sourcePoint" />
+            <mxPoint x="135" y="316" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-upload" value="upload documents&#10;[https over VPN]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.5789;exitPerimeter=0;entryX=0.0;entryY=0.4318;entryPerimeter=0;" edge="1" parent="1" source="actor-records" target="web-ui">
+          <mxGeometry x="-0.3333" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-send" value="submit / CRUD / archive&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3214;exitY=1.0;exitPerimeter=0;entryX=0.3529;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="web-ui" target="api-gateway">
+          <mxGeometry x="0.4526" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-auth" value="validate token,&#10;fetch groups/roles&#10;[http]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.35;exitPerimeter=0;entryX=1.0;entryY=0.6875;entryPerimeter=0;" edge="1" parent="1" source="api-gateway" target="ext-idp">
+          <mxGeometry x="0.2444" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-route" value="route with JWT&#10;[http]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.4667;exitPerimeter=0;entryX=0.0;entryY=0.5208;entryPerimeter=0;" edge="1" parent="1" source="api-gateway" target="bff">
+          <mxGeometry x="0.25" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-web-upload" value="upload via pre-signed URL&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.5;exitPerimeter=0;entryX=0.7647;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="web-ui" target="raw-store">
+          <mxGeometry x="-0.206" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1939" y="390" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-presign" value="generate pre-signed URL&#10;[api call]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.3104;exitPerimeter=0;entryX=0.0;entryY=0.43;entryPerimeter=0;" edge="1" parent="1" source="bff" target="raw-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-crud" value="CRUD document records&#10;[key-value read/write]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.7941;exitPerimeter=0;entryX=0.0;entryY=0.1667;entryPerimeter=0;" edge="1" parent="1" source="bff" target="meta-store">
+          <mxGeometry x="-0.3333" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1470" y="705" />
+              <mxPoint x="1470" y="830" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-raw-event" value="document.uploaded&#10;[event]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.8182;exitPerimeter=0;entryX=1.0;entryY=0.3667;entryPerimeter=0;" edge="1" parent="1" source="raw-store" target="file-service">
+          <mxGeometry x="-0.1853" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1560" y="647" />
+              <mxPoint x="1560" y="872" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-file-meta" value="persist file meta&#10;[key-value write]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.5953;exitPerimeter=0;entryX=0.0;entryY=0.5953;entryPerimeter=0;" edge="1" parent="1" source="file-service" target="meta-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-trigger" value="processing trigger&#10;[change event]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.9048;exitPerimeter=0;entryX=1.0;entryY=0.1875;entryPerimeter=0;" edge="1" parent="1" source="meta-store" target="orchestrator">
+          <mxGeometry x="-0.4348" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1420" y="985" />
+              <mxPoint x="1420" y="1135" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-move" value="s3 mv finished chunks&#10;from temp bucket&#10;[s3 api]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.3789;exitPerimeter=0;entryX=0.0;entryY=0.3275;entryPerimeter=0;" edge="1" parent="1" source="orchestrator" target="processed-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-processed-orc" value="process embedded&#10;PDF images&#10;[event]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.75;exitPerimeter=0;entryX=1.0;entryY=0.599;entryPerimeter=0;" edge="1" parent="1" source="processed-store" target="orchestrator">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-orch-tmeta" value="track status &amp; errors&#10;[key-value read/write]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.8958;exitPerimeter=0;entryX=0.0;entryY=0.1786;entryPerimeter=0;" edge="1" parent="1" source="orchestrator" target="temp-meta-store">
+          <mxGeometry x="-0.0353" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1500" y="1474" />
+              <mxPoint x="1500" y="1653" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ocr" value="run OCR&#10;[queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="orchestrator" target="ocr-worker">
+          <mxGeometry x="0.8489" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="905" y="1285" />
+              <mxPoint x="905" y="1965" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-pdf" value="extract PDF&#10;[queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="orchestrator" target="pdf-worker">
+          <mxGeometry x="0.8843" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="905" y="1285" />
+              <mxPoint x="905" y="2285" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-docx" value="extract DOCX&#10;[queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="orchestrator" target="docx-worker">
+          <mxGeometry x="0.9018" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="905" y="1285" />
+              <mxPoint x="905" y="2585" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-html" value="extract HTML&#10;[queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="orchestrator" target="html-worker">
+          <mxGeometry x="0.9142" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="905" y="1285" />
+              <mxPoint x="905" y="2880" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-text" value="extract text&#10;[queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="orchestrator" target="text-worker">
+          <mxGeometry x="0.9247" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="905" y="1285" />
+              <mxPoint x="905" y="3180" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-pii" value="redact PII +&#10;write chunks&#10;[queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.4205;entryPerimeter=0;" edge="1" parent="1" source="orchestrator" target="pii-worker">
+          <mxGeometry x="0.9358" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="905" y="1285" />
+              <mxPoint x="905" y="3584" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-treg-tmeta" value="CRUD processing records&#10;[key-value read/write]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.565;exitPerimeter=0;entryX=0.0;entryY=0.4018;entryPerimeter=0;" edge="1" parent="1" source="temp-reg-service" target="temp-meta-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-temp-treg" value="object created&#10;[event]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.0216;exitPerimeter=0;entryX=1.0;entryY=0.8182;entryPerimeter=0;" edge="1" parent="1" source="temp-store" target="temp-reg-service">
+          <mxGeometry x="0.2396" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1450" y="1938" />
+              <mxPoint x="1450" y="1745" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-pdf-ocr" value="fallback to OCR&#10;[queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=0.0;exitPerimeter=0;entryX=0.5;entryY=1.0;entryPerimeter=0;" edge="1" parent="1" source="pdf-worker" target="ocr-worker">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ocr-temp" value="write chunks&#10;[s3 put]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.8333;exitPerimeter=0;entryX=0.0;entryY=0.0996;entryPerimeter=0;" edge="1" parent="1" source="ocr-worker" target="temp-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-pdf-temp" value="write chunks&#10;[s3 put]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.8987;exitPerimeter=0;entryX=0.0;entryY=0.3199;entryPerimeter=0;" edge="1" parent="1" source="pdf-worker" target="temp-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-docx-temp" value="write chunks&#10;[s3 put]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.7748;exitPerimeter=0;entryX=0.0;entryY=0.4853;entryPerimeter=0;" edge="1" parent="1" source="docx-worker" target="temp-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-html-temp" value="write chunks&#10;[s3 put]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.7819;exitPerimeter=0;entryX=0.0;entryY=0.6839;entryPerimeter=0;" edge="1" parent="1" source="html-worker" target="temp-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-text-temp" value="write chunks&#10;[s3 put]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.7775;exitPerimeter=0;entryX=0.0;entryY=0.8747;entryPerimeter=0;" edge="1" parent="1" source="text-worker" target="temp-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-pii-temp" value="reads chunks, writes&#10;anonymized chunks&#10;[s3 api]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.1012;exitPerimeter=0;entryX=0.0;entryY=0.9744;entryPerimeter=0;" edge="1" parent="1" source="pii-worker" target="temp-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-pii-store" value="stem lookup, create entity&#10;[key-value read / write]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.3209;exitPerimeter=0;entryX=0.0;entryY=0.1996;entryPerimeter=0;" edge="1" parent="1" source="pii-worker" target="pii-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-pii-ner" value="recognize entities&#10;[http]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="pii-worker" target="ext-ner">
+          <mxGeometry x="0.5758" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-processed-embed" value="document.processed&#10;[event]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.58;exitPerimeter=0;entryX=0.0;entryY=0.3667;entryPerimeter=0;" edge="1" parent="1" source="processed-store" target="slice-embed">
+          <mxGeometry x="0.2222" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="archived-store" value="&lt;b style=&quot;font-size:15px&quot;&gt;Archived store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: object storage]&lt;/span&gt;&lt;br&gt;• superseded raw documents and processed versions, moved here instead of being deleted (ADR-0006)&lt;br&gt;• cold tier, WORM lock kept, encrypted; retrievable within one business day&lt;br&gt;• every move is recorded as document.archived{id, by, at} in the audit log&lt;br&gt;• lifecycle: kept indefinitely" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="sys-container">
+          <mxGeometry x="1700" y="705" width="360" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="note-archived" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example object (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;s3://archived/tenant-a/doc12/v2/&lt;br&gt;moved-from: processed/doc12/v2&lt;br&gt;by: ra-keller&amp;nbsp;&amp;nbsp;reason: superseded&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="sys-container">
+          <mxGeometry x="1700" y="865" width="360" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="quarantine-store" value="&lt;b style=&quot;font-size:15px&quot;&gt;Quarantine store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: object storage]&lt;/span&gt;&lt;br&gt;• raw copies of malformed or poisoned documents with the reason (malformed, encrypted, macros, size, injection pattern)&lt;br&gt;• never reaches the processed store or the indexes&lt;br&gt;• the records administrator reviews and re-submits or archives (no delete)&lt;br&gt;• lifecycle: kept until reviewed, then archived" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="sys-container">
+          <mxGeometry x="1700" y="1265" width="360" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="audit-store" value="&lt;b style=&quot;font-size:15px&quot;&gt;Audit log&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: database, shared with step 3]&lt;/span&gt;&lt;br&gt;• WORM: append-only with a data lock (ADR-0006, ADR-0016)&lt;br&gt;• ingestion events: document.quarantined, document.archived, moves between stores, redaction counts&lt;br&gt;• exported continuously to the SIEM (step 3); reads role-gated (compliance officer, auditor)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="sys-container">
+          <mxGeometry x="1700" y="1485" width="360" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="xcut" value="&lt;b style=&quot;font-size:13px&quot;&gt;Cross-cutting platform services&lt;/b&gt; (not drawn per store)&lt;br&gt;• encryption: every store encrypted at rest with platform-managed keys (KMS / Key Vault / K8s key management), dedicated key for the PII entity registry, TLS 1.2+ on every hop (ADR-0007)&lt;br&gt;• backup: snapshots of every store every 3 h to a passive in-boundary region, multi-region keys, WORM kept on restore; RPO ≤ 3 h, RTO ≤ 8 h, quarterly drill (ADR-0021)&lt;br&gt;• residency: one pinned region per deployment - AWS eu-central-1, Azure Switzerland North, K8s Swiss data center (ADR-0020)&lt;br&gt;• network: private-only ingress over the corporate VPN / private link (ADR-0008)&lt;br&gt;• observability: OpenTelemetry traces, metrics and logs, document id as correlation id (ADR-0017)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=12;align=left;verticalAlign=top;spacingLeft=6;" vertex="1" parent="sys-container">
+          <mxGeometry x="1700" y="1715" width="360" height="260" as="geometry" />
+        </mxCell>
+        <mxCell id="e-archive" value="archive: move (audited),&#10;run by the workflow engine&#10;[s3 api]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.1;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="processed-store" target="archived-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2090" y="1170" />
+              <mxPoint x="2090" y="965" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-quarantine" value="document.quarantined{reason}:&#10;move the raw copy&#10;[event / s3 api]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;dashed=1;dashPattern=5 3;exitX=1.0;exitY=0.94;exitPerimeter=0;entryX=0.0;entryY=0.3;entryPerimeter=0;" edge="1" parent="1" source="orchestrator" target="quarantine-store">
+          <mxGeometry x="0.2" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1460" y="1496" />
+              <mxPoint x="1460" y="1590" />
+              <mxPoint x="2100" y="1590" />
+              <mxPoint x="2100" y="1493" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-quar-audit" value="document.quarantined&#10;[event]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;dashed=1;dashPattern=5 3;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="quarantine-store" target="audit-store">
+          <mxGeometry x="0.0" relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-arch-audit" value="document.archived&#10;[event]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;dashed=1;dashPattern=5 3;exitX=1.0;exitY=0.5;exitPerimeter=0;entryX=1.0;entryY=0.3;entryPerimeter=0;" edge="1" parent="1" source="archived-store" target="audit-store">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2520" y="965" />
+              <mxPoint x="2520" y="1710" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
