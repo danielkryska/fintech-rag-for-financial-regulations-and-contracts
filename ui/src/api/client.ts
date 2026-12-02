@@ -104,12 +104,16 @@ export async function sha256Hex(file: Blob): Promise<string> {
 export function uploadFile(
   url: string,
   file: Blob,
+  sha256: string,
   onProgress: (percent: number) => void,
 ): Promise<void> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     request.open("PUT", url);
     request.setRequestHeader("Content-Type", "application/pdf");
+    // The presigned PUT is bound to the declared hash. Registration fails
+    // closed when the object has no matching x-amz-meta-sha256 metadata.
+    request.setRequestHeader("x-amz-meta-sha256", sha256);
     request.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable && event.total > 0) {
         onProgress(Math.round((event.loaded / event.total) * 100));

@@ -307,30 +307,52 @@ export function archiveMockDocument(
   claims: MockClaims,
   docId: string,
   _body: DocumentArchiveRequest,
-): boolean | null {
+): DocumentGet | null {
   const current = findVisible(claims, docId);
-  if (!current) {
+  if (!current || !isAdmin(claims)) {
     return null;
   }
-  if (!isAdmin(claims)) {
-    return false;
-  }
+  const archived: DocumentGet = {
+    ...current,
+    archived: true,
+    updatedAt: new Date().toISOString(),
+  };
   store = store.map((document) =>
-    document.docId === docId ? { ...document, archived: true } : document,
+    document.docId === docId ? archived : document,
   );
-  return true;
+  return archived;
 }
 
-export function markMockUploadComplete(docId: string): void {
-  store = store.map((document) =>
-    document.docId === docId &&
-    !document.archived &&
-    document.status === "UPLOADING"
-      ? {
-          ...document,
-          status: "REGISTERED",
-          updatedAt: new Date().toISOString(),
-        }
-      : document,
+export type MockUploadResult = "registered" | "not-found" | "mismatch";
+
+/**
+ * Dev/test only: emulate the registration worker's metadata check. S3 stores the
+ * presigned ``x-amz-meta-sha256`` value on the object; registration fails closed
+ * when it is missing or does not equal the declared hash.
+ */
+export function registerMockUpload(
+  docId: string,
+  sha256: string | null,
+): MockUploadResult {
+  const document = store.find(
+    (item) => item.docId === docId && !item.archived,
   );
+  if (!document) {
+    return "not-found";
+  }
+  if (sha256 === null || sha256.trim().toLowerCase() !== document.sha256) {
+    return "mismatch";
+  }
+  if (document.status === "UPLOADING") {
+    store = store.map((item) =>
+      item.docId === docId
+        ? {
+            ...item,
+            status: "REGISTERED",
+            updatedAt: new Date().toISOString(),
+          }
+        : item,
+    );
+  }
+  return "registered";
 }
