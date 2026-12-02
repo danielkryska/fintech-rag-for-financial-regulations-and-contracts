@@ -1,0 +1,164 @@
+# Local AWS emulation and observability stack for the RAG showcase.
+# Start with `make up` (runs `make bootstrap` first to create local/.env.local).
+# Images are pinned to exact versions; do not use floating tags.
+name: ${COMPOSE_PROJECT_NAME:-rag-local}
+
+x-restart: &restart unless-stopped
+
+services:
+  ministack:
+    image: ministackorg/ministack:1.5.46
+    container_name: rag-ministack
+    restart: *restart
+    ports:
+      - "${MINISTACK_PORT:-4566}:4566"
+    environment:
+      MINISTACK_REGION: ${AWS_REGION:-eu-central-1}
+      MINISTACK_ACCOUNT_ID: "000000000000"
+      # LocalStack-compatible switch for OpenSearch data-plane emulation.
+      OPENSEARCH_DATAPLANE: "1"
+      DEBUG: "0"
+    volumes:
+      # Docker keeps /var/run/docker.sock; bootstrap points this at the Podman socket
+      # inside its machine when Docker is not installed. Override in local/.env.local.
+      - type: bind
+        source: ${DOCKER_SOCKET:-/var/run/docker.sock}
+        target: /var/run/docker.sock
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4566/_ministack/health')\"",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+    networks:
+      - rag
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    container_name: rag-keycloak
+    restart: *restart
+    command: ["start-dev", "--import-realm"]
+    ports:
+      - "${KEYCLOAK_PORT:-8080}:8080"
+    environment:
+      KC_HOSTNAME: ${KC_HOSTNAME:-http://localhost:8080}
+      KC_HOSTNAME_STRICT: "false"
+      KC_HTTP_ENABLED: "true"
+      KC_HEALTH_ENABLED: "true"
+      KEYCLOAK_ADMIN: ${KEYCLOAK_ADMIN:-admin}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?run make bootstrap to create local/.env.local}
+    volumes:
+      # Step 5 adds realm-rag.json; an empty directory is valid for --import-realm.
+      - ./keycloak:/opt/keycloak/data/import:ro
+    networks:
+      - rag
+
+  opensearch:
+    image: opensearchproject/opensearch:2.19.8
+    container_name: rag-opensearch
+    restart: *restart
+    environment:
+      cluster.name: rag-opensearch
+      node.name: rag-opensearch-node
+      discovery.type: single-node
+      # Local-only TLS exception (DECISIONS A16): plain HTTP inside the compose network.
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      bootstrap.memory_lock: "true"
+      OPENSEARCH_JAVA_OPTS: -Xms512m -Xmx512m
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - "${OPENSEARCH_PORT:-9200}:9200"
+      - "${OPENSEARCH_PERF_PORT:-9600}:9600"
+    volumes:
+      - opensearch-data:/usr/share/opensearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9200/_cluster/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    networks:
+      - rag
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.76.0
+    container_name: rag-jaeger
+    restart: *restart
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "${JAEGER_UI_PORT:-16686}:16686"
+    networks:
+      - rag
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.166.0
+    container_name: rag-otel-collector
+    restart: *restart
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./otel/collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "${OTEL_GRPC_PORT:-4317}:4317"
+      - "${OTEL_HTTP_PORT:-4318}:4318"
+      - "8889:8889"
+    depends_on:
+      - jaeger
+    networks:
+      - rag
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: rag-prometheus
+    restart: *restart
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "${PROMETHEUS_PORT:-9090}:9090"
+    depends_on:
+      - otel-collector
+    networks:
+      - rag
+
+  grafana:
+    image: grafana/grafana:12.4.16
+    container_name: rag-grafana
+    restart: *restart
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?run make bootstrap to create local/.env.local}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - rag
+
+volumes:
+  opensearch-data:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  rag:
+    name: rag-local
