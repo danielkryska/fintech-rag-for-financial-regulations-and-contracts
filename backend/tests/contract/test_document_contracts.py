@@ -1,0 +1,97 @@
+"""Contract tests: schemas, generated DTOs, and the generated TypeScript file agree."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from jsonschema import Draft202012Validator
+from pydantic import BaseModel, ValidationError
+from referencing import Registry, Resource
+from referencing.jsonschema import DRAFT202012
+
+from rag.contracts import dtos
+from rag.contracts.codegen import (
+    DTO_DIR,
+    REPO_ROOT,
+    SCHEMA_DIR,
+    generate,
+    load_schemas,
+)
+
+SCHEMAS = load_schemas()
+SCHEMA_REGISTRY = Registry().with_resources(
+    (
+        str(schema["$id"]),
+        Resource.from_contents(schema, default_specification=DRAFT202012),
+    )
+    for schema in SCHEMAS.values()
+)
+SCHEMA_KEYS = sorted(SCHEMAS)
+OBJECT_SCHEMA_KEYS = [key for key in SCHEMA_KEYS if SCHEMAS[key].get("type") == "object"]
+TS_PATH = REPO_ROOT / "ui" / "src" / "api" / "types.ts"
+
+
+def _dto_class(schema: dict[str, Any]) -> Any:
+    return getattr(dtos, str(schema["title"]))
+
+
+@pytest.mark.parametrize("key", SCHEMA_KEYS)
+def test_schema_examples_validate(key: str) -> None:
+    schema = SCHEMAS[key]
+    examples = schema.get("examples", [])
+    assert examples, f"{key} has no examples"
+    validator = Draft202012Validator(schema, registry=SCHEMA_REGISTRY)
+    for example in examples:
+        errors = sorted(validator.iter_errors(example), key=str)
+        assert not errors, [error.message for error in errors]
+
+
+@pytest.mark.parametrize("key", SCHEMA_KEYS)
+def test_dto_parses_schema_examples(key: str) -> None:
+    schema = SCHEMAS[key]
+    dto_class = _dto_class(schema)
+    for example in schema.get("examples", []):
+        if issubclass(dto_class, BaseModel):
+            parsed = dto_class.model_validate(example)
+            assert parsed.model_dump(mode="json") == example
+        else:
+            assert dto_class(example).value == example
+
+
+@pytest.mark.parametrize("key", OBJECT_SCHEMA_KEYS)
+def test_dto_fields_match_schema(key: str) -> None:
+    schema = SCHEMAS[key]
+    dto_class = _dto_class(schema)
+    assert set(dto_class.model_fields) == set(schema["properties"])
+    required = {name for name, field in dto_class.model_fields.items() if field.is_required()}
+    assert required == set(schema.get("required", []))
+
+
+@pytest.mark.parametrize("key", OBJECT_SCHEMA_KEYS)
+def test_dto_rejects_unknown_fields(key: str) -> None:
+    schema = SCHEMAS[key]
+    dto_class = _dto_class(schema)
+    example = dict(schema["examples"][0])
+    example["unexpectedField"] = True
+    with pytest.raises(ValidationError):
+        dto_class.model_validate(example)
+
+
+def test_update_request_requires_at_least_one_field() -> None:
+    with pytest.raises(ValidationError):
+        dtos.DocumentUpdateRequest.model_validate({})
+
+
+def test_generated_artifacts_are_current(tmp_path: Path) -> None:
+    generated_dto_dir = tmp_path / "dtos"
+    generated_ts_path = tmp_path / "types.ts"
+    generate(SCHEMA_DIR, generated_dto_dir, generated_ts_path)
+
+    committed_dtos = {path.name: path.read_text(encoding="utf-8") for path in DTO_DIR.glob("*.py")}
+    rendered_dtos = {
+        path.name: path.read_text(encoding="utf-8") for path in generated_dto_dir.glob("*.py")
+    }
+    assert rendered_dtos == committed_dtos
+    assert generated_ts_path.read_text(encoding="utf-8") == TS_PATH.read_text(encoding="utf-8")

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/document-create-response.schema.json",
+  "title": "DocumentCreateResponse",
+  "description": "Response of POST /documents: the new record identifiers and the short-lived presigned PUT URL for the raw object.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "docId",
+    "version",
+    "uploadUrl"
+  ],
+  "properties": {
+    "docId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Identifier assigned to the new document."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Document version, starting at 1."
+    },
+    "uploadUrl": {
+      "type": "string",
+      "format": "uri",
+      "maxLength": 2048,
+      "description": "Presigned PUT URL for the raw object; valid for 15 minutes."
+    }
+  },
+  "examples": [
+    {
+      "docId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "version": 1,
+      "uploadUrl": "https://localhost:4566/rag-raw-docs/raw/acme/0192f3a4-5b6c-7d8e-9f00-112233445566/1/policy-2026-01.pdf?X-Amz-Signature=example"
+    }
+  ]
+}
