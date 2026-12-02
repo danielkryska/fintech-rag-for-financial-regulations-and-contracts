@@ -34,6 +34,8 @@ The architecture follows the C4 model: system-wide Level 1 and Level 2 drawings 
 | 3 | Retrieve & rerank worker (step 3) | Low-level architecture of the step-3 retrieval and reranking container | <img src="architecture/c4/step3_lvl3_v1_retrieve-rerank-worker.png" alt="Retrieve and rerank worker" width="240"><br><a href="architecture/c4/step3_lvl3_v1_retrieve-rerank-worker.drawio">step3_lvl3_v1_retrieve-rerank-worker.drawio</a> |
 | 3 | Answer worker (step 3) | Low-level architecture of the step-3 answer generation container | <img src="architecture/c4/step3_lvl3_v1_answer-worker.png" alt="Answer worker" width="240"><br><a href="architecture/c4/step3_lvl3_v1_answer-worker.drawio">step3_lvl3_v1_answer-worker.drawio</a> |
 | 3 | Evaluation service (step 4) | Low-level architecture of the step-4 evaluation container | <img src="architecture/c4/step4_lvl3_v1_evaluation-service.png" alt="Evaluation service" width="240"><br><a href="architecture/c4/step4_lvl3_v1_evaluation-service.drawio">step4_lvl3_v1_evaluation-service.drawio</a> |
+| 3 | File service / BFF routes (step 1, v1, Draft) | File CRUD, presigned upload, file registration, tenant/ACL filtering, name search, and archive across DynamoDB, S3, OpenSearch, and WORM audit | <a href="architecture/c4/step1_lvl3_v1_file-service.drawio">step1_lvl3_v1_file-service.drawio</a> |
+| 3 | API Gateway REQUEST authorizer (step 3, v1, Draft) | RS256 JWT verification, claims extraction, allow/deny policy, 60 s authorizer result cache; entitlements resolved at query time | <a href="architecture/c4/step3_lvl3_v1_api-authorizer.drawio">step3_lvl3_v1_api-authorizer.drawio</a> |
 
 ## License
 
