@@ -68,3 +68,9 @@ variable "secrets" {
   type        = map(string)
   default     = {}
 }
+
+variable "cors_allow_origin" {
+  description = "Browser origin allowed by the files API CORS configuration."
+  type        = string
+  default     = "http://localhost:5173"
+}

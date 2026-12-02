@@ -24,7 +24,7 @@ endif
 TF_ROOTS := network infrastructure
 TF_LOCAL_ENV := AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 AWS_EC2_METADATA_DISABLED=true TF_IN_AUTOMATION=1
 
-.PHONY: help bootstrap up down ps logs compose-check check-uv contracts lint test tf-check tf-bootstrap tf-network tf-apply
+.PHONY: help bootstrap up down ps logs compose-check check-uv contracts lint test tf-check tf-bootstrap tf-network tf-apply identity-check
 
 help: ## Show the available targets.
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -97,6 +97,9 @@ tf-network: ## Apply the network root (state bucket and VPC) through the local S
 	$(TF_LOCAL_ENV) terraform -chdir=network init -reconfigure -input=false
 	$(TF_LOCAL_ENV) terraform -chdir=network apply -auto-approve -input=false
 
-tf-apply: ## Apply the infrastructure root (shared and web modules).
+tf-apply: ## Apply the infrastructure root (shared, web, and query modules).
 	$(TF_LOCAL_ENV) terraform -chdir=infrastructure init -reconfigure -input=false
 	$(TF_LOCAL_ENV) terraform -chdir=infrastructure apply -auto-approve -input=false
+
+identity-check: ## Verify the Keycloak realm, users, clients, mappers, and token lifetimes.
+	@bash local/scripts/check-identity.sh "$(ENV_FILE)"
