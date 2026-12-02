@@ -95,6 +95,14 @@ plans, or diffs itself; it routes, asks the user, commits, and updates the flow.
 Steps exchange context only through the orchestrator's handoff. Agents never message each other.
 The flow-router never reads source code and never plans.
 
+Steps whose scopes are file-disjoint (different slice, no shared module or file) may run as one
+parallel wave, dispatched together. After each wave the orchestrator runs one wiring half-step —
+not a numbered step — with the wiring owner (usually `infra-dev`): it connects outputs to
+consumers (routes → authorizer, Lambdas → integrations, env vars and secrets → functions, UI →
+API base URL, queues → producers/consumers), then `make lint test` and `make tf-check` must pass.
+The wiring result is recorded in the next step's `HANDOFF`. Review never joins a wave; it starts
+only after every step and the wiring pass are `done`.
+
 ## Routing
 
 | Work | Agent or command |
