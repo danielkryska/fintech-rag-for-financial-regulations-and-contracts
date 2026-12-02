@@ -39,6 +39,7 @@
           "docClass": "regulated",
           "tenant": "acme",
           "status": "REGISTERED",
+          "archived": false,
           "reasonCode": null,
           "currentStep": null,
           "updatedAt": "2026-12-02T10:15:30Z",

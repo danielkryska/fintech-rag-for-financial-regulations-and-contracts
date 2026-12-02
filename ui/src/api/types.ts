@@ -30,6 +30,7 @@ export interface DocumentGet {
   docClass: "general" | "regulated" | "client";
   tenant: string;
   status: DocumentStatus;
+  archived: boolean;
   reasonCode?: string | null;
   currentStep?: string | null;
   updatedAt: string;

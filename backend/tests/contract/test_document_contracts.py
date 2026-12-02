@@ -84,6 +84,26 @@ def test_update_request_requires_at_least_one_field() -> None:
         dtos.DocumentUpdateRequest.model_validate({})
 
 
+def test_document_get_carries_the_archive_flag() -> None:
+    example = dict(SCHEMAS["document-get"]["examples"][0])
+    example["archived"] = True
+
+    parsed = dtos.DocumentGet.model_validate(example)
+
+    assert parsed.archived is True
+    assert "archived" in dtos.DocumentGet.model_fields
+    assert "archived" in SCHEMAS["document-get"]["properties"]
+    assert "archived" in SCHEMAS["document-get"]["required"]
+
+
+def test_document_get_rejects_a_missing_archive_flag() -> None:
+    example = dict(SCHEMAS["document-get"]["examples"][0])
+    del example["archived"]
+
+    with pytest.raises(ValidationError):
+        dtos.DocumentGet.model_validate(example)
+
+
 def test_generated_artifacts_are_current(tmp_path: Path) -> None:
     generated_dto_dir = tmp_path / "dtos"
     generated_ts_path = tmp_path / "types.ts"

@@ -19,6 +19,9 @@ from pydantic import BaseModel, ConfigDict, SecretStr, field_validator, model_va
 
 DEFAULT_KEYCLOAK_URL = "http://localhost:8080"
 DEFAULT_OIDC_REALM = "rag"
+MAX_ENTITLEMENT_CACHE_SECONDS = 60
+MAX_UPLOAD_URL_TTL_SECONDS = 900
+MAX_UPLOAD_BYTES = 52_428_800
 
 
 def _env(
@@ -59,6 +62,18 @@ class Settings(BaseModel):
     oidc_client_id: str | None = None
     oidc_client_secret: SecretStr | None = None
 
+    keycloak_admin: str | None = None
+    keycloak_admin_password: SecretStr | None = None
+    entitlement_cache_seconds: int = MAX_ENTITLEMENT_CACHE_SECONDS
+
+    cors_allow_origin: str = "http://localhost:5173"
+    documents_table: str = "rag-documents"
+    raw_docs_bucket: str = "rag-raw-docs"
+    audit_bucket: str = "rag-audit"
+    file_index_name: str = "rag-files"
+    upload_url_ttl_seconds: int = MAX_UPLOAD_URL_TTL_SECONDS
+    max_upload_bytes: int = MAX_UPLOAD_BYTES
+
     otlp_endpoint: str | None = None
     otlp_protocol: Literal["grpc", "http"] = "grpc"
     otlp_insecure: bool = True
@@ -86,6 +101,21 @@ class Settings(BaseModel):
         if isinstance(value, (set, frozenset, list, tuple)):
             return frozenset(str(item) for item in value)
         return value
+
+    @field_validator("entitlement_cache_seconds")
+    @classmethod
+    def _cap_entitlement_cache(cls, value: int) -> int:
+        return min(max(value, 0), MAX_ENTITLEMENT_CACHE_SECONDS)
+
+    @field_validator("upload_url_ttl_seconds")
+    @classmethod
+    def _cap_upload_url_ttl(cls, value: int) -> int:
+        return min(max(value, 1), MAX_UPLOAD_URL_TTL_SECONDS)
+
+    @field_validator("max_upload_bytes")
+    @classmethod
+    def _cap_max_upload_bytes(cls, value: int) -> int:
+        return min(max(value, 1), MAX_UPLOAD_BYTES)
 
     @field_validator("otlp_protocol", mode="before")
     @classmethod
@@ -145,6 +175,16 @@ class Settings(BaseModel):
         put("oidc_jwks_cache_seconds", "OIDC_JWKS_CACHE_SECONDS")
         put("oidc_client_id", "OIDC_CLIENT_ID")
         put("oidc_client_secret", "OIDC_CLIENT_SECRET")
+        put("keycloak_admin", "KEYCLOAK_ADMIN")
+        put("keycloak_admin_password", "KEYCLOAK_ADMIN_PASSWORD")
+        put("entitlement_cache_seconds", "ENTITLEMENT_CACHE_SECONDS")
+        put("cors_allow_origin", "CORS_ALLOW_ORIGIN")
+        put("documents_table", "DOCUMENTS_TABLE")
+        put("raw_docs_bucket", "RAW_DOCS_BUCKET")
+        put("audit_bucket", "AUDIT_BUCKET")
+        put("file_index_name", "FILE_INDEX_NAME")
+        put("upload_url_ttl_seconds", "UPLOAD_URL_TTL_SECONDS")
+        put("max_upload_bytes", "MAX_UPLOAD_BYTES")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
         put("otlp_insecure", "OTEL_EXPORTER_OTLP_INSECURE")
