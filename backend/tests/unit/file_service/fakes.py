@@ -1,0 +1,318 @@
+"""In-memory fakes for the file-service unit tests (no AWS, no network)."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from rag.commons.auth import Entitlements
+from rag.commons.uow import UnitOfWork
+from rag.contracts.dtos import DocumentStatus
+from rag.file_service.models import DocumentRecord, RawObjectInfo
+from rag.file_service.repositories.directory import DirectoryRepository, DirectoryUser
+from rag.file_service.repositories.documents import DocumentsRepository
+from rag.file_service.repositories.file_index import FileIndexRepository
+from rag.file_service.repositories.raw_documents import RawDocumentsRepository
+
+NOW = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)
+SHA = "a" * 64
+
+
+def make_record(**overrides: Any) -> DocumentRecord:
+    values: dict[str, Any] = {
+        "doc_id": "doc-1",
+        "version": 1,
+        "filename": "policy.pdf",
+        "size_bytes": 100,
+        "sha256": SHA,
+        "mime": "application/pdf",
+        "acl_groups": ("/acme/geneva",),
+        "doc_class": "regulated",
+        "tenant": "acme",
+        "status": DocumentStatus.UPLOADING,
+        "updated_at": NOW,
+        "uploader_id": "rita",
+        "object_key": "raw/acme/doc-1/1/policy.pdf",
+    }
+    values.update(overrides)
+    return DocumentRecord(**values)
+
+
+def make_entitlements(**overrides: Any) -> Entitlements:
+    values: dict[str, Any] = {
+        "user_id": "rita",
+        "tenant": "acme",
+        "roles": frozenset({"user", "records-admin"}),
+        "groups": frozenset({"/acme/geneva"}),
+    }
+    values.update(overrides)
+    return Entitlements(**values)
+
+
+def object_info(**overrides: Any) -> RawObjectInfo:
+    values: dict[str, Any] = {
+        "size_bytes": 100,
+        "content_type": "application/pdf",
+        "sha256": SHA,
+        "etag": "etag-1",
+    }
+    values.update(overrides)
+    return RawObjectInfo(**values)
+
+
+class FakeDocuments(DocumentsRepository):
+    def __init__(self, records: list[DocumentRecord] | None = None) -> None:
+        self.records = {record.doc_id: record for record in (records or [])}
+        self.put_calls: list[DocumentRecord] = []
+        self.update_calls: list[DocumentRecord] = []
+        self.registered: list[str] = []
+        self.quarantined: list[tuple[str, str]] = []
+        self.archived: list[str] = []
+        self.conditional_fails = False
+        self.raise_on_get: Exception | None = None
+
+    async def put(self, record: DocumentRecord) -> None:
+        self.put_calls.append(record)
+        self.records[record.doc_id] = record
+
+    async def get_latest(self, doc_id: str) -> DocumentRecord | None:
+        if self.raise_on_get is not None:
+            raise self.raise_on_get
+        return self.records.get(doc_id)
+
+    async def get_many(self, doc_ids: Any) -> list[DocumentRecord]:
+        return [self.records[doc_id] for doc_id in doc_ids if doc_id in self.records]
+
+    async def query_tenant(self, tenant: str) -> list[DocumentRecord]:
+        return [record for record in self.records.values() if record.tenant == tenant]
+
+    async def update_metadata(
+        self,
+        record: DocumentRecord,
+        *,
+        expected_version: int,
+    ) -> bool:
+        self.update_calls.append(record)
+        if self.conditional_fails:
+            return False
+        self.records[record.doc_id] = record
+        return True
+
+    async def mark_registered(
+        self,
+        record: DocumentRecord,
+        *,
+        registered_at: datetime,
+    ) -> bool:
+        self.registered.append(record.doc_id)
+        if self.conditional_fails:
+            return False
+        self.records[record.doc_id] = replace(
+            record,
+            status=DocumentStatus.REGISTERED,
+            updated_at=registered_at,
+        )
+        return True
+
+    async def mark_quarantined(
+        self,
+        record: DocumentRecord,
+        *,
+        reason_code: str,
+        quarantined_at: datetime,
+    ) -> bool:
+        self.quarantined.append((record.doc_id, reason_code))
+        if self.conditional_fails:
+            return False
+        self.records[record.doc_id] = replace(
+            record,
+            status=DocumentStatus.QUARANTINED,
+            reason_code=reason_code,
+            updated_at=quarantined_at,
+        )
+        return True
+
+    async def mark_archived(
+        self,
+        record: DocumentRecord,
+        *,
+        archived_at: datetime,
+    ) -> bool:
+        self.archived.append(record.doc_id)
+        if self.conditional_fails:
+            return False
+        self.records[record.doc_id] = replace(
+            record,
+            archived=True,
+            archived_at=archived_at,
+            updated_at=archived_at,
+        )
+        return True
+
+
+class FakeRaw(RawDocumentsRepository):
+    def __init__(
+        self,
+        objects: dict[str, RawObjectInfo] | None = None,
+        *,
+        max_bytes: int = 52_428_800,
+    ) -> None:
+        self.objects = dict(objects or {})
+        self._max_bytes = max_bytes
+        self.presign_calls: list[dict[str, Any]] = []
+
+    async def presign_put(
+        self,
+        *,
+        object_key: str,
+        sha256: str,
+        content_length: int,
+        ttl_seconds: int,
+    ) -> str:
+        self.presign_calls.append(
+            {
+                "object_key": object_key,
+                "sha256": sha256,
+                "content_length": content_length,
+                "ttl_seconds": ttl_seconds,
+            }
+        )
+        return f"https://s3.test/{object_key}?X-Amz-Signature=test"
+
+    async def head(self, object_key: str) -> RawObjectInfo | None:
+        return self.objects.get(object_key)
+
+    @property
+    def max_upload_bytes(self) -> int:
+        return self._max_bytes
+
+
+class FakeFileIndex(FileIndexRepository):
+    def __init__(self, doc_ids: tuple[str, ...] = ()) -> None:
+        self.doc_ids = doc_ids
+        self.calls: list[dict[str, Any]] = []
+
+    async def search(
+        self,
+        *,
+        filename_query: str,
+        tenant: str,
+        acl_groups: frozenset[str],
+        status: DocumentStatus | None,
+    ) -> tuple[str, ...]:
+        self.calls.append(
+            {
+                "filename_query": filename_query,
+                "tenant": tenant,
+                "acl_groups": acl_groups,
+                "status": status,
+            }
+        )
+        return self.doc_ids
+
+
+class FakeDirectory(DirectoryRepository):
+    def __init__(
+        self,
+        users: dict[str, DirectoryUser] | None = None,
+        *,
+        error: Exception | None = None,
+    ) -> None:
+        self.users = dict(users or {})
+        self.error = error
+        self.calls = 0
+
+    async def fetch(self, user_id: str) -> DirectoryUser | None:
+        self.calls += 1
+        if self.error is not None:
+            raise self.error
+        return self.users.get(user_id)
+
+
+class RecordingUnitOfWork(UnitOfWork):
+    def __init__(self) -> None:
+        super().__init__()
+        self.commits = 0
+        self.rollbacks = 0
+        self.committed_entries: tuple[Any, ...] = ()
+
+    async def _commit(self) -> None:
+        self.commits += 1
+        self.committed_entries = self.audit_entries
+
+    async def rollback(self) -> None:
+        self.rollbacks += 1
+        await super().rollback()
+
+
+class FakeMonotonic:
+    def __init__(self, now: float = 1_000.0) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+    def advance(self, seconds: float) -> None:
+        self.now += seconds
+
+
+class FixedDateTime:
+    def __init__(self, now: datetime = NOW) -> None:
+        self.now = now
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **kwargs: Any) -> None:
+        self.now += timedelta(**kwargs)
+
+
+def registration_body(key: str, *, size: int = 100) -> str:
+    return json.dumps(
+        {
+            "version": "0",
+            "id": "event-1",
+            "detail-type": "Object Created",
+            "source": "aws.s3",
+            "detail": {
+                "bucket": {"name": "rag-raw-docs"},
+                "object": {"key": key, "size": size},
+            },
+        }
+    )
+
+
+def direct_s3_body(key: str, *, size: int = 100) -> str:
+    return json.dumps(
+        {
+            "Records": [
+                {
+                    "eventName": "ObjectCreated:Put",
+                    "s3": {
+                        "bucket": {"name": "rag-raw-docs"},
+                        "object": {"key": key, "size": size},
+                    },
+                }
+            ]
+        }
+    )
+
+
+@dataclass
+class FakeRegistration:
+    messages: list[Any] = field(default_factory=list)
+    error: Exception | None = None
+
+    async def handle_message(self, message: Any) -> None:
+        self.messages.append(message)
+        if self.error is not None:
+            raise self.error
+
+
+@dataclass
+class FakeApplication:
+    dispatcher: Any
+    registration: FakeRegistration = field(default_factory=FakeRegistration)
+    cors_allow_origin: str | None = None

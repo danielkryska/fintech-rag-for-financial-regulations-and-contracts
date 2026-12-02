@@ -26,6 +26,7 @@ class DocumentGet(BaseModel):
     docClass: Literal["general", "regulated", "client"]
     tenant: str = Field(pattern="^[a-z0-9][a-z0-9-]{0,62}$")
     status: DocumentStatus
+    archived: bool
     reasonCode: str | None = Field(default=None, max_length=64, pattern="^[A-Z][A-Z0-9_]*$")
     currentStep: str | None = Field(default=None, min_length=1, max_length=64)
     updatedAt: str

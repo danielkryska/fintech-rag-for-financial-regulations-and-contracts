@@ -125,6 +125,34 @@ def test_settings_are_frozen() -> None:
         settings.aws_region = "us-east-1"  # type: ignore[misc]
 
 
+def test_file_service_settings_read_env_and_are_capped() -> None:
+    settings = Settings.from_env(
+        {
+            "KEYCLOAK_ADMIN": "admin",
+            "KEYCLOAK_ADMIN_PASSWORD": "admin-secret",
+            "ENTITLEMENT_CACHE_SECONDS": "600",
+            "DOCUMENTS_TABLE": "rag-documents-local",
+            "RAW_DOCS_BUCKET": "rag-raw-docs-local",
+            "AUDIT_BUCKET": "rag-audit-local",
+            "FILE_INDEX_NAME": "rag-files",
+            "UPLOAD_URL_TTL_SECONDS": "3600",
+            "MAX_UPLOAD_BYTES": "999999999",
+            "CORS_ALLOW_ORIGIN": "http://localhost:5173",
+        }
+    )
+
+    assert settings.keycloak_admin == "admin"
+    assert settings.keycloak_admin_password == SecretStr("admin-secret")
+    assert settings.entitlement_cache_seconds == 60
+    assert settings.documents_table == "rag-documents-local"
+    assert settings.raw_docs_bucket == "rag-raw-docs-local"
+    assert settings.audit_bucket == "rag-audit-local"
+    assert settings.file_index_name == "rag-files"
+    assert settings.upload_url_ttl_seconds == 900
+    assert settings.max_upload_bytes == 52_428_800
+    assert settings.cors_allow_origin == "http://localhost:5173"
+
+
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     reset_settings_cache()
     monkeypatch.setenv("OTEL_SERVICE_NAME", "worker-a")

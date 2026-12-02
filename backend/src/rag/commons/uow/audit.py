@@ -32,6 +32,7 @@ class AuditEntry(CamelModel):
     msg_id: str | None = None
     actor_id: str | None = None
     trace_id: str | None = None
+    reason_code: str | None = Field(default=None, max_length=64, pattern="^[A-Z][A-Z0-9_]*$")
     counts: dict[str, int] = Field(default_factory=dict)
     occurred_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
