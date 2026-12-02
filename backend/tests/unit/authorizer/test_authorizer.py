@@ -102,6 +102,13 @@ def _token(
     )
 
 
+def _with_changed_signature(token: str) -> str:
+    """Flip the first byte of the signature; padding-only edits would not."""
+    header, payload, signature = token.split(".")
+    replacement = "A" if signature[0] != "A" else "B"
+    return f"{header}.{payload}.{replacement}{signature[1:]}"
+
+
 def _authorizer(
     *,
     jwks: FakeJwksClient | None = None,
@@ -203,6 +210,20 @@ def test_bad_signature_is_denied() -> None:
 
     assert decision.allowed is False
     assert decision.reason == ErrorCode.INVALID_TOKEN
+
+
+def test_changed_signature_returns_a_deny_policy(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, _, _ = _authorizer()
+    tampered = _with_changed_signature(_token())
+
+    response = _call_handler(monkeypatch, service, _event_payload(tampered))
+
+    assert response["principalId"] == "anonymous"
+    assert _statement(response)["Effect"] == "Deny"
+    assert _statement(response)["Resource"] == _method_arn()
+    assert "context" not in response
 
 
 def test_algorithm_confusion_is_denied() -> None:

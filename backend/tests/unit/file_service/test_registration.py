@@ -144,6 +144,23 @@ def test_already_registered_is_an_idempotent_no_op() -> None:
     assert unit_of_work.audit_entries == ()
 
 
+def test_redelivered_message_after_registration_is_a_no_op() -> None:
+    record = make_record()
+    documents = FakeDocuments([record])
+    raw = FakeRaw({record.object_key: object_info()})
+    index = FakeFileIndex()
+    body = registration_body(record.object_key)
+
+    first = _consume(documents, raw, body, index)
+    second = _consume(documents, raw, body, index)
+
+    assert first.audit_entries[0].stage == "registration"
+    assert second.audit_entries == ()
+    assert documents.registered == ["doc-1"]
+    assert documents.records["doc-1"].status == DocumentStatus.REGISTERED
+    assert len(index.indexed) == 1
+
+
 def test_archived_record_is_not_resurrected() -> None:
     record = make_record(archived=True)
     documents = FakeDocuments([record])

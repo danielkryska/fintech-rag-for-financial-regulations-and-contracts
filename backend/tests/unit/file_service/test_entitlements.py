@@ -49,6 +49,32 @@ def test_resolve_is_cached_for_at_most_60_seconds() -> None:
     assert directory.calls == 2
 
 
+def test_a_revoked_entitlement_takes_effect_after_the_cache_lapses() -> None:
+    clock = FakeMonotonic()
+    directory = FakeDirectory({"u-1": _user("/acme/geneva")})
+    resolver = EntitlementResolver(
+        directory,
+        cache=EntitlementCache(ttl_seconds=60, clock=clock),
+    )
+
+    first = asyncio_run(resolver.resolve("u-1"))
+    assert first.groups == frozenset({"/acme/geneva"})
+
+    directory.users["u-1"] = _user()  # the directory revokes every group
+
+    clock.advance(59.9)
+    still_cached = asyncio_run(resolver.resolve("u-1"))
+    assert still_cached.groups == frozenset({"/acme/geneva"})
+    assert directory.calls == 1
+
+    clock.advance(0.2)
+    with pytest.raises(PermanentError) as caught:
+        asyncio_run(resolver.resolve("u-1"))
+
+    assert caught.value.code == ErrorCode.ENTITLEMENT_MISSING
+    assert directory.calls == 2
+
+
 def test_resolve_never_caches_a_failure() -> None:
     directory = FakeDirectory(error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "down"))
     resolver = EntitlementResolver(directory, cache=EntitlementCache())
