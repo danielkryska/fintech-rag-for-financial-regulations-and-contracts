@@ -32,9 +32,35 @@ SCHEMA_KEYS = sorted(SCHEMAS)
 OBJECT_SCHEMA_KEYS = [key for key in SCHEMA_KEYS if SCHEMAS[key].get("type") == "object"]
 TS_PATH = REPO_ROOT / "ui" / "src" / "api" / "types.ts"
 
+#: The complete set of C1 file CRUD/search/status contracts.
+C1_SCHEMA_KEYS = frozenset(
+    {
+        "document-archive-request",
+        "document-create-request",
+        "document-create-response",
+        "document-get",
+        "document-list",
+        "document-search-query",
+        "document-status",
+        "document-update-request",
+    }
+)
+
 
 def _dto_class(schema: dict[str, Any]) -> Any:
     return getattr(dtos, str(schema["title"]))
+
+
+def test_c1_contract_set_is_complete() -> None:
+    assert set(SCHEMA_KEYS) == C1_SCHEMA_KEYS
+
+
+def test_generated_typescript_declares_every_contract() -> None:
+    typescript = TS_PATH.read_text(encoding="utf-8")
+
+    for schema in SCHEMAS.values():
+        title = str(schema["title"])
+        assert f"interface {title} " in typescript or f"type {title} =" in typescript
 
 
 @pytest.mark.parametrize("key", SCHEMA_KEYS)
