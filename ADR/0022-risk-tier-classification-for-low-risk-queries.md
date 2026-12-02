@@ -104,6 +104,24 @@ flowchart TD
     AW -->|"[https] standard / escalation"| A70
 ```
 
+## Well-architected assessment
+
+| Pillar | Impact | Evidence |
+| --- | --- | --- |
+| Operational excellence | Medium | The classifier is a versioned, signed artifact with rollback; a candidate version is scored in the ADR-0018 gate before release; retraining triggers on precision or escalation drift. |
+| Security | Positive | The classifier reads the redacted question only and is not an LLM call (HR-4); the tier, reason codes, and model version enter the audit record (HR-5); the document class defaults to the most restrictive value. |
+| Reliability | Positive | The fail-safe default is standard when the model is unavailable or below threshold (HR-3); the stage-2 evidence check and the one-step escalation catch a bad low call before streaming (HR-6). |
+| Performance efficiency | Positive | Classification runs in process on CPU under 20 ms (SR-1); low-tier answers use the cheaper model; no extra inference service or network hop. |
+| Cost optimization | Positive | The tier split is the largest cost lever; the target is at least 30% routed low (SR-2); escalation is counted; the rejected LLM router (Option C) adds no per-question call. |
+| Sustainability | Positive | The smaller model serves low-risk answers; a separate inference service exists only if ADR-0013 needs GPU or independent scale. |
+
+## Simplification check
+
+- Removed: the LLM router (Option C) and the question-only classifier (Option B); neither meets the quality or safe-default requirements.
+- Merged: stage 1 rules and the small classifier into one query-preparation step; stage 2 reuses the document class, rerank score, and margin already produced by retrieval.
+- Deferred: the base model, confidence threshold, labelled-set size, and whether ADR-0013 shares the model or only the registry; these are benchmark decisions before acceptance.
+- Simplest viable option: two-stage classification with the existing evidence check and a standard fallback. No new service is added.
+
 ## Consequences
 
 - **Positive:** the cheap tier is used only where the evidence supports it; misroutes are caught before streaming; every decision is auditable.

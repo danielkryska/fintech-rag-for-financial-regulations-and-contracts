@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-The list of high-level architecture decisions for this project. Each ADR records one platform-agnostic decision, the options considered, the well-architected trade-offs, and the consequences accepted. All 21 ADRs are **Accepted**; status, scope, deciders, and related requirements live in the ADR files.
+The list of high-level architecture decisions for this project. Each ADR records one platform-agnostic decision, the options considered, the well-architected trade-offs, and the consequences accepted. ADR-0001–0021 are **Accepted**; ADR-0022 is **Proposed** until EVAL-05 is measured. Status, scope, deciders, and related requirements live in the ADR files.
 
 ADRs are for decisions that change the flow or create lasting commitment: retrieval architecture, grounding and citation model, tenancy and permissions, audit, evaluation, deployment topology class, a major library class, a SaaS category. Implementation detail and specific cloud service choices belong in the C4 drawings in [architecture/](../architecture/), not here.
 
@@ -38,7 +38,7 @@ ADRs are for decisions that change the flow or create lasting commitment: retrie
 - Numbers are sequential, four digits, and never reused. The command takes the highest existing number plus one.
 - Status values: `Proposed`, `Accepted`, `Superseded by ADR-NNNN`, `Deprecated`.
 - High-level ADRs use `Scope: Cross-cutting`. Platform-specific service choices are recorded in the C4 Level 3 drawings and their notes, not as high-level ADRs.
-- Accepted ADRs are immutable. Reverse or change a decision with a new ADR that supersedes the old one.
+- Accepted ADRs are immutable. Reverse or change a decision with a new ADR that supersedes the old one. The single v1 exception is the C0 alignment (A1–A18), applied through `/create-adr revise <A-row>` with a `Revised 2026-12 (v1 plan)` header line; it corrects the recorded ADRs to the v1 plan and does not invent a decision.
 - Reference requirement IDs from [REQUIREMENTS.md](../REQUIREMENTS.md).
 - Every ADR includes a `## Well-architected assessment` covering operational excellence, security, reliability, performance efficiency, cost optimization, and sustainability, plus a `## Simplification check`. Mark a pillar `N/A` with a reason; do not omit it.
 - Material gaps found during the assessment become follow-ups with a severity and owner.

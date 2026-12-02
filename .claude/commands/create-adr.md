@@ -1,6 +1,6 @@
 ---
-description: Create a high-level, platform-agnostic ADR, then review it and loop through fixes until no major findings remain
-argument-hint: "[decision topic] (optional)"
+description: Create a high-level, platform-agnostic ADR, then review it and loop through fixes until no major findings remain. Also applies one recorded C0 revision in `revise <A-row>` mode.
+argument-hint: "[decision topic] | revise <A-row> (optional)"
 ---
 
 # Create an ADR
@@ -31,6 +31,23 @@ Stop and route elsewhere if the request is platform-specific:
 - Any request to choose a specific cloud SKU, region, or service.
 
 Say: "This is platform-specific. `/create-adr` records high-level decisions; use `/create-c4` for Levels 1 and 2 and the relevant platform architect for platform advice and Level 3 drawings." Do not invoke a platform architect or `/create-c4` from this command.
+
+## Revision mode (C0 alignment)
+
+When the argument is `revise <A-row>`, you apply one recorded correction, not a new decision.
+This is the only accepted-ADR edit allowed outside a superseding ADR.
+
+1. Read `docs/plans/v1/reference/adr-drawing-changes.md` and the row named in the argument
+   (`A1`–`A18`). Read the target ADR and the plan references it cites.
+2. Apply exactly the recorded change to the named ADR. Do not invent a decision, and do not rewrite
+   the Context, Options, or the decision beyond what the row records.
+3. Add a `Revised 2026-12 (v1 plan)` line to the ADR header. Do not change the status.
+4. Run the review/fix loop in section 6. The revision is accepted only when `adr-reviewer`
+   reports no Blocking or Major findings.
+5. Update `ADR/README.md` and the `ARCHITECTURE.md` register only when the title or one-line
+   decision changed.
+
+A change that is not recorded in `adr-drawing-changes.md` returns to the create flow.
 
 ## 3. Interview
 
