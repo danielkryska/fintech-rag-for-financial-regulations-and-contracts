@@ -362,10 +362,16 @@ resource "aws_api_gateway_account" "this" {
 }
 
 resource "aws_api_gateway_stage" "this" {
-  rest_api_id          = aws_api_gateway_rest_api.this.id
-  deployment_id        = aws_api_gateway_deployment.this.id
-  stage_name           = local.stage_name
-  xray_tracing_enabled = true
+  rest_api_id   = aws_api_gateway_rest_api.this.id
+  deployment_id = aws_api_gateway_deployment.this.id
+  stage_name    = local.stage_name
+
+  # X-Ray tracing stays off. xray:PutTraceSegments and xray:PutTelemetryRecords do
+  # not support resource-level permissions, so enabling them requires Resource "*",
+  # which the SECURITY.md IAM baseline forbids. Lambda tracing is PassThrough for
+  # the same reason (see lambda.tf); OpenTelemetry/OTLP is the tracing path
+  # (ADR-0017). Recorded tracing gap: no X-Ray persistence in v1.
+  xray_tracing_enabled = false
 
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.access.arn
