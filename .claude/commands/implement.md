@@ -56,7 +56,7 @@ For each implementation row in the chunk's `Routing` table (every row except `re
 | --- | --- |
 | `infra-dev` | `Agent(subagent_type: "infra-dev")` |
 | `backend-dev` | `Agent(subagent_type: "backend-dev")` |
-| `ui-dev` | `Agent(subagent_type: "ui-dev")` |
+| `frontend-dev` | `Agent(subagent_type: "frontend-dev")` |
 | `docs-writer` | `Agent(subagent_type: "docs-writer")` |
 | `reviewer` | `Agent(subagent_type: "reviewer")` |
 | `adr` | Invoke the `/create-adr` skill; for C0 A1–A18 pass `revise <A-row>` |

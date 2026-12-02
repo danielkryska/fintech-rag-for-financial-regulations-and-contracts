@@ -2,7 +2,7 @@
 
 v1 implementation choices, scope cuts, and planned ADR/drawing revisions. Accepted high-level
 decisions live in [ADR/README.md](ADR/README.md); this file records the v1 implementation choices
-the ADRs leave open and the revisions C0 applies. If an ADR and this file disagree, the ADR wins.
+the ADRs leave open and the revisions C6 applies. If an ADR and this file disagree, the ADR wins.
 The local, gitignored working plan under `docs/plans/v1/` is a working copy; this file is the
 committed reference.
 
@@ -28,13 +28,29 @@ Terraform ≥ 1.10, AWS provider ≥ 6.x, S3 backend with use_lockfile = true
 Same code, envs/prod
 One codebase; native S3 locking, no DynamoDB lock table
 Keyword + vector search
-OpenSearch 2.x (Apache 2.0), one index for BM25 and k-NN
+OpenSearch 2.x (Apache 2.0), one chunk index for BM25 and k-NN; the same engine is the v1 vector store
 Amazon OpenSearch Service in VPC
 Not Elastic-licensed; one engine serves both paths of ADR-0010
+File name search
+OpenSearch `rag-files` index over filename, populated from DynamoDB metadata; DynamoDB remains the source of truth
+Amazon OpenSearch Service in VPC
+Files page search by name; no S3 listing
+File CRUD
+`POST`/`GET`/`PATCH`/`DELETE /documents`; delete archives, never hard-deletes
+API Gateway + Lambda + S3 + DynamoDB
+ADR-0006 archival; S3 private
 LLMs
-Ollama behind MiniStack's Bedrock proxy (MINISTACK_BEDROCK_PROXY_URL): standard tier qwen2.5:7b-instruct, low tier llama3.2:3b, judge gemma2:9b
-Bedrock Claude (standard, low tier), judge from another model family
-Same bedrock-runtime Converse code path locally and in AWS
+DeepSeek through one OpenAI-standard chat-completions API: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`; local development uses an OpenAI-compatible local endpoint or test double
+Approved DeepSeek endpoint through the single egress path
+One client for local and production; no provider-specific SDK; the judge in C7 is a different model family
+Chat file selection
+`QuestionRequest.fileIds[]` filters both BM25 and k-NN by `docId`; empty means all entitled files
+Same
+Answers only from selected files
+Glossary
+DynamoDB `rag-glossary` + `seed_glossary.py`; query prep expands acronyms into BM25 and embedding text
+Same
+Domain acronyms improve recall
 Embeddings
 bge-m3 (1024 dims) in Ollama
 Bedrock amazon.titan-embed-text-v2:0, 1024 dims
@@ -75,6 +91,10 @@ UI
 React 18 + TypeScript + Vite, oidc-client-ts (PKCE), @microsoft/fetch-event-source for SSE with a bearer header, MSW for mocks, Vitest + Testing Library
 S3 + CloudFront, private
 Simple, typed, mockable
+Evaluation boards
+`/evaluation` page with run history, metric cards (Recall@5/10, MRR, nDCG@10, RAG triad), and activity table
+Same
+Visible quality and cost
 Observability
 OpenTelemetry SDK → OTel Collector → Jaeger (traces) and Prometheus + Grafana (metrics) in Docker Compose
 CloudWatch / OTLP export
@@ -84,13 +104,19 @@ ruff + mypy (strict) + pytest for Python; ESLint + tsc --noEmit + Vitest for UI;
 Same
 Required by the CI section
 
+**LLM access:** the answer worker and the evaluation judge call the approved OpenAI-standard
+chat-completions endpoint(s); the answer model is DeepSeek, the judge is a different model family.
+Production uses a dedicated egress proxy/NAT restricted to those endpoints; local development uses
+OpenAI-compatible local endpoints or test doubles. This is the single documented internet-egress
+exception; no other component reaches the public internet.
+
 **UI constraint:** the UI is ultra-simple — no client-side cache and no `localStorage`,
 `sessionStorage`, IndexedDB, Cache API, or service worker. Auth state may use the OIDC library's
 in-memory store or an HttpOnly auth cookie; nothing else persists. React state is in memory only.
 
 ## Scope cuts and simplifications
 
-Everything below is a conscious cut, not an oversight. Each cut keeps the interface of the full design, so a later chunk can replace the stub without touching callers. Record each one in docs/v1-scope.md (created in C0) and keep that file current.
+Everything below is a conscious cut, not an oversight. Each cut keeps the interface of the full design, so a later chunk can replace the stub without touching callers. Record each one in docs/v1-scope.md (created in C1) and keep that file current.
 Area
 Full design
 v1
@@ -110,7 +136,7 @@ Directory sync
 Network enforcement
 VPC, private subnets, VPC endpoints, no NAT, private API
 Terraform creates all of it, but the emulator doesn't enforce routing, security groups or endpoint policies
-Checked by TFLint rules and the C15 review; proved only on real AWS
+Checked by TFLint rules and the release review; proved only on real AWS
 IAM enforcement
 Least privilege
 Policies written per function; the emulator enforces IAM only partly
@@ -178,7 +204,9 @@ Service account with a dedicated evaluation role in prod
 
 ## Planned ADR and drawing revisions
 
-These conflicts exist in the repo today or are created by the v1 decisions. Chunk C0 makes every change below before any code is written. Each row names the file to edit and the new wording to adopt.
+These conflicts exist in the repo today or are created by the v1 decisions. The chunk that first
+needs a row applies it before that code; C6 applies the DeepSeek row (A1). Each row names the file
+to edit and the new wording to adopt.
 #
 Where
 Conflict
@@ -186,7 +214,7 @@ Change to make
 A1
 ADR-0001, step3_lvl2_v8, lvl1_v5, answer worker level 3
 Invented models (Atlas-70B, Atlas-8B, Meridian-72B) with invented scores and prices
-Replace with model families: Bedrock Claude standard tier, Bedrock Claude small tier for low risk, open-weight model on SageMaker for NFR-04. Turn the benchmark table into "target" columns. Add a "Local development" line naming the Ollama models in the fixed decisions section
+Replace with one OpenAI-standard chat-completions client backed by DeepSeek: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`. Remove provider-specific model hosting; turn the benchmark table into "target" columns. The judge in C7 uses a different model family
 A2
 ADR-0009, step 2 drawings, retrieve level 3
 Invented embedding model Nebula-embed-v3
