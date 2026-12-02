@@ -96,6 +96,7 @@ class AuthService:
                 algorithms=[RS256],
                 audience=expected_audience,
                 issuer=self._settings.oidc_issuer,
+                leeway=self._settings.oidc_clock_skew_seconds,
                 options={"require": required},
             )
         except jwt.PyJWTError as exc:

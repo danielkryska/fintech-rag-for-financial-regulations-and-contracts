@@ -207,10 +207,14 @@ def _render_object(
         body.append("")
     body.extend(['    model_config = ConfigDict(extra="forbid", frozen=True)', ""])
 
+    optional_non_null: list[str] = []
     for name, prop in schema["properties"].items():
         is_required = name in required
         annotation = _py_type(prop, schemas, refs)
         if not is_required and not _allows_null(prop):
+            # Absence is allowed but an explicit JSON null is not; the field
+            # validator below rejects null while the None default marks absence.
+            optional_non_null.append(name)
             annotation = f"{annotation} | None"
         if "Literal[" in annotation:
             typing_names.add("Literal")
@@ -218,6 +222,23 @@ def _render_object(
         if args and args != ["default=None"]:
             pydantic_names.add("Field")
         body.extend(_render_field(name, annotation, args))
+
+    if optional_non_null:
+        pydantic_names.add("field_validator")
+        typing_names.add("Any")
+        names = ", ".join(json.dumps(name) for name in optional_non_null)
+        body.extend(
+            [
+                "",
+                f'    @field_validator({names}, mode="before")',
+                "    @classmethod",
+                "    def _reject_explicit_null(cls, value: Any) -> Any:",
+                '        """Optional non-null fields accept absence but reject explicit null."""',
+                "        if value is None:",
+                '            raise ValueError("must not be null")',
+                "        return value",
+            ]
+        )
 
     if schema.get("minProperties", 0) > 0:
         pydantic_names.add("model_validator")

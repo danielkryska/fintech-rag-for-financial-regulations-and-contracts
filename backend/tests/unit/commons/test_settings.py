@@ -21,6 +21,7 @@ def test_defaults_are_local_safe() -> None:
     assert settings.opensearch_url is None
     assert settings.otlp_endpoint is None
     assert settings.oidc_jwks_cache_seconds == 600
+    assert settings.oidc_clock_skew_seconds == 60
 
 
 def test_reads_local_stack_environment() -> None:
@@ -96,6 +97,16 @@ def test_oidc_urls_can_be_overridden() -> None:
     assert settings.oidc_azp_allowlist == frozenset({"rag-web", "rag-console"})
     assert settings.oidc_client_id == "rag-file-service"
     assert settings.oidc_client_secret == SecretStr("client-secret")
+
+
+def test_clock_skew_is_configurable_and_capped_at_sixty_seconds() -> None:
+    within = Settings.from_env({"OIDC_CLOCK_SKEW_SECONDS": "15"})
+    over = Settings.from_env({"OIDC_CLOCK_SKEW_SECONDS": "600"})
+    negative = Settings.from_env({"OIDC_CLOCK_SKEW_SECONDS": "-5"})
+
+    assert within.oidc_clock_skew_seconds == 15
+    assert over.oidc_clock_skew_seconds == 60
+    assert negative.oidc_clock_skew_seconds == 0
 
 
 def test_secrets_are_not_rendered() -> None:

@@ -14,12 +14,14 @@ from rag.commons.telemetry.denylist import (
     is_denied_field,
     sanitize_log_value,
 )
+from rag.commons.telemetry.json_logging import JsonFormatter
 from rag.commons.telemetry.logging_setup import setup_logging
 from rag.commons.telemetry.otel import TelemetryHandles, setup_telemetry, shutdown_telemetry
 
 __all__ = [
     "DENY_LIST_FIELDS",
     "DenyListFilter",
+    "JsonFormatter",
     "TelemetryHandles",
     "add_deny_list_filter",
     "current_trace_id",

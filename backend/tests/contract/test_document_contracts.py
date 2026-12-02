@@ -16,6 +16,7 @@ from rag.contracts.codegen import (
     DTO_DIR,
     REPO_ROOT,
     SCHEMA_DIR,
+    _allows_null,
     generate,
     load_schemas,
 )
@@ -93,6 +94,49 @@ def test_dto_fields_match_schema(key: str) -> None:
     assert set(dto_class.model_fields) == set(schema["properties"])
     required = {name for name, field in dto_class.model_fields.items() if field.is_required()}
     assert required == set(schema.get("required", []))
+
+
+def _optional_non_null(key: str) -> list[str]:
+    schema = SCHEMAS[key]
+    required = set(schema.get("required", []))
+    return [
+        name
+        for name, prop in schema["properties"].items()
+        if name not in required and not _allows_null(prop)
+    ]
+
+
+OPTIONAL_NON_NULL = [(key, name) for key in OBJECT_SCHEMA_KEYS for name in _optional_non_null(key)]
+
+
+@pytest.mark.parametrize(("key", "name"), OPTIONAL_NON_NULL)
+def test_optional_non_null_field_rejects_an_explicit_null(key: str, name: str) -> None:
+    schema = SCHEMAS[key]
+    example = dict(schema["examples"][0])
+    example[name] = None
+
+    with pytest.raises(ValidationError):
+        _dto_class(schema).model_validate(example)
+
+
+@pytest.mark.parametrize(("key", "name"), OPTIONAL_NON_NULL)
+def test_optional_non_null_field_allows_absence(key: str, name: str) -> None:
+    schema = SCHEMAS[key]
+    example = dict(schema["examples"][0])
+    del example[name]
+
+    parsed = _dto_class(schema).model_validate(example)
+
+    assert getattr(parsed, name) is None
+
+
+def test_nullable_optional_field_still_accepts_an_explicit_null() -> None:
+    example = dict(SCHEMAS["document-get"]["examples"][0])
+    example["reasonCode"] = None
+
+    parsed = dtos.DocumentGet.model_validate(example)
+
+    assert parsed.reasonCode is None
 
 
 @pytest.mark.parametrize("key", OBJECT_SCHEMA_KEYS)

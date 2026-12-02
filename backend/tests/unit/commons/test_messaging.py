@@ -6,6 +6,7 @@ from typing import Any
 
 import pytest
 from pydantic import ValidationError
+from pydantic.alias_generators import to_camel as pydantic_to_camel
 
 from rag.commons.messaging import (
     AUTHORIZATION_ATTRIBUTE,
@@ -24,6 +25,7 @@ class DocumentJob(CamelModel):
 
 
 def test_to_camel_converts_snake_case() -> None:
+    assert to_camel is pydantic_to_camel
     assert to_camel("doc_id") == "docId"
     assert to_camel("acl_groups") == "aclGroups"
     assert to_camel("version") == "version"

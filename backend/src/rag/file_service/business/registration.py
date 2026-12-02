@@ -183,6 +183,8 @@ def _mismatch_reason(
         return REGISTRATION_MISMATCH
     if head.content_type.split(";", 1)[0].strip().lower() != CONTENT_TYPE_PDF:
         return REGISTRATION_MISMATCH
-    if head.sha256 is not None and head.sha256.strip().lower() != record.sha256:
+    # Fail closed: the upload signs ``x-amz-meta-sha256``, so an object without
+    # it cannot be proven to be the bytes the caller declared at upload time.
+    if head.sha256 is None or head.sha256.strip().lower() != record.sha256:
         return REGISTRATION_MISMATCH
     return None

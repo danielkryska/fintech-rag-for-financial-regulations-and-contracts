@@ -3,12 +3,9 @@
 from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
+from pydantic.alias_generators import to_camel
 
-
-def to_camel(name: str) -> str:
-    """Convert a snake_case Python field name to the wire camelCase name."""
-    head, *tail = name.split("_")
-    return head + "".join(part[:1].upper() + part[1:] for part in tail)
+__all__ = ["CamelModel", "to_camel"]
 
 
 class CamelModel(BaseModel):
