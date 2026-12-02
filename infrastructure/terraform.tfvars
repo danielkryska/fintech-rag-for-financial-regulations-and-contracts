@@ -13,6 +13,12 @@ enforce_vpce = false
 
 cors_allow_origin = "http://localhost:5173"
 
+# Local compose service names; the Lambda runs inside the MiniStack container on
+# the same compose network.
+opensearch_url               = "http://opensearch:9200"
+otel_endpoint                = "http://otel-collector:4317"
+enable_file_reg_event_source = true
+
 # Secret containers only; values are set out of band (locally from .env.local).
 secrets = {
   "oidc/rag-bff"          = "Keycloak confidential client secret for rag-bff"

@@ -1,0 +1,11 @@
+# Lambda runtime dependencies for the file service and authorizer.
+# Kept in step with backend/pyproject.toml; the local build resolves these for
+# the emulator's Python version and platform.
+aioboto3>=13.2,<14
+httpx>=0.28,<1
+opentelemetry-api>=1.29,<2
+opentelemetry-exporter-otlp-proto-grpc>=1.29,<2
+opentelemetry-exporter-otlp-proto-http>=1.29,<2
+opentelemetry-sdk>=1.29,<2
+pydantic>=2.10,<3
+pyjwt[crypto]>=2.10,<3
