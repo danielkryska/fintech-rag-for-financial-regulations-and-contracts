@@ -14,7 +14,7 @@ import {
   isDocumentCreateRequest,
   isDocumentUpdateRequest,
   listVisibleDocuments,
-  markMockUploadComplete,
+  registerMockUpload,
   updateMockDocument,
   type MockClaims,
 } from "./state";
@@ -159,13 +159,26 @@ export const handlers = [
       docId,
       body as DocumentArchiveRequest,
     );
-    return archived ? new HttpResponse(null, { status: 204 }) : notFound();
+    return archived
+      ? HttpResponse.json(archived, { status: 200 })
+      : notFound();
   }),
 
-  // The presigned PUT target. Registration is emulated by flipping the record
-  // from UPLOADING to REGISTERED, which is what the file-registration worker does.
-  http.put(`${window.location.origin}/mock-uploads/:docId`, ({ params }) => {
-    markMockUploadComplete(String(params.docId));
+  // The presigned PUT target. Registration is emulated by checking the signed
+  // x-amz-meta-sha256 against the declared hash, then flipping the record from
+  // UPLOADING to REGISTERED, as the file-registration worker does. A missing or
+  // mismatched header fails closed, matching S3 plus the real consumer.
+  http.put(`${window.location.origin}/mock-uploads/:docId`, ({ request, params }) => {
+    const result = registerMockUpload(
+      String(params.docId),
+      request.headers.get("x-amz-meta-sha256"),
+    );
+    if (result === "not-found") {
+      return notFound();
+    }
+    if (result === "mismatch") {
+      return forbidden();
+    }
     return new HttpResponse(null, { status: 200 });
   }),
 ];

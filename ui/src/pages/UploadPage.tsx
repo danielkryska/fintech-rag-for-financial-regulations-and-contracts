@@ -96,7 +96,7 @@ export function UploadPage() {
         body,
         token,
       });
-      await uploadFile(created.uploadUrl, file, setProgress);
+      await uploadFile(created.uploadUrl, file, sha256, setProgress);
       navigate("/files");
     } catch (cause: unknown) {
       setUploadError(describeError(cause));
