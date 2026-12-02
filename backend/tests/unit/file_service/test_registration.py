@@ -9,6 +9,7 @@ import pytest
 from fakes import (
     NOW,
     FakeDocuments,
+    FakeFileIndex,
     FakeRaw,
     FixedDateTime,
     RecordingUnitOfWork,
@@ -32,14 +33,19 @@ def _message(body: str) -> IncomingMessage:
     return IncomingMessage(message_id="msg-1", receipt_handle="rh-1", body=body)
 
 
-def _consume(documents, raw, body):
-    unit_of_work = RecordingUnitOfWork()
-    consumer = RegistrationConsumer(
+def _consumer(documents, raw, unit_of_work_factory, index=None):
+    return RegistrationConsumer(
         documents,
         raw,
-        lambda: unit_of_work,
+        unit_of_work_factory,
+        file_index=index or FakeFileIndex(),
         clock=FixedDateTime(NOW),
     )
+
+
+def _consume(documents, raw, body, index=None):
+    unit_of_work = RecordingUnitOfWork()
+    consumer = _consumer(documents, raw, lambda: unit_of_work, index)
     asyncio.run(consumer.handle_message(_message(body)))
     return unit_of_work
 
@@ -48,11 +54,13 @@ def test_valid_object_moves_uploading_to_registered() -> None:
     record = make_record()
     documents = FakeDocuments([record])
     raw = FakeRaw({record.object_key: object_info()})
+    index = FakeFileIndex()
 
-    unit_of_work = _consume(documents, raw, registration_body(record.object_key))
+    unit_of_work = _consume(documents, raw, registration_body(record.object_key), index)
 
     assert documents.records["doc-1"].status == DocumentStatus.REGISTERED
     assert documents.registered == ["doc-1"]
+    assert index.indexed[0].status == DocumentStatus.REGISTERED
     assert unit_of_work.commits == 1
     assert unit_of_work.audit_entries[0].stage == "registration"
 
@@ -70,11 +78,18 @@ def test_direct_s3_notification_is_accepted() -> None:
 def test_missing_object_quarantines_the_record() -> None:
     record = make_record()
     documents = FakeDocuments([record])
+    index = FakeFileIndex()
 
-    unit_of_work = _consume(documents, FakeRaw(), registration_body(record.object_key))
+    unit_of_work = _consume(
+        documents,
+        FakeRaw(),
+        registration_body(record.object_key),
+        index,
+    )
 
     assert documents.quarantined == [("doc-1", OBJECT_MISSING)]
     assert documents.records["doc-1"].status == DocumentStatus.QUARANTINED
+    assert index.indexed[0].status == DocumentStatus.QUARANTINED
     assert unit_of_work.audit_entries[0].outcome == "failed"
 
 
@@ -142,12 +157,7 @@ def test_archived_record_is_not_resurrected() -> None:
 def test_missing_record_is_a_permanent_error_and_rolls_back() -> None:
     documents = FakeDocuments()
     unit_of_work = RecordingUnitOfWork()
-    consumer = RegistrationConsumer(
-        documents,
-        FakeRaw(),
-        lambda: unit_of_work,
-        clock=FixedDateTime(NOW),
-    )
+    consumer = _consumer(documents, FakeRaw(), lambda: unit_of_work)
 
     with pytest.raises(PermanentError) as caught:
         asyncio.run(consumer.handle_message(_message(registration_body("raw/acme/x/1/p.pdf"))))
@@ -159,12 +169,7 @@ def test_missing_record_is_a_permanent_error_and_rolls_back() -> None:
 def test_tenant_or_version_mismatch_is_permanent() -> None:
     record = make_record()
     documents = FakeDocuments([record])
-    consumer = RegistrationConsumer(
-        documents,
-        FakeRaw(),
-        RecordingUnitOfWork,
-        clock=FixedDateTime(NOW),
-    )
+    consumer = _consumer(documents, FakeRaw(), RecordingUnitOfWork)
 
     with pytest.raises(PermanentError) as caught:
         asyncio.run(
@@ -175,12 +180,7 @@ def test_tenant_or_version_mismatch_is_permanent() -> None:
 
 
 def test_invalid_key_is_permanent() -> None:
-    consumer = RegistrationConsumer(
-        FakeDocuments(),
-        FakeRaw(),
-        RecordingUnitOfWork,
-        clock=FixedDateTime(NOW),
-    )
+    consumer = _consumer(FakeDocuments(), FakeRaw(), RecordingUnitOfWork)
 
     with pytest.raises(PermanentError) as caught:
         asyncio.run(consumer.handle_message(_message(registration_body("processed/not-a-key"))))
@@ -189,12 +189,7 @@ def test_invalid_key_is_permanent() -> None:
 
 
 def test_malformed_event_is_a_parse_error() -> None:
-    consumer = RegistrationConsumer(
-        FakeDocuments(),
-        FakeRaw(),
-        RecordingUnitOfWork,
-        clock=FixedDateTime(NOW),
-    )
+    consumer = _consumer(FakeDocuments(), FakeRaw(), RecordingUnitOfWork)
     body = json.dumps({"detail": {"bucket": {"name": "b"}}})
 
     with pytest.raises(PermanentError) as caught:
@@ -212,12 +207,7 @@ def test_transient_head_failure_propagates_and_rolls_back() -> None:
             raise TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "s3 down")
 
     unit_of_work = RecordingUnitOfWork()
-    consumer = RegistrationConsumer(
-        documents,
-        FailingRaw(),
-        lambda: unit_of_work,
-        clock=FixedDateTime(NOW),
-    )
+    consumer = _consumer(documents, FailingRaw(), lambda: unit_of_work)
 
     with pytest.raises(TransientError):
         asyncio.run(consumer.handle_message(_message(registration_body(record.object_key))))

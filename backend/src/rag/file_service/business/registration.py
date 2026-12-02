@@ -9,16 +9,19 @@ reason; a transient dependency failure is retried by SQS.
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.messaging import IncomingMessage
 from rag.commons.uow import AuditEntry, UnitOfWork
 from rag.contracts.dtos import DocumentStatus
+from rag.file_service.business.indexing import index_best_effort
 from rag.file_service.business.presign import parse_object_key
 from rag.file_service.events import RegistrationEvent
 from rag.file_service.models import CONTENT_TYPE_PDF, DocumentRecord, RawObjectInfo
 from rag.file_service.repositories.documents import DocumentsRepository
+from rag.file_service.repositories.file_index import FileIndexRepository
 from rag.file_service.repositories.raw_documents import RawDocumentsRepository
 
 Clock = Callable[[], datetime]
@@ -52,11 +55,13 @@ class RegistrationConsumer:
         raw_documents: RawDocumentsRepository,
         unit_of_work_factory: UnitOfWorkFactory,
         *,
+        file_index: FileIndexRepository,
         clock: Clock = _utcnow,
     ) -> None:
         self._documents = documents
         self._raw = raw_documents
         self._unit_of_work_factory = unit_of_work_factory
+        self._file_index = file_index
         self._clock = clock
 
     async def handle_message(self, message: IncomingMessage) -> None:
@@ -118,6 +123,10 @@ class RegistrationConsumer:
             if latest is not None and latest.status == DocumentStatus.REGISTERED:
                 return
             raise PermanentError(ErrorCode.CONFLICT, "the document changed concurrently")
+        await index_best_effort(
+            self._file_index,
+            replace(record, status=DocumentStatus.REGISTERED, updated_at=now),
+        )
         unit_of_work.add_audit(
             AuditEntry(
                 tenant=record.tenant,
@@ -134,13 +143,23 @@ class RegistrationConsumer:
         reason: str,
         unit_of_work: UnitOfWork,
     ) -> None:
+        now = self._clock()
         quarantined = await self._documents.mark_quarantined(
             record,
             reason_code=reason,
-            quarantined_at=self._clock(),
+            quarantined_at=now,
         )
         if not quarantined:
             return
+        await index_best_effort(
+            self._file_index,
+            replace(
+                record,
+                status=DocumentStatus.QUARANTINED,
+                reason_code=reason,
+                updated_at=now,
+            ),
+        )
         unit_of_work.add_audit(
             AuditEntry(
                 tenant=record.tenant,

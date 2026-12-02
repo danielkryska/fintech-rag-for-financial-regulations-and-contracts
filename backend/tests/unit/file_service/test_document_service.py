@@ -145,8 +145,9 @@ def test_update_requires_acl_groups_inside_the_callers_groups() -> None:
 
 def test_update_renames_and_updates_metadata() -> None:
     documents = FakeDocuments([make_record()])
+    index = FakeFileIndex()
     unit_of_work = RecordingUnitOfWork()
-    service = DocumentService(documents, FakeFileIndex(), clock=FixedDateTime(NOW))
+    service = DocumentService(documents, index, clock=FixedDateTime(NOW))
 
     updated = asyncio.run(
         service.update(
@@ -166,6 +167,7 @@ def test_update_renames_and_updates_metadata() -> None:
     assert updated.filename == "renamed.pdf"
     assert updated.docClass == "client"
     assert documents.update_calls[0].filename == "renamed.pdf"
+    assert index.indexed[0].filename == "renamed.pdf"
     assert unit_of_work.audit_entries[0].stage == "document"
 
 

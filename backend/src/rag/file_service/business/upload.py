@@ -15,10 +15,12 @@ from rag.commons.auth import Entitlements
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.uow import AuditEntry, UnitOfWork
 from rag.contracts.dtos import DocumentCreateRequest, DocumentCreateResponse, DocumentStatus
+from rag.file_service.business.indexing import index_best_effort
 from rag.file_service.business.presign import build_object_key
 from rag.file_service.mappers import to_create_response
 from rag.file_service.models import CONTENT_TYPE_PDF, RECORDS_ADMIN_ROLE, DocumentRecord
 from rag.file_service.repositories.documents import DocumentsRepository
+from rag.file_service.repositories.file_index import FileIndexRepository
 from rag.file_service.repositories.raw_documents import RawDocumentsRepository
 from rag.file_service.validation import require_acl_subset, require_size, sanitise_filename
 
@@ -37,6 +39,7 @@ class UploadService:
         documents: DocumentsRepository,
         raw_documents: RawDocumentsRepository,
         *,
+        file_index: FileIndexRepository,
         upload_ttl_seconds: int,
         max_upload_bytes: int,
         clock: Clock = _utcnow,
@@ -44,6 +47,7 @@ class UploadService:
     ) -> None:
         self._documents = documents
         self._raw = raw_documents
+        self._file_index = file_index
         self._upload_ttl_seconds = upload_ttl_seconds
         self._max_upload_bytes = max_upload_bytes
         self._clock = clock
@@ -93,6 +97,7 @@ class UploadService:
             content_length=request.sizeBytes,
             ttl_seconds=self._upload_ttl_seconds,
         )
+        await index_best_effort(self._file_index, record)
         unit_of_work.add_audit(
             AuditEntry(
                 tenant=record.tenant,

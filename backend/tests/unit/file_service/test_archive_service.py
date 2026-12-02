@@ -8,6 +8,7 @@ import pytest
 from fakes import (
     NOW,
     FakeDocuments,
+    FakeFileIndex,
     FixedDateTime,
     RecordingUnitOfWork,
     make_entitlements,
@@ -19,16 +20,21 @@ from rag.contracts.dtos import DocumentArchiveRequest
 from rag.file_service.business.archive import ArchiveService
 
 
-def _service(documents):
-    return ArchiveService(documents, clock=FixedDateTime(NOW))
+def _service(documents, index=None):
+    return ArchiveService(
+        documents,
+        file_index=index or FakeFileIndex(),
+        clock=FixedDateTime(NOW),
+    )
 
 
 def test_archive_sets_the_flag_and_audits_the_move() -> None:
     documents = FakeDocuments([make_record()])
+    index = FakeFileIndex()
     unit_of_work = RecordingUnitOfWork()
 
     archived = asyncio.run(
-        _service(documents).archive(
+        _service(documents, index).archive(
             "doc-1",
             DocumentArchiveRequest(reasonCode="SUPERSEDED"),
             make_entitlements(),
@@ -40,6 +46,7 @@ def test_archive_sets_the_flag_and_audits_the_move() -> None:
     assert documents.archived == ["doc-1"]
     assert documents.records["doc-1"].archived is True
     assert documents.records["doc-1"].reason_code is None
+    assert index.indexed[0].archived is True
     entry = unit_of_work.audit_entries[0]
     assert entry.stage == "archive"
     assert entry.reason_code == "SUPERSEDED"
