@@ -1,0 +1,6 @@
+.terraform/
+.terraform.tfstate.lock.info
+*.tfstate
+*.tfstate.*
+backend.tf.bootstrap
+crash.log

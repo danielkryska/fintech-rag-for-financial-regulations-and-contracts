@@ -1,0 +1,13 @@
+# The single v1 environment is local, backed by MiniStack.
+env            = "local"
+region         = "eu-central-1"
+use_localstack = true
+
+state_bucket                = "rag-tfstate-local"
+kms_deletion_window_in_days = 7
+log_retention_days          = 7
+access_log_retention_days   = 7
+worm_retention_days         = 1
+# The emulator has no endpoint ids, so the SourceVpce deny is enabled only on AWS.
+enforce_vpce = false
+secrets      = {}
