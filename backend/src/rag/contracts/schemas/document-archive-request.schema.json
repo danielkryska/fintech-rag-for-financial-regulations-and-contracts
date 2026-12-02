@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/document-archive-request.schema.json",
+  "title": "DocumentArchiveRequest",
+  "description": "Body of DELETE /documents/{docId}. Archival is never a hard delete (ADR-0006); the reason code is recorded in the audit entry.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "reasonCode": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$",
+      "maxLength": 64,
+      "description": "Machine-readable archival reason, for example SUPERSEDED."
+    }
+  },
+  "examples": [
+    {
+      "reasonCode": "SUPERSEDED"
+    }
+  ]
+}
