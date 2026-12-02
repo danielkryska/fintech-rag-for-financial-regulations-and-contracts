@@ -31,7 +31,7 @@ jobs:
         run: terraform fmt -check -recursive network infrastructure
       - name: terraform validate
         run: |
-          for d in network/bootstrap network/vpc infrastructure/envs/local infrastructure/envs/prod; do
+          for d in network infrastructure; do
             echo "== $d =="
             terraform -chdir="$d" init -backend=false -input=false
             terraform -chdir="$d" validate

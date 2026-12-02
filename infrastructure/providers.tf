@@ -11,6 +11,7 @@ provider "aws" {
   dynamic "endpoints" {
     for_each = var.use_localstack ? [1] : []
     content {
+      apigateway     = var.localstack_endpoint
       cloudwatch     = var.localstack_endpoint
       dynamodb       = var.localstack_endpoint
       ec2            = var.localstack_endpoint
