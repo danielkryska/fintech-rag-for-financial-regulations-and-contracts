@@ -190,9 +190,18 @@ class FakeRaw(RawDocumentsRepository):
 
 
 class FakeFileIndex(FileIndexRepository):
-    def __init__(self, doc_ids: tuple[str, ...] = ()) -> None:
+    def __init__(
+        self,
+        doc_ids: tuple[str, ...] = (),
+        *,
+        search_error: Exception | None = None,
+        index_error: Exception | None = None,
+    ) -> None:
         self.doc_ids = doc_ids
+        self.search_error = search_error
+        self.index_error = index_error
         self.calls: list[dict[str, Any]] = []
+        self.indexed: list[DocumentRecord] = []
 
     async def search(
         self,
@@ -210,7 +219,14 @@ class FakeFileIndex(FileIndexRepository):
                 "status": status,
             }
         )
+        if self.search_error is not None:
+            raise self.search_error
         return self.doc_ids
+
+    async def index_document(self, record: DocumentRecord) -> None:
+        if self.index_error is not None:
+            raise self.index_error
+        self.indexed.append(record)
 
 
 class FakeDirectory(DirectoryRepository):

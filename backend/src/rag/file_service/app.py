@@ -47,7 +47,7 @@ def build_application(settings: Settings) -> Application:
         settings.raw_docs_bucket,
         max_upload_bytes=settings.max_upload_bytes,
     )
-    file_index = FileIndexRepository()
+    file_index = FileIndexRepository(settings)
     audit = AuditRepository(session, settings.audit_bucket)
     directory = DirectoryRepository(settings)
     entitlements = EntitlementResolver(
@@ -62,15 +62,21 @@ def build_application(settings: Settings) -> Application:
         uploads=UploadService(
             documents,
             raw_documents,
+            file_index=file_index,
             upload_ttl_seconds=settings.upload_url_ttl_seconds,
             max_upload_bytes=settings.max_upload_bytes,
         ),
         documents=DocumentService(documents, file_index),
-        archive=ArchiveService(documents),
+        archive=ArchiveService(documents, file_index=file_index),
         entitlements=entitlements,
         unit_of_work_factory=unit_of_work,
     )
-    registration = RegistrationConsumer(documents, raw_documents, unit_of_work)
+    registration = RegistrationConsumer(
+        documents,
+        raw_documents,
+        unit_of_work,
+        file_index=file_index,
+    )
     return Application(
         dispatcher=dispatcher,
         registration=registration,

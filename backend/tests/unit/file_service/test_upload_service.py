@@ -9,6 +9,7 @@ from fakes import (
     NOW,
     SHA,
     FakeDocuments,
+    FakeFileIndex,
     FakeRaw,
     FixedDateTime,
     RecordingUnitOfWork,
@@ -33,10 +34,11 @@ def _request(**overrides):
     return DocumentCreateRequest.model_validate(values)
 
 
-def _service(documents=None, raw=None, *, max_bytes=52_428_800):
+def _service(documents=None, raw=None, index=None, *, max_bytes=52_428_800):
     return UploadService(
         documents or FakeDocuments(),
         raw or FakeRaw(),
+        file_index=index or FakeFileIndex(),
         upload_ttl_seconds=900,
         max_upload_bytes=max_bytes,
         clock=FixedDateTime(NOW),
@@ -47,10 +49,11 @@ def _service(documents=None, raw=None, *, max_bytes=52_428_800):
 def test_create_writes_uploading_and_returns_a_presigned_url() -> None:
     documents = FakeDocuments()
     raw = FakeRaw()
+    index = FakeFileIndex()
     unit_of_work = RecordingUnitOfWork()
 
     response = asyncio.run(
-        _service(documents, raw).create(
+        _service(documents, raw, index).create(
             _request(),
             make_entitlements(),
             unit_of_work,
@@ -74,8 +77,24 @@ def test_create_writes_uploading_and_returns_a_presigned_url() -> None:
             "ttl_seconds": 900,
         }
     ]
+    assert index.indexed[0].doc_id == "doc-1"
+    assert index.indexed[0].status == DocumentStatus.UPLOADING
     assert unit_of_work.audit_entries[0].stage == "upload"
     assert unit_of_work.audit_entries[0].doc_id == "doc-1"
+
+
+def test_create_still_succeeds_when_the_index_write_fails() -> None:
+    index = FakeFileIndex(index_error=RuntimeError("open search is down"))
+
+    response = asyncio.run(
+        _service(index=index).create(
+            _request(),
+            make_entitlements(),
+            RecordingUnitOfWork(),
+        )
+    )
+
+    assert response.docId == "doc-1"
 
 
 def test_create_requires_records_admin() -> None:

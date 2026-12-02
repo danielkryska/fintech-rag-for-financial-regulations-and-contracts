@@ -27,6 +27,7 @@ from rag.file_service.business.entitlement import EntitlementResolver
 from rag.file_service.business.upload import UploadService
 from rag.file_service.cache import EntitlementCache
 from rag.file_service.repositories.directory import DirectoryUser
+from rag.file_service.repositories.file_index import FileIndexRepository
 from rag.file_service.routes.documents import handle_http
 
 GENEVA_ADMIN = DirectoryUser(
@@ -49,6 +50,7 @@ def _build(
 ):
     documents = FakeDocuments(records or [])
     raw = raw or FakeRaw()
+    file_index = index or FakeFileIndex()
     directory = FakeDirectory(
         users
         if users is not None
@@ -64,6 +66,7 @@ def _build(
         uploads=UploadService(
             documents,
             raw,
+            file_index=file_index,
             upload_ttl_seconds=900,
             max_upload_bytes=52_428_800,
             clock=FixedDateTime(NOW),
@@ -71,10 +74,14 @@ def _build(
         ),
         documents=DocumentService(
             documents,
-            index or FakeFileIndex(),
+            file_index,
             clock=FixedDateTime(NOW),
         ),
-        archive=ArchiveService(documents, clock=FixedDateTime(NOW)),
+        archive=ArchiveService(
+            documents,
+            file_index=file_index,
+            clock=FixedDateTime(NOW),
+        ),
         entitlements=EntitlementResolver(
             directory,
             cache=EntitlementCache(ttl_seconds=60),
@@ -236,6 +243,45 @@ def test_list_returns_only_directory_entitled_files() -> None:
 
     assert status == 200
     assert [item["docId"] for item in body["items"]] == ["geneva"]
+
+
+class FailingIndex(FileIndexRepository):
+    def __init__(self) -> None:
+        pass
+
+    async def search(self, **kwargs):
+        raise TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "open search down")
+
+
+def test_name_search_uses_the_index_and_refilters_results() -> None:
+    records = [
+        make_record(doc_id="geneva", acl_groups=("/acme/geneva",)),
+        make_record(doc_id="zurich", acl_groups=("/acme/zurich",)),
+    ]
+    index = FakeFileIndex(("geneva", "zurich"))
+    dispatcher, _, _ = _build(records, index=index)
+
+    status, body = _call(
+        _event("GET", "/documents", query={"q": "policy"}, user_id="u-alice"),
+        dispatcher,
+    )
+
+    assert status == 200
+    assert [item["docId"] for item in body["items"]] == ["geneva"]
+    assert index.calls[0]["filename_query"] == "policy"
+    assert index.calls[0]["tenant"] == "acme"
+
+
+def test_name_search_failure_fails_closed() -> None:
+    dispatcher, _, _ = _build([make_record()], index=FailingIndex())
+
+    status, body = _call(
+        _event("GET", "/documents", query={"q": "policy"}, user_id="u-alice"),
+        dispatcher,
+    )
+
+    assert status == 503
+    assert body["errorCode"] == "DEPENDENCY_UNAVAILABLE"
 
 
 def test_get_of_another_tenants_document_is_404() -> None:

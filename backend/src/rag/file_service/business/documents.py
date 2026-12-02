@@ -15,6 +15,7 @@ from rag.contracts.dtos import (
     DocumentSearchQuery,
     DocumentUpdateRequest,
 )
+from rag.file_service.business.indexing import index_best_effort
 from rag.file_service.business.search import filter_visible
 from rag.file_service.mappers import to_document_get, to_document_list
 from rag.file_service.models import RECORDS_ADMIN_ROLE, DocumentRecord
@@ -114,6 +115,7 @@ class DocumentService:
         )
         if not written:
             raise PermanentError(ErrorCode.CONFLICT, "the document changed concurrently")
+        await index_best_effort(self._file_index, updated)
         unit_of_work.add_audit(
             AuditEntry(
                 tenant=record.tenant,

@@ -15,9 +15,11 @@ from rag.commons.auth import Entitlements
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.uow import AuditEntry, UnitOfWork
 from rag.contracts.dtos import DocumentArchiveRequest, DocumentGet
+from rag.file_service.business.indexing import index_best_effort
 from rag.file_service.mappers import to_document_get
 from rag.file_service.models import RECORDS_ADMIN_ROLE, DocumentRecord
 from rag.file_service.repositories.documents import DocumentsRepository
+from rag.file_service.repositories.file_index import FileIndexRepository
 
 Clock = Callable[[], datetime]
 
@@ -33,9 +35,11 @@ class ArchiveService:
         self,
         documents: DocumentsRepository,
         *,
+        file_index: FileIndexRepository,
         clock: Clock = _utcnow,
     ) -> None:
         self._documents = documents
+        self._file_index = file_index
         self._clock = clock
 
     async def archive(
@@ -61,6 +65,7 @@ class ArchiveService:
             raise PermanentError(ErrorCode.CONFLICT, "the document changed concurrently")
 
         archived = replace(record, archived=True, archived_at=now, updated_at=now)
+        await index_best_effort(self._file_index, archived)
         unit_of_work.add_audit(
             AuditEntry(
                 tenant=record.tenant,
