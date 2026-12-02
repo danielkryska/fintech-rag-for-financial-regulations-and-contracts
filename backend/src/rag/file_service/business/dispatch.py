@@ -172,10 +172,15 @@ def _parse_archive_body(body: str | None) -> DocumentArchiveRequest:
 
 
 def _parse_query(query: Mapping[str, str]) -> DocumentSearchQuery:
-    raw = {
-        "q": query.get("q") or None,
-        "status": query.get("status") or None,
-    }
+    # Omit absent parameters rather than passing an explicit null: the contract
+    # allows absence and rejects an explicit null for these non-null fields.
+    raw: dict[str, str] = {}
+    filename_query = query.get("q")
+    if filename_query:
+        raw["q"] = filename_query
+    status = query.get("status")
+    if status:
+        raw["status"] = status
     try:
         return DocumentSearchQuery.model_validate(raw)
     except ValidationError as exc:

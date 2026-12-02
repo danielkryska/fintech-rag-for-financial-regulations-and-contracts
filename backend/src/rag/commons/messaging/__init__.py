@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from rag.commons.messaging.camel import CamelModel, to_camel
+from pydantic.alias_generators import to_camel
+
+from rag.commons.messaging.camel import CamelModel
 from rag.commons.messaging.messages import (
     AUTHORIZATION_ATTRIBUTE,
     TRACEPARENT_ATTRIBUTE,

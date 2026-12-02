@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import io
+import json
 import logging
 from typing import Any
 
@@ -13,6 +15,7 @@ from rag.commons.settings import Settings
 from rag.commons.telemetry import (
     DENY_LIST_FIELDS,
     DenyListFilter,
+    JsonFormatter,
     add_deny_list_filter,
     current_trace_id,
     extract_trace_context,
@@ -120,6 +123,71 @@ def test_setup_logging_installs_the_filter() -> None:
     assert any(
         isinstance(item, DenyListFilter) for handler in root.handlers for item in handler.filters
     )
+
+
+def _json_log(logger_name: str, **extra: Any) -> dict[str, Any]:
+    logger = logging.getLogger(logger_name)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(JsonFormatter())
+    add_deny_list_filter(handler)
+    logger.handlers = [handler]
+
+    logger.info("authorizer decision", extra=extra)
+
+    return json.loads(stream.getvalue().strip())
+
+
+def test_json_formatter_emits_one_structured_line() -> None:
+    payload = _json_log(
+        "test.telemetry.json.shape",
+        event="authorizer_decision",
+        decision="allow",
+        route="GET /documents",
+        reason="OK",
+        request_id="req-1",
+        latency_ms=1.5,
+    )
+
+    assert payload["message"] == "authorizer decision"
+    assert payload["level"] == "INFO"
+    assert payload["logger"] == "test.telemetry.json.shape"
+    assert payload["event"] == "authorizer_decision"
+    assert payload["decision"] == "allow"
+    assert payload["route"] == "GET /documents"
+    assert payload["reason"] == "OK"
+    assert payload["request_id"] == "req-1"
+    assert payload["latency_ms"] == 1.5
+
+
+def test_json_formatter_drops_deny_listed_fields() -> None:
+    payload = _json_log(
+        "test.telemetry.json.deny",
+        question="what is X?",
+        text="chunk text",
+        piiBlock={"value": "secret"},
+        value="secret",
+        prompt="prompt text",
+        answer="answer text",
+        userId="u-1",
+        chunkCount=4,
+    )
+
+    for field in DENY_LIST_FIELDS:
+        assert field not in payload
+    assert payload["userId"] == "u-1"
+    assert payload["chunkCount"] == 4
+
+
+def test_json_formatter_sanitizes_nested_mappings() -> None:
+    payload = _json_log(
+        "test.telemetry.json.nested",
+        metadata={"value": "secret", "docId": "doc-1"},
+    )
+
+    assert payload["metadata"] == {"docId": "doc-1"}
 
 
 def test_setup_telemetry_without_endpoint_does_not_export() -> None:

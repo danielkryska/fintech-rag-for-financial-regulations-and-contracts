@@ -18,6 +18,7 @@ from pydantic import ValidationError
 from rag.authorizer.cache import ResultCache
 from rag.authorizer.events import AuthorizerEvent
 from rag.authorizer.policy import build_allow, build_deny
+from rag.authorizer.repositories import JwksRepository
 from rag.authorizer.service import (
     DEFAULT_AZP_ALLOWLIST,
     AuthorizerConfig,
@@ -39,10 +40,16 @@ _service_lock = threading.Lock()
 
 def build_service(settings: Settings) -> AuthorizerService:
     """Build the process-wide authorizer, reusing the commons JWT verifier."""
-    setup_logging(settings.log_level)
+    setup_logging(settings.log_level, json_output=True)
     azp_allowlist = settings.oidc_azp_allowlist or DEFAULT_AZP_ALLOWLIST
     return AuthorizerService(
-        AuthService(settings),
+        AuthService(
+            settings,
+            jwks_client=JwksRepository(
+                settings.jwks_url,
+                lifespan=settings.oidc_jwks_cache_seconds,
+            ),
+        ),
         AuthorizerConfig(azp_allowlist=azp_allowlist),
         cache=ResultCache(
             ttl_seconds=RESULT_CACHE_SECONDS,
@@ -126,11 +133,16 @@ def _log_decision(
     started: float,
 ) -> None:
     latency_ms = (time.monotonic() - started) * 1000.0
+    # Structured fields only: never the token, the Authorization header, or a
+    # claims dump. The JSON formatter renders these as one CloudWatch line.
     logger.info(
-        "authorizer decision=%s route=%s reason=%s request_id=%s latency_ms=%.2f",
-        decision,
-        route,
-        reason or "OK",
-        request_id,
-        latency_ms,
+        "authorizer decision",
+        extra={
+            "event": "authorizer_decision",
+            "decision": decision,
+            "route": route,
+            "reason": reason.value if reason else "OK",
+            "request_id": request_id,
+            "latency_ms": round(latency_ms, 2),
+        },
     )

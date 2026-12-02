@@ -123,6 +123,17 @@ def test_sha256_mismatch_quarantines_the_record() -> None:
     assert documents.quarantined == [("doc-1", REGISTRATION_MISMATCH)]
 
 
+def test_missing_sha256_metadata_quarantines_the_record() -> None:
+    record = make_record()
+    documents = FakeDocuments([record])
+    raw = FakeRaw({record.object_key: object_info(sha256=None)})
+
+    _consume(documents, raw, registration_body(record.object_key))
+
+    assert documents.quarantined == [("doc-1", REGISTRATION_MISMATCH)]
+    assert documents.records["doc-1"].status == DocumentStatus.QUARANTINED
+
+
 def test_object_larger_than_the_limit_is_quarantined() -> None:
     record = make_record(size_bytes=100)
     documents = FakeDocuments([record])

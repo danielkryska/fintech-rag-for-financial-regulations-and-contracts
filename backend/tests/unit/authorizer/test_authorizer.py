@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 import json
 import logging
 import time
@@ -20,6 +21,7 @@ from rag.authorizer.service import AuthorizerService
 from rag.commons.auth import AuthService
 from rag.commons.errors import ErrorCode
 from rag.commons.settings import Settings
+from rag.commons.telemetry import JsonFormatter, add_deny_list_filter
 
 ISSUER = "http://localhost:8080/realms/rag"
 AUDIENCE = "rag-bff"
@@ -262,7 +264,7 @@ def test_expired_token_is_denied() -> None:
     now = int(time.time())
     service, _, _ = _authorizer()
 
-    decision = service.authorize(_event(_token(_payload(exp=now - 10, nbf=now - 20))))
+    decision = service.authorize(_event(_token(_payload(exp=now - 120, nbf=now - 130))))
 
     assert decision.allowed is False
     assert decision.reason == ErrorCode.INVALID_TOKEN
@@ -272,7 +274,26 @@ def test_not_yet_valid_token_is_denied() -> None:
     now = int(time.time())
     service, _, _ = _authorizer()
 
-    decision = service.authorize(_event(_token(_payload(nbf=now + 60, exp=now + 300))))
+    decision = service.authorize(_event(_token(_payload(nbf=now + 120, exp=now + 300))))
+
+    assert decision.allowed is False
+    assert decision.reason == ErrorCode.INVALID_TOKEN
+
+
+def test_token_within_the_clock_skew_leeway_is_allowed() -> None:
+    now = int(time.time())
+    service, _, _ = _authorizer()
+
+    decision = service.authorize(_event(_token(_payload(exp=now - 30, nbf=now - 40))))
+
+    assert decision.allowed is True
+
+
+def test_token_beyond_the_clock_skew_leeway_is_denied() -> None:
+    now = int(time.time())
+    service, _, _ = _authorizer()
+
+    decision = service.authorize(_event(_token(_payload(exp=now - 120, nbf=now - 130))))
 
     assert decision.allowed is False
     assert decision.reason == ErrorCode.INVALID_TOKEN
@@ -477,6 +498,33 @@ def test_revoked_key_is_rejected_once_the_cache_lapses() -> None:
 # ---------------------------------------------------------------------------
 
 
+def test_build_service_uses_the_jwks_repository_and_json_logs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    captured: dict[str, Any] = {}
+
+    class FakeJwksRepository:
+        def __init__(self, uri: str, **kwargs: Any) -> None:
+            captured["uri"] = uri
+            captured["lifespan"] = kwargs["lifespan"]
+
+    def fake_setup_logging(level: str, *, json_output: bool = False) -> None:
+        captured["log_level"] = level
+        captured["json_output"] = json_output
+
+    monkeypatch.setattr(main_module, "JwksRepository", FakeJwksRepository)
+    monkeypatch.setattr(main_module, "setup_logging", fake_setup_logging)
+
+    main_module.build_service(_settings())
+
+    assert captured == {
+        "uri": f"{ISSUER}/protocol/openid-connect/certs",
+        "lifespan": 600,
+        "log_level": "INFO",
+        "json_output": True,
+    }
+
+
 def test_handler_returns_an_allow_policy_with_caller_context(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -548,6 +596,43 @@ def test_handler_never_logs_the_token(
     with caplog.at_level(logging.INFO, logger=main_module.__name__):
         _call_handler(monkeypatch, service, _event_payload(token))
 
-    assert "decision=allow" in caplog.text
-    assert "request_id=req-1" in caplog.text
+    record = next(item for item in caplog.records if item.name == main_module.__name__)
+    assert record.decision == "allow"
+    assert record.request_id == "req-1"
     assert token not in caplog.text
+    assert token not in str(record.__dict__)
+    assert "authorization" not in {key.casefold() for key in record.__dict__}
+
+
+def test_handler_emits_a_structured_json_log_line(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, _, _ = _authorizer()
+    token = _token()
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(JsonFormatter())
+    add_deny_list_filter(handler)
+    logger = logging.getLogger(main_module.__name__)
+    previous_level = logger.level
+    previous_propagate = logger.propagate
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    try:
+        _call_handler(monkeypatch, service, _event_payload(token))
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(previous_level)
+        logger.propagate = previous_propagate
+
+    line = stream.getvalue().strip()
+    payload = json.loads(line)
+    assert payload["event"] == "authorizer_decision"
+    assert payload["decision"] == "allow"
+    assert payload["route"] == "GET /documents"
+    assert payload["reason"] == "OK"
+    assert payload["request_id"] == "req-1"
+    assert isinstance(payload["latency_ms"], float)
+    assert token not in stream.getvalue()
+    assert "authorization" not in {key.casefold() for key in payload}

@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, SecretStr, field_validator, model_va
 
 DEFAULT_KEYCLOAK_URL = "http://localhost:8080"
 DEFAULT_OIDC_REALM = "rag"
+MAX_CLOCK_SKEW_SECONDS = 60
 MAX_ENTITLEMENT_CACHE_SECONDS = 60
 MAX_UPLOAD_URL_TTL_SECONDS = 900
 MAX_UPLOAD_BYTES = 52_428_800
@@ -59,6 +60,7 @@ class Settings(BaseModel):
     oidc_audience: str | None = None
     oidc_azp_allowlist: frozenset[str] = frozenset()
     oidc_jwks_cache_seconds: int = 600
+    oidc_clock_skew_seconds: int = MAX_CLOCK_SKEW_SECONDS
     oidc_client_id: str | None = None
     oidc_client_secret: SecretStr | None = None
 
@@ -101,6 +103,11 @@ class Settings(BaseModel):
         if isinstance(value, (set, frozenset, list, tuple)):
             return frozenset(str(item) for item in value)
         return value
+
+    @field_validator("oidc_clock_skew_seconds")
+    @classmethod
+    def _cap_clock_skew(cls, value: int) -> int:
+        return min(max(value, 0), MAX_CLOCK_SKEW_SECONDS)
 
     @field_validator("entitlement_cache_seconds")
     @classmethod
@@ -173,6 +180,7 @@ class Settings(BaseModel):
         put("oidc_audience", "OIDC_AUDIENCE")
         put("oidc_azp_allowlist", "OIDC_AZP_ALLOWLIST")
         put("oidc_jwks_cache_seconds", "OIDC_JWKS_CACHE_SECONDS")
+        put("oidc_clock_skew_seconds", "OIDC_CLOCK_SKEW_SECONDS")
         put("oidc_client_id", "OIDC_CLIENT_ID")
         put("oidc_client_secret", "OIDC_CLIENT_SECRET")
         put("keycloak_admin", "KEYCLOAK_ADMIN")

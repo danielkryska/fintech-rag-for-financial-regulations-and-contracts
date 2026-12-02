@@ -132,7 +132,7 @@ def test_verify_rejects_wrong_audience() -> None:
 def test_verify_rejects_expired_token() -> None:
     now = int(time.time())
     with pytest.raises(AppError) as caught:
-        _service().verify(_token(_payload(exp=now - 10, nbf=now - 20)))
+        _service().verify(_token(_payload(exp=now - 120, nbf=now - 130)))
 
     assert caught.value.code == ErrorCode.INVALID_TOKEN
 
@@ -140,7 +140,34 @@ def test_verify_rejects_expired_token() -> None:
 def test_verify_rejects_not_yet_valid_token() -> None:
     now = int(time.time())
     with pytest.raises(AppError) as caught:
-        _service().verify(_token(_payload(nbf=now + 60, exp=now + 300)))
+        _service().verify(_token(_payload(nbf=now + 120, exp=now + 300)))
+
+    assert caught.value.code == ErrorCode.INVALID_TOKEN
+
+
+def test_verify_accepts_a_token_within_the_clock_skew_leeway() -> None:
+    now = int(time.time())
+    expired_but_within_leeway = _token(_payload(exp=now - 30, nbf=now - 40))
+
+    claims = _service().verify(expired_but_within_leeway)
+
+    assert claims.sub == "u-1042"
+
+
+def test_verify_accepts_a_not_yet_valid_token_within_the_clock_skew_leeway() -> None:
+    now = int(time.time())
+
+    claims = _service().verify(_token(_payload(nbf=now + 30, exp=now + 300)))
+
+    assert claims.sub == "u-1042"
+
+
+def test_clock_skew_leeway_is_configurable() -> None:
+    now = int(time.time())
+    service = _service(_settings(oidc_clock_skew_seconds=0))
+
+    with pytest.raises(AppError) as caught:
+        service.verify(_token(_payload(exp=now - 30, nbf=now - 40)))
 
     assert caught.value.code == ErrorCode.INVALID_TOKEN
 
