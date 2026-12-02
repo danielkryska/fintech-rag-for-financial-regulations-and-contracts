@@ -51,3 +51,4 @@ sed \
 
 chmod 600 "$target" 2>/dev/null || true
 echo "bootstrap: wrote $target (generated local passwords; not committed)"
+echo "bootstrap: local models use Ollama; start it and pull the configured model, for example: ollama pull llama3.2:3b"
