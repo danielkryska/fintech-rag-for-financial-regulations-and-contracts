@@ -40,9 +40,9 @@ File CRUD
 API Gateway + Lambda + S3 + DynamoDB
 ADR-0006 archival; S3 private
 LLMs
-DeepSeek through one OpenAI-standard chat-completions API: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`; local development uses an OpenAI-compatible local endpoint or test double
+DeepSeek through one OpenAI-standard chat-completions API: `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`; the DeepSeek endpoint is the full-system target, while local development uses Ollama with a small model (for example `llama3.2:3b`) through the same OpenAI-compatible client
 Approved DeepSeek endpoint through the single egress path
-One client for local and production; no provider-specific SDK; the judge in C7 is a different model family
+One client for local and production; no provider-specific SDK; the judge in C7 is a different model family; local small-model quality is reported, not gated against cloud-scale results
 Chat file selection
 `QuestionRequest.fileIds[]` filters both BM25 and k-NN by `docId`; empty means all entitled files
 Same
@@ -105,10 +105,11 @@ Same
 Required by the CI section
 
 **LLM access:** the answer worker and the evaluation judge call the approved OpenAI-standard
-chat-completions endpoint(s); the answer model is DeepSeek, the judge is a different model family.
-Production uses a dedicated egress proxy/NAT restricted to those endpoints; local development uses
-OpenAI-compatible local endpoints or test doubles. This is the single documented internet-egress
-exception; no other component reaches the public internet.
+chat-completions endpoint(s); in the full-system target the answer model is DeepSeek and the judge
+is a different model family. Production uses a dedicated egress proxy/NAT restricted to those
+endpoints; local development uses Ollama with small models (for example `llama3.2:3b` for answers,
+a different family for the judge) on `localhost:11434` and needs no internet egress. This is the
+single documented internet-egress exception; no other component reaches the public internet.
 
 **UI constraint:** the UI is ultra-simple — no client-side cache and no `localStorage`,
 `sessionStorage`, IndexedDB, Cache API, or service worker. Auth state may use the OIDC library's
