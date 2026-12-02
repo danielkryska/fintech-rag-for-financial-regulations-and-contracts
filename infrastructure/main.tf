@@ -37,8 +37,8 @@ module "web" {
   tags               = local.tags
 }
 
-# Step 5 defines the API Gateway route surface (routes, CORS, throttling, JSON
-# access logs). Steps 6 and 9 add the authorizer and the BFF Lambda integration.
+# Step 5 defined the API route surface; step 9 wires the stores, the file-service
+# Lambda, the rag-file-reg queue, and the step-6 REQUEST authorizer.
 module "query" {
   source    = "./modules/query"
   providers = { aws = aws }
@@ -51,6 +51,21 @@ module "query" {
   cors_allow_origin       = var.cors_allow_origin
   vpc_endpoint_ids        = compact([try(local.network.execute_api_endpoint_id, "")])
   tags                    = local.tags
+
+  lambda_package_path          = "${path.root}/../local/build/lambda/rag-backend.zip"
+  keycloak_admin               = var.keycloak_admin
+  keycloak_admin_password      = var.keycloak_admin_password
+  audit_bucket                 = module.shared.audit_bucket_name
+  audit_bucket_arn             = module.shared.audit_bucket_arn
+  access_logs_bucket           = module.shared.access_logs_bucket_name
+  vpc_id                       = local.network.vpc_id
+  endpoint_security_group_id   = local.network.endpoint_security_group_id
+  lambda_subnet_ids            = local.network.app_subnet_ids
+  s3_vpc_endpoint_id           = coalesce(local.network.s3_endpoint_id, "")
+  enforce_vpce                 = var.enforce_vpce
+  opensearch_url               = var.opensearch_url
+  otel_endpoint                = var.otel_endpoint
+  enable_file_reg_event_source = var.enable_file_reg_event_source
 }
 
 output "network_vpc_id" {
@@ -121,4 +136,94 @@ output "api_access_log_group_name" {
 output "api_cloudwatch_role_arn" {
   description = "Account-level API Gateway CloudWatch Logs role ARN."
   value       = module.query.cloudwatch_role_arn
+}
+
+output "api_authorizer_id" {
+  description = "API Gateway REQUEST authorizer id."
+  value       = module.query.authorizer_id
+}
+
+output "documents_table_name" {
+  description = "DynamoDB documents table name."
+  value       = module.query.documents_table_name
+}
+
+output "documents_table_arn" {
+  description = "DynamoDB documents table ARN."
+  value       = module.query.documents_table_arn
+}
+
+output "raw_docs_bucket_name" {
+  description = "Private raw-document bucket name."
+  value       = module.query.raw_docs_bucket_name
+}
+
+output "raw_docs_bucket_arn" {
+  description = "Private raw-document bucket ARN."
+  value       = module.query.raw_docs_bucket_arn
+}
+
+output "file_reg_queue_name" {
+  description = "Registration SQS queue name."
+  value       = module.query.file_reg_queue_name
+}
+
+output "file_reg_queue_url" {
+  description = "Registration SQS queue URL."
+  value       = module.query.file_reg_queue_url
+}
+
+output "file_reg_queue_arn" {
+  description = "Registration SQS queue ARN."
+  value       = module.query.file_reg_queue_arn
+}
+
+output "file_reg_dlq_name" {
+  description = "Registration dead-letter queue name."
+  value       = module.query.file_reg_dlq_name
+}
+
+output "file_reg_dlq_url" {
+  description = "Registration dead-letter queue URL."
+  value       = module.query.file_reg_dlq_url
+}
+
+output "file_reg_dlq_arn" {
+  description = "Registration dead-letter queue ARN."
+  value       = module.query.file_reg_dlq_arn
+}
+
+output "raw_docs_created_rule_arn" {
+  description = "EventBridge rule ARN for S3 Object Created on raw/."
+  value       = module.query.raw_docs_created_rule_arn
+}
+
+output "file_service_function_name" {
+  description = "File service Lambda function name."
+  value       = module.query.file_service_function_name
+}
+
+output "file_service_function_arn" {
+  description = "File service Lambda function ARN."
+  value       = module.query.file_service_function_arn
+}
+
+output "authorizer_function_name" {
+  description = "Authorizer Lambda function name."
+  value       = module.query.authorizer_function_name
+}
+
+output "authorizer_function_arn" {
+  description = "Authorizer Lambda function ARN."
+  value       = module.query.authorizer_function_arn
+}
+
+output "file_service_log_group_name" {
+  description = "File service CloudWatch log group."
+  value       = module.query.file_service_log_group_name
+}
+
+output "authorizer_log_group_name" {
+  description = "Authorizer CloudWatch log group."
+  value       = module.query.authorizer_log_group_name
 }

@@ -1,7 +1,7 @@
-# REST API for the files vertical slice. Step 5 defines the routes, CORS,
-# throttling and JSON access logs; the BFF Lambda integration is wired in
-# steps 7/9 and the REQUEST authorizer in step 6. Until then each route uses a
-# MOCK integration so the route surface is deployable and verifiable.
+# REST API for the files vertical slice. The five document routes use the
+# step-6 REQUEST authorizer and proxy to rag-file-service-local; /health and the
+# CORS preflights stay unauthenticated MOCK integrations. The API keeps CORS,
+# throttling, and JSON access logs from step 5.
 
 locals {
   api_name   = "${var.name_prefix}-api-${var.env}"
@@ -28,44 +28,38 @@ locals {
     }
   }
 
-  # Method table. `auth = true` routes receive the REQUEST authorizer once
-  # var.authorizer_id is set (step 6/9); health stays unauthenticated.
+  # Method table. `auth = true` routes receive the REQUEST authorizer and proxy
+  # to the file service; health stays unauthenticated.
   route_methods = {
     "health/GET" = {
-      resource    = "health"
-      method      = "GET"
-      auth        = false
-      mock_status = 200
+      resource = "health"
+      method   = "GET"
+      auth     = false
     }
     "documents/GET" = {
-      resource    = "documents"
-      method      = "GET"
-      auth        = true
-      mock_status = 501
+      resource = "documents"
+      method   = "GET"
+      auth     = true
     }
     "documents/POST" = {
-      resource    = "documents"
-      method      = "POST"
-      auth        = true
-      mock_status = 501
+      resource = "documents"
+      method   = "POST"
+      auth     = true
     }
     "document/GET" = {
-      resource    = "document"
-      method      = "GET"
-      auth        = true
-      mock_status = 501
+      resource = "document"
+      method   = "GET"
+      auth     = true
     }
     "document/PATCH" = {
-      resource    = "document"
-      method      = "PATCH"
-      auth        = true
-      mock_status = 501
+      resource = "document"
+      method   = "PATCH"
+      auth     = true
     }
     "document/DELETE" = {
-      resource    = "document"
-      method      = "DELETE"
-      auth        = true
-      mock_status = 501
+      resource = "document"
+      method   = "DELETE"
+      auth     = true
     }
   }
 
@@ -79,17 +73,33 @@ locals {
   options_methods = {
     for resource in keys(local.route_resources) :
     "${resource}/OPTIONS" => {
-      resource    = resource
-      method      = "OPTIONS"
-      auth        = false
-      mock_status = 200
+      resource = resource
+      method   = "OPTIONS"
+      auth     = false
     }
   }
 
-  methods = merge(local.route_methods, local.options_methods)
+  methods       = merge(local.route_methods, local.options_methods)
+  proxy_methods = { for key, value in local.route_methods : key => value if value.auth }
+  mock_methods = merge(
+    { for key, value in local.route_methods : key => value if !value.auth },
+    local.options_methods,
+  )
 
   throttle_rate_limit  = var.env == "prod" ? var.prod_throttle_rate_limit : var.local_throttle_rate_limit
   throttle_burst_limit = var.env == "prod" ? var.prod_throttle_burst_limit : var.local_throttle_burst_limit
+
+  cors_gateway_responses = toset([
+    "UNAUTHORIZED",
+    "ACCESS_DENIED",
+    "MISSING_AUTHENTICATION_TOKEN",
+  ])
+
+  auth_response_status = {
+    UNAUTHORIZED                 = "401"
+    ACCESS_DENIED                = "403"
+    MISSING_AUTHENTICATION_TOKEN = "403"
+  }
 }
 
 data "aws_iam_policy_document" "private_api" {
@@ -157,21 +167,48 @@ locals {
   )
 }
 
+resource "aws_api_gateway_authorizer" "this" {
+  name                             = "${var.name_prefix}-authorizer-${var.env}"
+  rest_api_id                      = aws_api_gateway_rest_api.this.id
+  authorizer_uri                   = aws_lambda_function.authorizer.invoke_arn
+  authorizer_result_ttl_in_seconds = 60
+  identity_source                  = "method.request.header.Authorization"
+  type                             = "REQUEST"
+
+  depends_on = [aws_lambda_permission.authorizer_api]
+}
+
 resource "aws_api_gateway_method" "this" {
   for_each = local.methods
 
   rest_api_id   = aws_api_gateway_rest_api.this.id
   resource_id   = local.resource_ids[each.value.resource]
   http_method   = each.value.method
-  authorization = each.value.auth && var.authorizer_id != null ? "CUSTOM" : "NONE"
-  authorizer_id = each.value.auth ? var.authorizer_id : null
+  authorization = each.value.auth ? "CUSTOM" : "NONE"
+  authorizer_id = each.value.auth ? aws_api_gateway_authorizer.this.id : null
 
   # Authentication is enforced by the REQUEST authorizer, not API keys.
   api_key_required = false
 }
 
-resource "aws_api_gateway_integration" "this" {
-  for_each = local.methods
+# Document routes proxy the whole request to the file service.
+resource "aws_api_gateway_integration" "proxy" {
+  for_each = local.proxy_methods
+
+  rest_api_id             = aws_api_gateway_rest_api.this.id
+  resource_id             = local.resource_ids[each.value.resource]
+  http_method             = aws_api_gateway_method.this[each.key].http_method
+  type                    = "AWS_PROXY"
+  integration_http_method = "POST"
+  uri                     = aws_lambda_function.file_service.invoke_arn
+  passthrough_behavior    = "WHEN_NO_MATCH"
+
+  depends_on = [aws_lambda_permission.file_service_api]
+}
+
+# Health and OPTIONS stay local MOCK responses (no Lambda, no authorizer).
+resource "aws_api_gateway_integration" "mock" {
+  for_each = local.mock_methods
 
   rest_api_id = aws_api_gateway_rest_api.this.id
   resource_id = local.resource_ids[each.value.resource]
@@ -185,19 +222,18 @@ resource "aws_api_gateway_integration" "this" {
   cache_key_parameters    = []
   request_parameters      = {}
 
-  # Placeholder until steps 7/9 attach the BFF Lambda with AWS_PROXY.
   request_templates = {
-    "application/json" = jsonencode({ statusCode = each.value.mock_status })
+    "application/json" = jsonencode({ statusCode = 200 })
   }
 }
 
-resource "aws_api_gateway_method_response" "this" {
-  for_each = local.methods
+resource "aws_api_gateway_method_response" "mock" {
+  for_each = local.mock_methods
 
   rest_api_id = aws_api_gateway_rest_api.this.id
   resource_id = local.resource_ids[each.value.resource]
   http_method = aws_api_gateway_method.this[each.key].http_method
-  status_code = tostring(each.value.mock_status)
+  status_code = "200"
 
   response_models = {
     "application/json" = "Empty"
@@ -211,13 +247,13 @@ resource "aws_api_gateway_method_response" "this" {
   }
 }
 
-resource "aws_api_gateway_integration_response" "this" {
-  for_each = local.methods
+resource "aws_api_gateway_integration_response" "mock" {
+  for_each = local.mock_methods
 
   rest_api_id = aws_api_gateway_rest_api.this.id
   resource_id = local.resource_ids[each.value.resource]
   http_method = aws_api_gateway_method.this[each.key].http_method
-  status_code = aws_api_gateway_method_response.this[each.key].status_code
+  status_code = aws_api_gateway_method_response.mock[each.key].status_code
 
   response_parameters = {
     "method.response.header.Access-Control-Allow-Origin"  = "'${var.cors_allow_origin}'"
@@ -226,7 +262,7 @@ resource "aws_api_gateway_integration_response" "this" {
     "method.response.header.Access-Control-Max-Age"       = "'${local.cors_max_age}'"
   }
 
-  depends_on = [aws_api_gateway_integration.this]
+  depends_on = [aws_api_gateway_integration.mock]
 }
 
 # CORS on gateway-generated errors so the browser can read them too.
@@ -260,21 +296,38 @@ resource "aws_api_gateway_gateway_response" "default_5xx" {
   }
 }
 
+resource "aws_api_gateway_gateway_response" "auth" {
+  for_each = local.cors_gateway_responses
+
+  rest_api_id   = aws_api_gateway_rest_api.this.id
+  response_type = each.value
+  status_code   = local.auth_response_status[each.value]
+
+  response_templates = {
+    "application/json" = "{\"message\":$context.error.messageString}"
+  }
+
+  response_parameters = {
+    "gatewayresponse.header.Access-Control-Allow-Origin"  = "'${var.cors_allow_origin}'"
+    "gatewayresponse.header.Access-Control-Allow-Methods" = "'GET,POST,PATCH,DELETE,OPTIONS'"
+    "gatewayresponse.header.Access-Control-Allow-Headers" = "'${local.cors_allow_headers}'"
+  }
+}
+
 resource "aws_api_gateway_deployment" "this" {
   rest_api_id = aws_api_gateway_rest_api.this.id
 
+  # Hash stable configuration values, not provider-normalized resource objects:
+  # the emulator can rewrite resource attributes between plan and apply.
   triggers = {
-    redeployment = sha1(jsonencode([
-      aws_api_gateway_resource.top,
-      aws_api_gateway_resource.child,
-      aws_api_gateway_method.this,
-      aws_api_gateway_integration.this,
-      aws_api_gateway_method_response.this,
-      aws_api_gateway_integration_response.this,
-      aws_api_gateway_gateway_response.default_4xx,
-      aws_api_gateway_gateway_response.default_5xx,
-      var.authorizer_id,
-    ]))
+    redeployment = sha1(jsonencode({
+      routes              = [for key, value in local.methods : "${key}:${value.auth}"]
+      proxy_function      = aws_lambda_function.file_service.invoke_arn
+      authorizer          = aws_api_gateway_authorizer.this.id
+      lambda_package_hash = try(filebase64sha256(var.lambda_package_path), "")
+      cors_origin         = var.cors_allow_origin
+      response_types      = [for response_type in local.cors_gateway_responses : response_type]
+    }))
   }
 
   lifecycle {
@@ -282,8 +335,13 @@ resource "aws_api_gateway_deployment" "this" {
   }
 
   depends_on = [
-    aws_api_gateway_integration.this,
-    aws_api_gateway_integration_response.this,
+    aws_api_gateway_authorizer.this,
+    aws_api_gateway_integration.proxy,
+    aws_api_gateway_integration.mock,
+    aws_api_gateway_integration_response.mock,
+    aws_api_gateway_gateway_response.default_4xx,
+    aws_api_gateway_gateway_response.default_5xx,
+    aws_api_gateway_gateway_response.auth,
   ]
 }
 

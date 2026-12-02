@@ -74,3 +74,33 @@ variable "cors_allow_origin" {
   type        = string
   default     = "http://localhost:5173"
 }
+
+variable "keycloak_admin" {
+  description = "Keycloak admin username used by the file service directory lookup."
+  type        = string
+  default     = "admin"
+}
+
+variable "keycloak_admin_password" {
+  description = "Keycloak admin password; supplied through TF_VAR_ from local/.env.local."
+  type        = string
+  sensitive   = true
+}
+
+variable "opensearch_url" {
+  description = "OpenSearch URL reachable from the Lambda runtime."
+  type        = string
+  default     = "http://opensearch:9200"
+}
+
+variable "otel_endpoint" {
+  description = "OTLP endpoint reachable from the Lambda runtime."
+  type        = string
+  default     = "http://otel-collector:4317"
+}
+
+variable "enable_file_reg_event_source" {
+  description = "Create the rag-file-reg -> file-service event source mapping."
+  type        = bool
+  default     = true
+}
