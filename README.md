@@ -12,6 +12,9 @@ The repository covers the full path from document ingestion to a governed answer
 | --- | --- |
 | **[ADR/README.md](ADR/README.md)** | **The list of architecture decisions. Start here for decisions.** |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Functional and non-functional requirements, with completion checkboxes. |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture summary, decision register, and the v1 repository layout, store configuration, and CI/test fixtures. |
+| [SECURITY.md](SECURITY.md) | The v1 security baseline. |
+| [DECISIONS.md](DECISIONS.md) | v1 fixed implementation choices, scope cuts, and planned ADR/drawing revisions. |
 | [architecture/](architecture/) | C4 architecture drawings (Levels 1–2) and platform-specific visualizations for AWS, Azure, Kubernetes, and GCP (draw.io XML with PNG renders). |
 | [Project walkthrough (PDF)](architecture/c4/project%201%20-%20rag%20knowledge%20assistant%20fo%20regulation%20docs-2026-11-14-19-06.pdf) | Hand-drawn flows and the project walkthrough used as drawing input. |
 
