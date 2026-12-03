@@ -28,13 +28,33 @@ Terraform ≥ 1.10, AWS provider ≥ 6.x, S3 backend with use_lockfile = true
 Same code, envs/prod
 One codebase; native S3 locking, no DynamoDB lock table
 Keyword + vector search
-OpenSearch 2.x (Apache 2.0), one index for BM25 and k-NN
+OpenSearch 2.x (Apache 2.0), one chunk index for BM25 and k-NN; the same engine is the v1 vector store
 Amazon OpenSearch Service in VPC
 Not Elastic-licensed; one engine serves both paths of ADR-0010
+File name search
+OpenSearch `rag-files` index over filename, populated from DynamoDB metadata; DynamoDB remains the source of truth
+Amazon OpenSearch Service in VPC
+Files page search by name; no S3 listing
+File CRUD
+`POST`/`GET`/`PATCH`/`DELETE /documents`; delete archives, never hard-deletes
+API Gateway + Lambda + S3 + DynamoDB
+ADR-0006 archival; S3 private
 LLMs
 Ollama through its OpenAI-compatible endpoint (LLM_BASE_URL): standard tier qwen2.5:7b-instruct, low tier llama3.2:3b, judge gemma2:9b
 The approved DeepSeek endpoint through the OpenAI-standard chat-completions API
 One OpenAI-standard client in both profiles (ADR-0023)
+Chat file selection
+`QuestionRequest.fileIds[]` filters both BM25 and k-NN by `docId`; empty means all entitled files
+Same
+Answers only from selected files
+Glossary
+DynamoDB `rag-glossary` + `seed_glossary.py`; query prep expands acronyms into BM25 and embedding text
+Same
+Domain acronyms improve recall
+Evaluation boards
+`/evaluation` page with run history, metric cards (Recall@5/10, MRR, nDCG@10, RAG triad), and activity table
+Same
+Visible quality and cost
 Embeddings
 bge-m3 (1024 dims) in Ollama
 Bedrock amazon.titan-embed-text-v2:0, 1024 dims
@@ -83,6 +103,13 @@ Lint and tests
 ruff + mypy (strict) + pytest for Python; ESLint + tsc --noEmit + Vitest for UI; terraform fmt, validate, TFLint with the AWS ruleset
 Same
 Required by the CI section
+
+**LLM access:** the answer worker and the evaluation judge call the approved OpenAI-standard
+chat-completions endpoint(s); in the full-system target the answer model is DeepSeek and the judge
+is a different model family. Production uses a dedicated egress proxy/NAT restricted to those
+endpoints; local development uses Ollama with small models (for example `llama3.2:3b` for answers,
+a different family for the judge) on `localhost:11434` and needs no internet egress. This is the
+single documented internet-egress exception; no other component reaches the public internet.
 
 **UI constraint:** the UI is ultra-simple — no client-side cache and no `localStorage`,
 `sessionStorage`, IndexedDB, Cache API, or service worker. Auth state may use the OIDC library's

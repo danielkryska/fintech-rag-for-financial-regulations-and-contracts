@@ -37,6 +37,8 @@ The local prototype profile ([ADR-0023](ADR/0023-local-prototype-profile.md)) ru
 | 3 | Retrieve & rerank worker (step 3) | Low-level architecture of the step-3 retrieval and reranking container | <a href="architecture/c4/step3_lvl3_v2_retrieve-rerank-worker.drawio">step3_lvl3_v2_retrieve-rerank-worker.drawio</a> | — |
 | 3 | Answer worker (step 3) | Low-level architecture of the step-3 answer generation container | <a href="architecture/c4/step3_lvl3_v2_answer-worker.drawio">step3_lvl3_v2_answer-worker.drawio</a> | — |
 | 3 | Evaluation service (step 4) | Low-level architecture of the step-4 evaluation container | <a href="architecture/c4/step4_lvl3_v2_evaluation-service.drawio">step4_lvl3_v2_evaluation-service.drawio</a> | — |
+| 3 | File service / BFF routes (step 1, v1, Draft) | File CRUD, presigned upload, file registration, tenant/ACL filtering, name search, and archive across DynamoDB, S3, OpenSearch, and WORM audit | <a href="architecture/c4/step1_lvl3_v1_file-service.drawio">step1_lvl3_v1_file-service.drawio</a> | — |
+| 3 | API Gateway REQUEST authorizer (step 3, v1, Draft) | RS256 JWT verification, claims extraction, allow/deny policy, 60 s authorizer result cache; entitlements resolved at query time | <a href="architecture/c4/step3_lvl3_v1_api-authorizer.drawio">step3_lvl3_v1_api-authorizer.drawio</a> | — |
 
 ## License
 

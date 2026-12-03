@@ -1,0 +1,181 @@
+"""Settings load from environment without touching AWS or the network."""
+
+from __future__ import annotations
+
+import pytest
+from pydantic import SecretStr
+
+from rag.commons.settings import Settings, get_settings, reset_settings_cache
+
+
+def test_defaults_are_local_safe() -> None:
+    settings = Settings.from_env({})
+
+    assert settings.app_env == "local"
+    assert settings.service_name == "rag"
+    assert settings.log_level == "INFO"
+    assert settings.aws_region == "eu-central-1"
+    assert settings.aws_endpoint_url is None
+    assert settings.aws_access_key_id is None
+    assert settings.aws_secret_access_key is None
+    assert settings.opensearch_url is None
+    assert settings.otlp_endpoint is None
+    assert settings.oidc_jwks_cache_seconds == 600
+    assert settings.oidc_clock_skew_seconds == 60
+
+
+def test_reads_local_stack_environment() -> None:
+    settings = Settings.from_env(
+        {
+            "ENV": "local",
+            "AWS_REGION": "eu-central-1",
+            "AWS_ENDPOINT_URL": "http://localhost:4566",
+            "AWS_ACCESS_KEY_ID": "test",
+            "AWS_SECRET_ACCESS_KEY": "test",
+            "AWS_S3_ADDRESSING_STYLE": "path",
+            "OPENSEARCH_URL": "http://localhost:9200",
+            "OTEL_SERVICE_NAME": "rag-local",
+            "OTEL_EXPORTER_OTLP_ENDPOINT": "http://localhost:4317",
+            "OTEL_EXPORTER_OTLP_PROTOCOL": "grpc",
+            "OTEL_EXPORTER_OTLP_INSECURE": "true",
+            "KEYCLOAK_URL": "http://localhost:8080",
+            "LOG_LEVEL": "DEBUG",
+        }
+    )
+
+    assert settings.app_env == "local"
+    assert settings.service_name == "rag-local"
+    assert settings.log_level == "DEBUG"
+    assert settings.aws_endpoint_url == "http://localhost:4566"
+    assert settings.aws_access_key_id == SecretStr("test")
+    assert settings.aws_secret_access_key == SecretStr("test")
+    assert settings.s3_addressing_style == "path"
+    assert settings.opensearch_url == "http://localhost:9200"
+    assert settings.otlp_endpoint == "http://localhost:4317"
+    assert settings.otlp_protocol == "grpc"
+    assert settings.otlp_insecure is True
+    assert settings.keycloak_url == "http://localhost:8080"
+
+
+def test_region_falls_back_to_default_region() -> None:
+    settings = Settings.from_env({"AWS_DEFAULT_REGION": "eu-west-1"})
+
+    assert settings.aws_region == "eu-west-1"
+
+
+def test_explicit_region_wins_over_default_region() -> None:
+    settings = Settings.from_env({"AWS_REGION": "eu-central-1", "AWS_DEFAULT_REGION": "eu-west-1"})
+
+    assert settings.aws_region == "eu-central-1"
+
+
+def test_oidc_urls_derive_from_keycloak_url() -> None:
+    settings = Settings.from_env({"KEYCLOAK_URL": "http://localhost:8080", "OIDC_REALM": "rag"})
+
+    assert settings.oidc_issuer == "http://localhost:8080/realms/rag"
+    assert settings.jwks_url == ("http://localhost:8080/realms/rag/protocol/openid-connect/certs")
+    assert settings.token_url == ("http://localhost:8080/realms/rag/protocol/openid-connect/token")
+
+
+def test_oidc_urls_can_be_overridden() -> None:
+    settings = Settings.from_env(
+        {
+            "OIDC_ISSUER": "https://idp.example/realms/rag",
+            "OIDC_JWKS_URL": "https://internal.example/certs",
+            "OIDC_TOKEN_URL": "https://internal.example/token",
+            "OIDC_AUDIENCE": "rag-bff",
+            "OIDC_AZP_ALLOWLIST": "rag-web, rag-console",
+            "OIDC_CLIENT_ID": "rag-file-service",
+            "OIDC_CLIENT_SECRET": "client-secret",
+        }
+    )
+
+    assert settings.oidc_issuer == "https://idp.example/realms/rag"
+    assert settings.jwks_url == "https://internal.example/certs"
+    assert settings.token_url == "https://internal.example/token"
+    assert settings.oidc_audience == "rag-bff"
+    assert settings.oidc_azp_allowlist == frozenset({"rag-web", "rag-console"})
+    assert settings.oidc_client_id == "rag-file-service"
+    assert settings.oidc_client_secret == SecretStr("client-secret")
+
+
+def test_clock_skew_is_configurable_and_capped_at_sixty_seconds() -> None:
+    within = Settings.from_env({"OIDC_CLOCK_SKEW_SECONDS": "15"})
+    over = Settings.from_env({"OIDC_CLOCK_SKEW_SECONDS": "600"})
+    negative = Settings.from_env({"OIDC_CLOCK_SKEW_SECONDS": "-5"})
+
+    assert within.oidc_clock_skew_seconds == 15
+    assert over.oidc_clock_skew_seconds == 60
+    assert negative.oidc_clock_skew_seconds == 0
+
+
+def test_secrets_are_not_rendered() -> None:
+    settings = Settings.from_env(
+        {
+            "AWS_ACCESS_KEY_ID": "test",
+            "AWS_SECRET_ACCESS_KEY": "super-secret-value",
+        }
+    )
+
+    rendered = repr(settings)
+    assert "super-secret-value" not in rendered
+    assert settings.aws_secret_access_key is not None
+    assert settings.aws_secret_access_key.get_secret_value() == "super-secret-value"
+
+
+def test_unknown_environment_variables_are_ignored() -> None:
+    settings = Settings.from_env({"UNRELATED_SETTING": "ignored"})
+
+    assert settings.app_env == "local"
+
+
+def test_settings_are_frozen() -> None:
+    settings = Settings.from_env({})
+
+    with pytest.raises(Exception):  # noqa: B017 - pydantic raises ValidationError
+        settings.aws_region = "us-east-1"  # type: ignore[misc]
+
+
+def test_file_service_settings_read_env_and_are_capped() -> None:
+    settings = Settings.from_env(
+        {
+            "KEYCLOAK_ADMIN": "admin",
+            "KEYCLOAK_ADMIN_PASSWORD": "admin-secret",
+            "ENTITLEMENT_CACHE_SECONDS": "600",
+            "DOCUMENTS_TABLE": "rag-documents-local",
+            "RAW_DOCS_BUCKET": "rag-raw-docs-local",
+            "AUDIT_BUCKET": "rag-audit-local",
+            "FILE_INDEX_NAME": "rag-files",
+            "UPLOAD_URL_TTL_SECONDS": "3600",
+            "MAX_UPLOAD_BYTES": "999999999",
+            "CORS_ALLOW_ORIGIN": "http://localhost:5173",
+        }
+    )
+
+    assert settings.keycloak_admin == "admin"
+    assert settings.keycloak_admin_password == SecretStr("admin-secret")
+    assert settings.entitlement_cache_seconds == 60
+    assert settings.documents_table == "rag-documents-local"
+    assert settings.raw_docs_bucket == "rag-raw-docs-local"
+    assert settings.audit_bucket == "rag-audit-local"
+    assert settings.file_index_name == "rag-files"
+    assert settings.upload_url_ttl_seconds == 900
+    assert settings.max_upload_bytes == 52_428_800
+    assert settings.cors_allow_origin == "http://localhost:5173"
+
+
+def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
+    reset_settings_cache()
+    monkeypatch.setenv("OTEL_SERVICE_NAME", "worker-a")
+
+    first = get_settings()
+    monkeypatch.setenv("OTEL_SERVICE_NAME", "worker-b")
+    second = get_settings()
+
+    assert first is second
+    assert first.service_name == "worker-a"
+
+    reset_settings_cache()
+    third = get_settings()
+    assert third.service_name == "worker-b"
+    reset_settings_cache()

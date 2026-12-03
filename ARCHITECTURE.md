@@ -102,9 +102,9 @@ End-to-end business flows will be expressed in the confirmed C4 Level 2 slice dr
 4. If the decision changes the design, run `/create-c4` to revise the affected Level 1 or Level 2 drawing. After those are confirmed, `/create-c4` invokes the matching platform architect for the Level 3 realisation.
 5. Run `/update-docs` to reconcile the Markdown decisions, then `/documentation` for the ADR/C4 index and mechanical checks.
 6. An accepted ADR is immutable; change it only through a superseding ADR created by
-   `/create-adr`. The single v1 exception is the C0 alignment (A1–A18), applied through
+   `/create-adr`. The single v1 exception is the alignment (A1–A18), applied through
    `/create-adr revise <A-row>` with a `Revised 2026-12 (v1 plan)` line; it corrects the recorded
-   ADRs to the v1 plan and does not invent a decision.
+   ADRs to the v1 plan and does not invent a decision. C6 owns the DeepSeek row (A1).
 
 If documents disagree, the ADR wins and the other document is corrected. If an ADR is wrong, stop and propose a superseding ADR.
 
@@ -238,7 +238,7 @@ Then, in utils/:
 1.  Fusion: reciprocal rank fusion, score = sum of 1 / (60 + rank), plus ENTITY_BOOST (default 0.01) per entity id shared with the query.
 2.  Rerank the top 20 passages, with RERANK_TIMEOUT_MS. On timeout, keep the fused order (ADR-0014).
 3.  Keep the best chunk per parent, then cut at RETRIEVE_TOP_N (default 5).
-4.  Thresholds: the top reranker score must be at least MIN_TOP_SCORE and its lead over the 5th must be at least MIN_MARGIN. If not, rewrite the query once with the LLM and search again; if still below, return InsufficientContext. Starting values are 0.30 and 0.05; C14 calibrates them on the golden set (EVAL-03).
+4.  Thresholds: the top reranker score must be at least MIN_TOP_SCORE and its lead over the 5th must be at least MIN_MARGIN. If not, rewrite the query once with the LLM and search again; if still below, return InsufficientContext. Starting values are 0.30 and 0.05; C7 calibrates them on the golden set (EVAL-03).
 6.2 DynamoDB tables (on-demand billing)
 Table
 Keys
@@ -481,7 +481,7 @@ The Python "eslint" equivalent is ruff (lint + format) and mypy; ESLint covers t
 Source: the open-source sample of FinanceBench (github.com/patronus-ai/financebench), 150 human-checked questions over public company filings, with answers, evidence text and page numbers. PDFs are in its pdfs/ folder. Licence CC BY-NC 4.0: fine for this non-commercial learning project; record it in SOURCE.md.
 [ ] build_golden_set.py --source <path to the cloned repo> --docs <doc names> reads data/financebench_open_source.jsonl and data/financebench_document_information.jsonl, keeps the cases for the chosen documents, and writes golden_set.json with: id, question, expected answer, evidence (document name, page, text), expected tier standard, roles ["/acme/geneva"].
 [ ] Choose 4 documents with the most questions among the shorter filings (10-Q, 8-K, earnings releases), aiming for 30–40 cases. Copy the PDFs to pdfs/ and track *.pdf with Git LFS.
-[ ] FinanceBench page numbers are 0-indexed; label_mapping (C14) adds 1.
+[ ] FinanceBench page numbers are 0-indexed; label_mapping (C7) adds 1.
 [ ] Add 10 hand-written low-risk cases (single factual or definitional questions, NFR-07) with expected tier low, so EVAL-05 has data.
 8.3 Manual test set (backend/tests/fixtures/manual/)
 These files are outside the golden set. They check behaviour by hand, not scores. CHECKLIST.md lists each file, who uploads it, the expected result, and a result column to fill in. Scripts in backend/scripts/fixtures/ generate the synthetic ones, so nothing private is committed.

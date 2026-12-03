@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/document-search-query.schema.json",
+  "title": "DocumentSearchQuery",
+  "description": "Query parameters of GET /documents. The caller's tenant and ACL groups are always applied server-side.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "q": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Case-insensitive file name search; empty means no file name filter."
+    },
+    "status": {
+      "$ref": "document-status.schema.json",
+      "description": "Optional status filter."
+    }
+  },
+  "examples": [
+    {
+      "q": "policy",
+      "status": "REGISTERED"
+    }
+  ]
+}

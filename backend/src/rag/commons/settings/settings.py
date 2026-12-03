@@ -1,0 +1,212 @@
+"""Typed settings for every worker.
+
+Workers read configuration from the process environment. The local stack writes
+``local/.env.local`` with the same names (see ``local/.env.example``); deployed
+tasks receive them from the task definition or Secrets Manager.
+
+No network or AWS call happens here: constructing ``Settings`` only parses
+strings. Secrets are held as :class:`pydantic.SecretStr` and never rendered.
+"""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping
+from functools import lru_cache
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, SecretStr, field_validator, model_validator
+
+DEFAULT_KEYCLOAK_URL = "http://localhost:8080"
+DEFAULT_OIDC_REALM = "rag"
+MAX_CLOCK_SKEW_SECONDS = 60
+MAX_ENTITLEMENT_CACHE_SECONDS = 60
+MAX_UPLOAD_URL_TTL_SECONDS = 900
+MAX_UPLOAD_BYTES = 52_428_800
+
+
+def _env(
+    environ: Mapping[str, str],
+    *names: str,
+) -> str | None:
+    for name in names:
+        value = environ.get(name)
+        if value is not None and value != "":
+            return value
+    return None
+
+
+class Settings(BaseModel):
+    """Immutable, validated configuration for one process."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    app_env: str = "local"
+    service_name: str = "rag"
+    log_level: str = "INFO"
+
+    aws_region: str = "eu-central-1"
+    aws_endpoint_url: str | None = None
+    aws_access_key_id: SecretStr | None = None
+    aws_secret_access_key: SecretStr | None = None
+    s3_addressing_style: Literal["auto", "virtual", "path"] = "auto"
+    opensearch_url: str | None = None
+
+    keycloak_url: str = DEFAULT_KEYCLOAK_URL
+    oidc_realm: str = DEFAULT_OIDC_REALM
+    oidc_issuer: str = f"{DEFAULT_KEYCLOAK_URL}/realms/{DEFAULT_OIDC_REALM}"
+    oidc_jwks_url: str | None = None
+    oidc_token_url: str | None = None
+    oidc_audience: str | None = None
+    oidc_azp_allowlist: frozenset[str] = frozenset()
+    oidc_jwks_cache_seconds: int = 600
+    oidc_clock_skew_seconds: int = MAX_CLOCK_SKEW_SECONDS
+    oidc_client_id: str | None = None
+    oidc_client_secret: SecretStr | None = None
+
+    keycloak_admin: str | None = None
+    keycloak_admin_password: SecretStr | None = None
+    entitlement_cache_seconds: int = MAX_ENTITLEMENT_CACHE_SECONDS
+
+    cors_allow_origin: str = "http://localhost:5173"
+    documents_table: str = "rag-documents"
+    raw_docs_bucket: str = "rag-raw-docs"
+    audit_bucket: str = "rag-audit"
+    file_index_name: str = "rag-files"
+    upload_url_ttl_seconds: int = MAX_UPLOAD_URL_TTL_SECONDS
+    max_upload_bytes: int = MAX_UPLOAD_BYTES
+
+    otlp_endpoint: str | None = None
+    otlp_protocol: Literal["grpc", "http"] = "grpc"
+    otlp_insecure: bool = True
+    traces_enabled: bool = True
+    metrics_enabled: bool = True
+
+    @model_validator(mode="before")
+    @classmethod
+    def _derive_issuer(cls, data: Any) -> Any:
+        if not isinstance(data, Mapping):
+            return data
+        if data.get("oidc_issuer"):
+            return data
+        keycloak_url = str(data.get("keycloak_url") or DEFAULT_KEYCLOAK_URL)
+        realm = str(data.get("oidc_realm") or DEFAULT_OIDC_REALM)
+        return {**data, "oidc_issuer": f"{keycloak_url.rstrip('/')}/realms/{realm}"}
+
+    @field_validator("oidc_azp_allowlist", mode="before")
+    @classmethod
+    def _parse_azp_allowlist(cls, value: Any) -> Any:
+        if value is None:
+            return frozenset()
+        if isinstance(value, str):
+            return frozenset(item.strip() for item in value.split(",") if item.strip())
+        if isinstance(value, (set, frozenset, list, tuple)):
+            return frozenset(str(item) for item in value)
+        return value
+
+    @field_validator("oidc_clock_skew_seconds")
+    @classmethod
+    def _cap_clock_skew(cls, value: int) -> int:
+        return min(max(value, 0), MAX_CLOCK_SKEW_SECONDS)
+
+    @field_validator("entitlement_cache_seconds")
+    @classmethod
+    def _cap_entitlement_cache(cls, value: int) -> int:
+        return min(max(value, 0), MAX_ENTITLEMENT_CACHE_SECONDS)
+
+    @field_validator("upload_url_ttl_seconds")
+    @classmethod
+    def _cap_upload_url_ttl(cls, value: int) -> int:
+        return min(max(value, 1), MAX_UPLOAD_URL_TTL_SECONDS)
+
+    @field_validator("max_upload_bytes")
+    @classmethod
+    def _cap_max_upload_bytes(cls, value: int) -> int:
+        return min(max(value, 1), MAX_UPLOAD_BYTES)
+
+    @field_validator("otlp_protocol", mode="before")
+    @classmethod
+    def _normalise_protocol(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            normalised = value.strip().lower()
+            if normalised.startswith("http"):
+                return "http"
+            if normalised.startswith("grpc"):
+                return "grpc"
+        return value
+
+    @property
+    def jwks_url(self) -> str:
+        """The JWKS endpoint, defaulting to the Keycloak realm's certs URL."""
+        return self.oidc_jwks_url or (
+            f"{self.oidc_issuer.rstrip('/')}/protocol/openid-connect/certs"
+        )
+
+    @property
+    def token_url(self) -> str:
+        """The token endpoint, defaulting to the Keycloak realm's token URL."""
+        return self.oidc_token_url or (
+            f"{self.oidc_issuer.rstrip('/')}/protocol/openid-connect/token"
+        )
+
+    @classmethod
+    def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
+        """Build settings from ``environ`` (defaults to ``os.environ``).
+
+        Only the documented names are read; unrelated variables are ignored.
+        """
+        source = os.environ if environ is None else environ
+        values: dict[str, Any] = {}
+
+        def put(field: str, *names: str) -> None:
+            value = _env(source, *names)
+            if value is not None:
+                values[field] = value
+
+        put("app_env", "APP_ENV", "ENV")
+        put("service_name", "OTEL_SERVICE_NAME")
+        put("log_level", "LOG_LEVEL")
+        put("aws_region", "AWS_REGION", "AWS_DEFAULT_REGION")
+        put("aws_endpoint_url", "AWS_ENDPOINT_URL")
+        put("aws_access_key_id", "AWS_ACCESS_KEY_ID")
+        put("aws_secret_access_key", "AWS_SECRET_ACCESS_KEY")
+        put("s3_addressing_style", "AWS_S3_ADDRESSING_STYLE")
+        put("opensearch_url", "OPENSEARCH_URL")
+        put("keycloak_url", "KEYCLOAK_URL")
+        put("oidc_realm", "OIDC_REALM")
+        put("oidc_issuer", "OIDC_ISSUER")
+        put("oidc_jwks_url", "OIDC_JWKS_URL")
+        put("oidc_token_url", "OIDC_TOKEN_URL")
+        put("oidc_audience", "OIDC_AUDIENCE")
+        put("oidc_azp_allowlist", "OIDC_AZP_ALLOWLIST")
+        put("oidc_jwks_cache_seconds", "OIDC_JWKS_CACHE_SECONDS")
+        put("oidc_clock_skew_seconds", "OIDC_CLOCK_SKEW_SECONDS")
+        put("oidc_client_id", "OIDC_CLIENT_ID")
+        put("oidc_client_secret", "OIDC_CLIENT_SECRET")
+        put("keycloak_admin", "KEYCLOAK_ADMIN")
+        put("keycloak_admin_password", "KEYCLOAK_ADMIN_PASSWORD")
+        put("entitlement_cache_seconds", "ENTITLEMENT_CACHE_SECONDS")
+        put("cors_allow_origin", "CORS_ALLOW_ORIGIN")
+        put("documents_table", "DOCUMENTS_TABLE")
+        put("raw_docs_bucket", "RAW_DOCS_BUCKET")
+        put("audit_bucket", "AUDIT_BUCKET")
+        put("file_index_name", "FILE_INDEX_NAME")
+        put("upload_url_ttl_seconds", "UPLOAD_URL_TTL_SECONDS")
+        put("max_upload_bytes", "MAX_UPLOAD_BYTES")
+        put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
+        put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
+        put("otlp_insecure", "OTEL_EXPORTER_OTLP_INSECURE")
+        put("traces_enabled", "OTEL_TRACES_ENABLED")
+        put("metrics_enabled", "OTEL_METRICS_ENABLED")
+        return cls.model_validate(values)
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return the process-wide settings, parsed once."""
+    return Settings.from_env()
+
+
+def reset_settings_cache() -> None:
+    """Clear the cached settings; used by tests and local tooling."""
+    get_settings.cache_clear()

@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/document-update-request.schema.json",
+  "title": "DocumentUpdateRequest",
+  "description": "Body of PATCH /documents/{docId}. At least one field must be present; records-admin only.",
+  "type": "object",
+  "additionalProperties": false,
+  "minProperties": 1,
+  "properties": {
+    "filename": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "New sanitised display name."
+    },
+    "docClass": {
+      "type": "string",
+      "enum": [
+        "general",
+        "regulated",
+        "client"
+      ],
+      "description": "New risk classification."
+    },
+    "aclGroups": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "pattern": "^/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+      },
+      "description": "Replacement entitlement groups; each must be one of the caller's groups."
+    }
+  },
+  "examples": [
+    {
+      "filename": "policy-2026-01-revised.pdf",
+      "docClass": "regulated",
+      "aclGroups": [
+        "/acme/geneva",
+        "/acme/zurich"
+      ]
+    }
+  ]
+}

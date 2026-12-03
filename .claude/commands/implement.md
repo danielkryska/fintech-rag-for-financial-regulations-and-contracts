@@ -56,7 +56,7 @@ For each implementation row in the chunk's `Routing` table (every row except `re
 | --- | --- |
 | `infra-dev` | `Agent(subagent_type: "infra-dev")` |
 | `backend-dev` | `Agent(subagent_type: "backend-dev")` |
-| `ui-dev` | `Agent(subagent_type: "ui-dev")` |
+| `frontend-dev` | `Agent(subagent_type: "frontend-dev")` |
 | `docs-writer` | `Agent(subagent_type: "docs-writer")` |
 | `reviewer` | `Agent(subagent_type: "reviewer")` |
 | `adr` | Invoke the `/create-adr` skill; for C0 A1–A18 pass `revise <A-row>` |
@@ -76,6 +76,39 @@ Never use `general-purpose`, `Explore`, `Plan`, or `claude` for a step.
    `Flow` table and store the agent's `HANDOFF` there. Never commit a red gate.
 6. On `QUESTIONS:` or `PLAN_MISMATCH:`: ask the user, then resume the agent or re-route. Do not
    guess.
+
+### Parallel waves and the wiring pass
+
+Steps in one chunk are not always sequential. When the user directs a parallel wave, or when the
+chunk's steps are plainly file-disjoint, group the remaining implementation rows into waves before
+dispatching:
+
+- A step may join a wave only when it touches disjoint paths (different slice: `backend/`, `ui/`,
+  `infrastructure/`, `local/`, docs) and does not consume another wave member's output.
+- Dispatch every member of one wave in a single message so they run concurrently; mark each row
+  `in-progress` first.
+- Two agents must never edit the same file or module. Two steps in the same slice that share
+  `commons`, `settings`, `pyproject.toml`, or a service package are sequential unless each runs in
+  its own git worktree (`Agent(..., isolation: "worktree")`) and you merge the worktrees before
+  the wiring pass.
+- The `review` row is never part of a wave; review starts only after every implementation row and
+  the wiring pass are `done`.
+
+After each wave lands, run **one wiring pass** — a half-step, not a numbered chunk step — before
+the next wave:
+
+1. Dispatch the agent that owns the chunk's wiring step (usually `infra-dev` when Terraform, API
+   Gateway, queues, or IAM are involved) with every wave member's `HANDOFF` and the outputs it
+   must connect.
+2. It wires outputs to consumers: routes → authorizer id, Lambda handlers and ARNs → integrations,
+   env vars and secrets → functions, UI → API base URL, queues and topics → producers and
+   consumers. It changes only wiring files and contract-free glue.
+3. It runs `make lint test` and `make tf-check` and returns `DONE` with the real output. Commit the
+   wiring as `<type>(C<N>): wire <wave subject>`, or fold it into the chunk's numbered wiring step
+   when that step follows immediately.
+4. Record in the next step's `HANDOFF` which wave it came from and what the wiring pass connected.
+   The wiring pass gets no `Routing` row and never replaces the chunk's numbered wiring or test
+   steps.
 
 Steps exchange context only through the `HANDOFF` you pass forward. Agents never message each
 other.
@@ -124,8 +157,9 @@ From the local `superpowers@local` plugin:
 
 - `superpowers:subagent-driven-development` — the step-agent pattern for every implementation
   row.
-- `superpowers:dispatching-parallel-agents` — only when the user directs a parallel wave; the
-  roadmap's dependency table defines the file-disjoint chunks.
+- `superpowers:dispatching-parallel-agents` — for a wave of file-disjoint steps (or chunks)
+  dispatched together; the roadmap's dependency table defines cross-chunk disjointness and the
+  chunk's step scopes define within-chunk disjointness.
 - `superpowers:using-git-worktrees` — when the user asks for an isolated worktree instead of a
   branch in the main checkout.
 - `superpowers:verification-before-completion` — before committing a step or claiming a gate

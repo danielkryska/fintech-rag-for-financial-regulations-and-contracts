@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/document-create-request.schema.json",
+  "title": "DocumentCreateRequest",
+  "description": "Body of POST /documents. Tenant, uploader, docId, version, and status are assigned server-side from the caller's token.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "filename",
+    "sizeBytes",
+    "sha256",
+    "mime",
+    "aclGroups",
+    "docClass"
+  ],
+  "properties": {
+    "filename": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "Sanitised display name of the PDF to upload."
+    },
+    "sizeBytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 52428800,
+      "description": "Size of the raw object in bytes; v1 accepts at most 50 MB."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Lowercase hex SHA-256 of the raw object."
+    },
+    "mime": {
+      "type": "string",
+      "enum": [
+        "application/pdf"
+      ],
+      "description": "v1 accepts PDF only."
+    },
+    "aclGroups": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "pattern": "^/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+      },
+      "description": "Groups entitled to see the document; each must be one of the caller's groups."
+    },
+    "docClass": {
+      "type": "string",
+      "enum": [
+        "general",
+        "regulated",
+        "client"
+      ],
+      "description": "Risk classification of the document."
+    }
+  },
+  "examples": [
+    {
+      "filename": "policy-2026-01.pdf",
+      "sizeBytes": 123456,
+      "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "mime": "application/pdf",
+      "aclGroups": [
+        "/acme/geneva"
+      ],
+      "docClass": "regulated"
+    }
+  ]
+}
