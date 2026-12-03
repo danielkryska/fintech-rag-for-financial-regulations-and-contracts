@@ -75,6 +75,21 @@ for `/implement`.
   decisions, then `/documentation` for the mechanical ADR/C4 index checks; resolve their findings
   before finishing.
 
+## Commit messages
+
+Commits are written for a reader of the changelog, not for the person who typed them. One commit
+is one reviewable outcome; never mix unrelated steps.
+
+- Format: `<type>(<scope>): <outcome>`, Conventional Commits.
+- `type` is `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, or `chore`.
+- `scope` is the product area — `architecture`, `drawings`, `ingest`, `retrieval`, `answer-api`,
+  `contracts`, `ui`, `infra`, `evaluation`, `security`. Never the chunk id.
+- The subject is imperative, at most 72 characters, and states the outcome in business terms. No
+  item codes (`A7`), file names, version numbers (`v16`), `C0`, or `C1` in the subject.
+- The body carries the technical detail: what changed, why, and the recorded item or ADR ids. Wrap
+  at 72–80 characters and use short bullets for a multi-part decision.
+- End every commit with `Co-Authored-By: Claude Code <noreply@anthropic.com>`.
+
 ## The implement loop
 
 `/implement <chunk-id>` delivers one chunk. The command is an orchestrator: it does not read code,
