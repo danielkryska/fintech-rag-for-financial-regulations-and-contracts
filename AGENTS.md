@@ -89,8 +89,9 @@ is one reviewable outcome; never mix unrelated steps.
 - Format: `<type>(<scope>): <outcome>`, Conventional Commits.
 - `type` is `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, or `chore`.
 - `scope` is the product area — `architecture`, `drawings`, `ingest`, `retrieval`, `answer-api`,
-  `contracts`, `ui`, `infra`, `evaluation`, `security`. `contributing`, `scope`, and `release`
-  cover repository-process, v1-scope, and release-automation commits. Never the chunk id.
+  `contracts`, `ui`, `infra`, `evaluation`, `security`. `contributing`, `process`, `scope`, and
+  `release` cover repository-process, documentation-reconciliation, v1-scope, and
+  release-automation commits. Never the chunk id.
 - The subject is imperative, at most 72 characters, and states the outcome in business terms. No
   item codes (`A7`), file names, version numbers (`v16`), `C0`, or `C1` in the subject.
 - The body carries the technical detail: what changed, why, and the recorded item or ADR ids. Wrap
