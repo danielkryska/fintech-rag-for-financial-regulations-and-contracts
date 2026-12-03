@@ -32,9 +32,9 @@ OpenSearch 2.x (Apache 2.0), one index for BM25 and k-NN
 Amazon OpenSearch Service in VPC
 Not Elastic-licensed; one engine serves both paths of ADR-0010
 LLMs
-Ollama behind MiniStack's Bedrock proxy (MINISTACK_BEDROCK_PROXY_URL): standard tier qwen2.5:7b-instruct, low tier llama3.2:3b, judge gemma2:9b
-Bedrock Claude (standard, low tier), judge from another model family
-Same bedrock-runtime Converse code path locally and in AWS
+Ollama through its OpenAI-compatible endpoint (LLM_BASE_URL): standard tier qwen2.5:7b-instruct, low tier llama3.2:3b, judge gemma2:9b
+The approved DeepSeek endpoint through the OpenAI-standard chat-completions API
+One OpenAI-standard client in both profiles (ADR-0023)
 Embeddings
 bge-m3 (1024 dims) in Ollama
 Bedrock amazon.titan-embed-text-v2:0, 1024 dims
@@ -186,7 +186,7 @@ Change to make
 A1
 ADR-0001, step3_lvl2_v8, lvl1_v5, answer worker level 3
 Invented models (Atlas-70B, Atlas-8B, Meridian-72B) with invented scores and prices
-Replace with model families: Bedrock Claude standard tier, Bedrock Claude small tier for low risk, open-weight model on SageMaker for NFR-04. Turn the benchmark table into "target" columns. Add a "Local development" line naming the Ollama models in the fixed decisions section
+Replace with one OpenAI-standard chat-completions client against the approved DeepSeek endpoint (LLM_BASE_URL, LLM_API_KEY, LLM_MODEL); the judge is a different model family. Turn the benchmark table into "target" columns. Add a "Local development" line naming the Ollama models in the fixed decisions section
 A2
 ADR-0009, step 2 drawings, retrieve level 3
 Invented embedding model Nebula-embed-v3

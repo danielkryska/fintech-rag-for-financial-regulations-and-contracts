@@ -68,8 +68,8 @@ value.
 
 | Role | AWS production | local prototype |
 | --- | --- | --- |
-| Generation, standard tier | `<Bedrock Claude standard-tier model id>` | `qwen2.5:7b-instruct` (Ollama) |
-| Generation, low-risk tier | `<Bedrock Claude low-tier model id>` | `llama3.2:3b` (Ollama) |
+| Generation, standard tier | `<production standard-tier model id>` | `qwen2.5:7b-instruct` (Ollama) |
+| Generation, low-risk tier | `<production low-risk-tier model id>` | `llama3.2:3b` (Ollama) |
 | Judge | `<judge model id>` | `gemma2:9b` (Ollama) |
 | Embeddings | `amazon.titan-embed-text-v2:0` | `bge-m3` |
 | Reranker | `amazon.rerank-v1:0` | `BAAI/bge-reranker-v2-m3` (TEI) |
