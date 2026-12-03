@@ -117,20 +117,20 @@ the C4 drawings remain authoritative. The local, gitignored working plan under
 
 ### Repository layout
 
-New top-level folders sit beside the existing ADR/ and architecture/. Terraform has three separately applied roots: the state bucket, the one-time network, and the system. Inside infrastructure/modules/, each slice of the system is one module, with one file per resource type.
+New top-level folders sit beside the existing ADR/ and architecture/. Each Terraform root is an
+environment folder under `envs/`, so a new environment is a folder with its own state key and
+tfvars, never a fork. `network/` applies once per environment (state bucket and VPC);
+`infrastructure/` applies the system and reads the network outputs through
+`terraform_remote_state`. Inside each `modules/`, one slice of the system is one module, with one
+file per resource type.
 network/
-  bootstrap/                 # run once, local state: the Terraform state bucket
-    main.tf  s3.tf  kms.tf  outputs.tf  variables.tf  versions.tf
-  vpc/                       # run once per environment, state key network/<env>.tfstate
-    backend.tf  providers.tf  versions.tf  variables.tf  outputs.tf
-    vpc.tf  subnets.tf  route_tables.tf  security_groups.tf  vpc_endpoints.tf  flow_logs.tf
-    env/local.tfvars  env/prod.tfvars  env/local.s3.tfbackend  env/prod.s3.tfbackend
+  envs/local/                # applied against MiniStack; state key network/<env>.tfstate
+    backend.tf  providers.tf  versions.tf  main.tf  variables.tf  terraform.tfvars  outputs.tf
+  modules/
+    state_bucket/  vpc/
 infrastructure/
-  envs/
-    local/                   # applied against MiniStack
-      backend.tf  providers.tf  versions.tf  main.tf  variables.tf  terraform.tfvars  remote_state.tf
-    prod/                    # validate only in v1, never applied
-      backend.tf  providers.tf  versions.tf  main.tf  variables.tf  terraform.tfvars  remote_state.tf
+  envs/local/                # applied against MiniStack; state key infrastructure/<env>.tfstate
+    backend.tf  providers.tf  versions.tf  main.tf  variables.tf  terraform.tfvars  remote_state.tf
   modules/
     shared/      kms.tf  s3.tf  iam.tf  secrets_manager.tf  ecs.tf  cloudwatch.tf  variables.tf  outputs.tf  versions.tf
     web/         s3.tf  variables.tf  outputs.tf  versions.tf
@@ -141,17 +141,18 @@ infrastructure/
     evaluation/  sqs.tf  dynamodb.tf  ecs.tf  event_bridge.tf  iam.tf  security_groups.tf  cloudwatch.tf  variables.tf  outputs.tf  versions.tf
   .tflint.hcl
 backend/
-  pyproject.toml  uv.lock  Dockerfile.lambda  Dockerfile.service  README.md
+  pyproject.toml  poetry.lock  Dockerfile.lambda  Dockerfile.service  README.md
   src/rag/
     contracts/               # JSON Schemas + Pydantic DTOs for every queue message and API body
       schemas/*.json  dtos/*.py  __init__.py
     commons/                 # shared package from the level 3 drawings
       auth/  errors/  uow/  messaging/  telemetry/  settings/  aws/
-    workers/                 # one package per container, each with the level 3 layout:
-      <name>/  main.py  routes/  dtos/  mappers.py  domain/  services/  utils/  data/  deps.py
-      # file_service, registration, orchestrator, pdf_worker, pii_redaction, temp_registration,
-      # indexing_coordinator, embedding_worker, index_writer, authorizer, bff, pii_hydration,
-      # query_prep, retrieve, context_builder, answer, edge_stream, evaluation
+    file_service/            # slice + layer: handler, routes, business, repositories
+      main.py  app.py  routes/  business/  repositories/
+    authorizer/              # one slice per route family; same three layers
+      main.py  service.py  repositories/
+    # further slices (ingestion, indexing, query, answer, evaluation) land by chunk
+    # with the same slice + layer shape; commons/ and contracts/ are shared
   scripts/   build_golden_set.py  train_risk_classifier.py  export_onnx_models.py  publish_models.py  seed_glossary.py  seed_golden_set.py
   tests/
     unit/<worker>/  contract/  integration/
@@ -170,7 +171,7 @@ local/
   docker-compose.yml  .env.example
   keycloak/realm-rag.json
   ner-service/  Dockerfile  app.py  requirements.txt
-  otel/collector.yaml  prometheus/prometheus.yml  grafana/provisioning/
+  otel/collector.yaml  prometheus/prometheus.yml  grafana/dashboards/  grafana/provisioning/
 docs/
   v1-scope.md  runbooks/local.md
 .github/workflows/ci.yml
@@ -440,7 +441,7 @@ jobs:
       - uses: terraform-linters/setup-tflint@v4
       - run: terraform fmt -check -recursive network infrastructure
       - run: |
-          for d in network/bootstrap network/vpc infrastructure/envs/local infrastructure/envs/prod; do
+          for d in network/envs/local infrastructure/envs/local; do
             terraform -chdir=$d init -backend=false -input=false
             terraform -chdir=$d validate
           done
@@ -451,17 +452,18 @@ jobs:
     defaults: { run: { working-directory: backend } }
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - run: uv sync --frozen
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run mypy src
-      - run: uv run pytest -m "not integration" --cov=rag --cov-report=term-missing
+      - run: pipx install poetry==2.5.2
+      - run: poetry install --with dev
+      - run: poetry run ruff check .
+      - run: poetry run ruff format --check .
+      - run: poetry run mypy src
+      - run: poetry run pytest -m "not integration" --cov=rag --cov-report=term-missing
   contracts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - run: pipx install poetry==2.5.2
+      - run: poetry -C backend install --with dev
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: make contracts && git diff --exit-code
@@ -476,7 +478,14 @@ jobs:
       - run: npm run lint        # eslint .
       - run: npm run typecheck   # tsc --noEmit
       - run: npm test -- --run   # vitest
+      - run: npm run build       # tsc --noEmit && vite build
 The Python "eslint" equivalent is ruff (lint + format) and mypy; ESLint covers the TypeScript UI.
+Lambda packaging is Terraform's job: `data "archive_file"` in the environment root zips
+`backend/src/rag` into the handler artifact and the dependency directory into the layer artifact,
+so no separate archive step runs at deploy time. `make lambda-build` only stages the third-party
+dependencies (`local/scripts/stage_lambda_deps.sh`) for the platform the target runs on. The
+`query` module publishes the layer as `aws_lambda_layer_version` and both handlers reference it,
+so a handler change reships code only.
 8.2 Golden set (backend/tests/fixtures/golden/)
 Source: the open-source sample of FinanceBench (github.com/patronus-ai/financebench), 150 human-checked questions over public company filings, with answers, evidence text and page numbers. PDFs are in its pdfs/ folder. Licence CC BY-NC 4.0: fine for this non-commercial learning project; record it in SOURCE.md.
 [ ] build_golden_set.py --source <path to the cloned repo> --docs <doc names> reads data/financebench_open_source.jsonl and data/financebench_document_information.jsonl, keeps the cases for the chosen documents, and writes golden_set.json with: id, question, expected answer, evidence (document name, page, text), expected tier standard, roles ["/acme/geneva"].

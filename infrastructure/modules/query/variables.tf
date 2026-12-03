@@ -113,6 +113,11 @@ variable "lambda_package_path" {
   type        = string
 }
 
+variable "lambda_layer_path" {
+  description = "Zip artifact holding the third-party runtime dependencies, built by `make lambda-build`."
+  type        = string
+}
+
 variable "aws_endpoint_url" {
   description = "MiniStack endpoint for the Lambda runtime (localhost:4566 inside MiniStack)."
   type        = string

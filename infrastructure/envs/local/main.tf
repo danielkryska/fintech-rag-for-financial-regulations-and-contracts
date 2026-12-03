@@ -10,8 +10,26 @@ locals {
   network = data.terraform_remote_state.network.outputs
 }
 
+# Terraform owns the Lambda packaging. The handler zip is built straight from the
+# source folder; the layer zip from the dependency directory staged by
+# `make lambda-build` (`local/scripts/stage_lambda_deps.sh`), which only installs
+# packages and never writes an archive.
+data "archive_file" "lambda_code" {
+  type        = "zip"
+  source_dir  = "${path.root}/../../../backend/src"
+  output_path = "${path.root}/../../../local/build/lambda/rag-backend.zip"
+  excludes    = ["**/__pycache__/**", "**/*.pyc"]
+}
+
+data "archive_file" "lambda_deps" {
+  type        = "zip"
+  source_dir  = "${path.root}/../../../local/build/lambda/layer"
+  output_path = "${path.root}/../../../local/build/lambda/rag-runtime-layer.zip"
+  excludes    = ["**/__pycache__/**", "**/*.pyc"]
+}
+
 module "shared" {
-  source    = "./modules/shared"
+  source    = "../../modules/shared"
   providers = { aws = aws }
 
   env                         = var.env
@@ -27,7 +45,7 @@ module "shared" {
 }
 
 module "web" {
-  source    = "./modules/web"
+  source    = "../../modules/web"
   providers = { aws = aws }
 
   env                = var.env
@@ -40,7 +58,7 @@ module "web" {
 # Step 5 defined the API route surface; step 9 wires the stores, the file-service
 # Lambda, the rag-file-reg queue, and the step-6 REQUEST authorizer.
 module "query" {
-  source    = "./modules/query"
+  source    = "../../modules/query"
   providers = { aws = aws }
 
   env                     = var.env
@@ -52,7 +70,8 @@ module "query" {
   vpc_endpoint_ids        = compact([try(local.network.execute_api_endpoint_id, "")])
   tags                    = local.tags
 
-  lambda_package_path          = "${path.root}/../local/build/lambda/rag-backend.zip"
+  lambda_package_path          = data.archive_file.lambda_code.output_path
+  lambda_layer_path            = data.archive_file.lambda_deps.output_path
   keycloak_admin               = var.keycloak_admin
   keycloak_admin_password      = var.keycloak_admin_password
   audit_bucket                 = module.shared.audit_bucket_name

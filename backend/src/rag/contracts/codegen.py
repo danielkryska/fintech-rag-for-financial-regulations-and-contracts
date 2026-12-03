@@ -1,7 +1,7 @@
 """Generate contract DTOs and TypeScript types from the JSON Schemas.
 
 The JSON Schema files under ``rag/contracts/schemas`` are the single source of
-message and API shapes. Run ``uv run python -m rag.contracts.codegen`` from
+message and API shapes. Run ``poetry run python -m rag.contracts.codegen`` from
 ``backend/`` to regenerate the Pydantic v2 DTOs and ``ui/src/api/types.ts``.
 Never edit a generated file by hand.
 """

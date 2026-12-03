@@ -7,11 +7,11 @@ COMPOSE_FILE ?= local/docker-compose.yml
 ENV_FILE ?= local/.env.local
 MINISTACK_ENDPOINT ?= http://localhost:4566
 
-# uv is often absent from a fresh shell on Windows. Use PATH when available,
+# Poetry is often absent from a fresh shell on Windows. Use PATH when available,
 # then fall back to the Python user-scripts directory from the documented setup.
-UV ?= $(shell command -v uv 2>/dev/null | head -n 1)
-ifeq ($(strip $(UV)),)
-UV := $(firstword $(wildcard $(HOME)/AppData/Local/Packages/PythonSoftwareFoundation.Python.*/LocalCache/local-packages/Python*/Scripts/uv.exe) $(wildcard /c/Users/*/AppData/Local/Packages/PythonSoftwareFoundation.Python.*/LocalCache/local-packages/Python*/Scripts/uv.exe))
+POETRY ?= $(shell command -v poetry 2>/dev/null | head -n 1)
+ifeq ($(strip $(POETRY)),)
+POETRY := $(firstword $(wildcard $(HOME)/.local/bin/poetry.exe) $(wildcard $(HOME)/.local/bin/poetry) $(wildcard $(HOME)/AppData/Roaming/Python/Python*/Scripts/poetry.exe) $(wildcard /c/Users/*/.local/bin/poetry.exe) $(wildcard /c/Users/*/AppData/Roaming/Python/Python*/Scripts/poetry.exe))
 endif
 
 # Compose: prefer standalone docker-compose, then docker compose, then podman compose.
@@ -20,11 +20,13 @@ ifeq ($(strip $(COMPOSE)),)
 COMPOSE := $(shell { command -v docker >/dev/null 2>&1 && echo "docker compose"; } || { command -v podman >/dev/null 2>&1 && echo "podman compose"; } || echo docker-compose)
 endif
 
-# The v1 environment is local; both Terraform roots are applied here.
-TF_ROOTS := network infrastructure
+# The v1 environment is local; each Terraform root is an environment folder under
+# network/ and infrastructure/, so a second environment is a new folder, not a fork.
+TF_ENV ?= envs/$(ENV)
+TF_ROOTS := network/$(TF_ENV) infrastructure/$(TF_ENV)
 TF_LOCAL_ENV := AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 AWS_EC2_METADATA_DISABLED=true TF_IN_AUTOMATION=1
 
-.PHONY: help bootstrap up down ps logs compose-check check-uv contracts lint test tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png
+.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts lint test tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png
 
 help: ## Show the available targets.
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -49,21 +51,21 @@ logs: ## Follow local stack logs.
 compose-check: bootstrap ## Validate the compose file without starting it.
 	$(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE) config -q
 
-check-uv:
-	@test -n "$(UV)" || { echo "uv not found; install uv or run make UV=/path/to/uv"; exit 1; }
-	@test -x "$(UV)" || command -v "$(UV)" >/dev/null 2>&1 || { echo "uv not executable: $(UV)"; exit 1; }
+check-poetry:
+	@test -n "$(POETRY)" || { echo "Poetry not found; install Poetry or run make POETRY=/path/to/poetry"; exit 1; }
+	@test -x "$(POETRY)" || command -v "$(POETRY)" >/dev/null 2>&1 || { echo "Poetry not executable: $(POETRY)"; exit 1; }
 
-contracts: check-uv ## Regenerate contract DTOs and the TypeScript types.
-	cd backend && "$(UV)" run python -m rag.contracts.codegen
+contracts: check-poetry ## Regenerate contract DTOs and the TypeScript types.
+	cd backend && "$(POETRY)" run python -m rag.contracts.codegen
 
-lint: check-uv ## Run backend lint and type checks (UI when it exists).
-	cd backend && "$(UV)" run ruff check .
-	cd backend && "$(UV)" run ruff format --check .
-	cd backend && "$(UV)" run mypy src
+lint: check-poetry ## Run backend lint and type checks (UI when it exists).
+	cd backend && "$(POETRY)" run ruff check .
+	cd backend && "$(POETRY)" run ruff format --check .
+	cd backend && "$(POETRY)" run mypy src
 	@if [ -f ui/package.json ]; then cd ui && npm run lint; else echo "ui/package.json not present yet; skipping UI lint"; fi
 
-test: check-uv ## Run backend unit tests (integration and UI excluded unless present).
-	cd backend && "$(UV)" run pytest -m "not integration"
+test: check-poetry ## Run backend unit tests (integration and UI excluded unless present).
+	cd backend && "$(POETRY)" run pytest -m "not integration"
 	@if [ -f ui/package.json ]; then cd ui && npm test -- --run; else echo "ui/package.json not present yet; skipping UI tests"; fi
 
 drawings-png: ## Re-export every architecture drawing to PNG at --scale 3.
@@ -86,40 +88,40 @@ tf-bootstrap: ## Create the Terraform state bucket through the network root (one
 		echo "state bucket rag-tfstate-local already exists; skipping bootstrap"; \
 	else \
 		set -e; \
-		restore() { if [ -f network/backend.tf.bootstrap ]; then mv network/backend.tf.bootstrap network/backend.tf; fi; }; \
+		restore() { if [ -f network/$(TF_ENV)/backend.tf.bootstrap ]; then mv network/$(TF_ENV)/backend.tf.bootstrap network/$(TF_ENV)/backend.tf; fi; }; \
 		trap restore EXIT; \
-		mv network/backend.tf network/backend.tf.bootstrap; \
-		$(TF_LOCAL_ENV) terraform -chdir=network init -input=false; \
-		$(TF_LOCAL_ENV) terraform -chdir=network apply -target=module.state_bucket -auto-approve -input=false; \
+		mv network/$(TF_ENV)/backend.tf network/$(TF_ENV)/backend.tf.bootstrap; \
+		$(TF_LOCAL_ENV) terraform -chdir=network/$(TF_ENV) init -input=false; \
+		$(TF_LOCAL_ENV) terraform -chdir=network/$(TF_ENV) apply -target=module.state_bucket -auto-approve -input=false; \
 		restore; \
 		trap - EXIT; \
-		$(TF_LOCAL_ENV) terraform -chdir=network init -migrate-state -force-copy -input=false; \
+		$(TF_LOCAL_ENV) terraform -chdir=network/$(TF_ENV) init -migrate-state -force-copy -input=false; \
 	fi
 
 tf-network: ## Apply the network root (state bucket and VPC) through the local S3 backend.
-	$(TF_LOCAL_ENV) terraform -chdir=network init -reconfigure -input=false
-	$(TF_LOCAL_ENV) terraform -chdir=network apply -auto-approve -input=false
+	$(TF_LOCAL_ENV) terraform -chdir=network/$(TF_ENV) init -reconfigure -input=false
+	$(TF_LOCAL_ENV) terraform -chdir=network/$(TF_ENV) apply -auto-approve -input=false
 
-lambda-build: check-uv ## Build the Lambda artifact (local MiniStack musl/Python 3.13).
-	@bash local/scripts/build_lambda.sh "$(UV)"
+lambda-build: check-poetry ## Stage the Lambda dependency layer; Terraform packs the zips.
+	@bash local/scripts/stage_lambda_deps.sh "$(POETRY)"
 
 tf-plan: bootstrap lambda-build ## Plan the infrastructure root with local TF_VAR secrets.
 	@set -a; . "$(ENV_FILE)"; set +a; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
-		$(TF_LOCAL_ENV) terraform -chdir=infrastructure init -reconfigure -input=false; \
+		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
-		$(TF_LOCAL_ENV) terraform -chdir=infrastructure plan -input=false
+		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) plan -input=false
 
 tf-apply: bootstrap lambda-build ## Apply the infrastructure root with local TF_VAR secrets.
 	@set -a; . "$(ENV_FILE)"; set +a; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
-		$(TF_LOCAL_ENV) terraform -chdir=infrastructure init -reconfigure -input=false; \
+		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
-		$(TF_LOCAL_ENV) terraform -chdir=infrastructure apply -auto-approve -input=false
+		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) apply -auto-approve -input=false
 
 identity-check: ## Verify the Keycloak realm, users, clients, mappers, and token lifetimes.
 	@bash local/scripts/check-identity.sh "$(ENV_FILE)"
