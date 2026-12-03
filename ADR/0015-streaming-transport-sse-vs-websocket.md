@@ -122,6 +122,8 @@ flowchart TD
 - **Negative:** reconnect semantics to polish in the UI; SSE over private-network proxies needs a standard allowance (SR-2); the token path now depends on ElastiCache, with memory-bounded retention and managed failover to verify.
 - **Follow-ups:** reconnect UX (owner: product); stream-level metrics in step 4 (owner: observability ADR-0017); managed failover and in-transit encryption of the answer stream store (owner: infrastructure); confirm `MAXLEN` and TTL under load (owner: observability ADR-0017).
 
+Local realisation: see ADR-0023 (local prototype profile). This decision is unchanged.
+
 ## Neglected
 
 - Bidirectional features (live follow-up steering during generation) — deferred; would revisit WebSocket for that feature only. Stop-generation is not one of them: it uses the cancel key.

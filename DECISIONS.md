@@ -58,7 +58,7 @@ Real JWTs, JWKS and token exchange
 Answer event stream
 ElastiCache (Valkey) Streams, one stream per message id
 ElastiCache Serverless (Valkey) in VPC
-Replaces MSK (see the planned revisions below)
+Replaces MSK (revision A7 below)
 Backend language
 Python 3.12, uv, Pydantic v2, aioboto3, httpx, PyJWT, OpenTelemetry SDK, pytest + respx + hypothesis
 Same
@@ -90,7 +90,7 @@ in-memory store or an HttpOnly auth cookie; nothing else persists. React state i
 
 ## Scope cuts and simplifications
 
-Everything below is a conscious cut, not an oversight. Each cut keeps the interface of the full design, so a later chunk can replace the stub without touching callers. Record each one in docs/v1-scope.md (created in C0) and keep that file current.
+Everything below is a conscious cut, not an oversight. Each cut keeps the interface of the full design, so a later chunk can replace the stub without touching callers. Each is recorded in [docs/v1-scope.md](docs/v1-scope.md); keep that file current.
 Area
 Full design
 v1
@@ -178,13 +178,13 @@ Service account with a dedicated evaluation role in prod
 
 ## Planned ADR and drawing revisions
 
-These conflicts exist in the repo today or are created by the v1 decisions. Chunk C0 makes every change below before any code is written. Each row names the file to edit and the new wording to adopt.
+These conflicts existed in the repo or were created by the v1 decisions. C0 applied the group A and B revisions below; A1 remains with the C6 chunk, and A14/A16 are local realisations recorded only in ADR-0023. Each row names the decision or drawing it changed.
 #
 Where
 Conflict
 Change to make
 A1
-ADR-0001, step3_lvl2_v8, lvl1_v5, answer worker level 3
+ADR-0001, step3_lvl2_v9, lvl1_v5, answer worker level 3 (pending: C6)
 Invented models (Atlas-70B, Atlas-8B, Meridian-72B) with invented scores and prices
 Replace with one OpenAI-standard chat-completions client against the approved DeepSeek endpoint (LLM_BASE_URL, LLM_API_KEY, LLM_MODEL); the judge is a different model family. Turn the benchmark table into "target" columns. Add a "Local development" line naming the Ollama models in the fixed decisions section
 A2
@@ -200,7 +200,7 @@ ADR-0010
 "Hybrid retrieval over three stores" with a separate keyword index and SQL label
 AWS realisation: one OpenSearch index holds text (BM25) and vectors (k-NN). Two queries with identical filters run in parallel; fusion stays in application code (RRF, k = 60). The DynamoDB chunk store stays the text source of truth. Fix the [sql] BM25 search label to [https] BM25 query
 A5
-ADR-0002 vs aws_step1_lvl2_v15
+ADR-0002 vs aws_step1_lvl2_v16
 ADR says Step Functions on AWS; the AWS drawing uses a Lambda orchestrator with a DynamoDB processing record
 Follow the drawing. Amend ADR-0002's AWS realisation: "event-driven Lambda orchestrator; state in rag-temp-meta; retries and DLQ from SQS". The reason is that emulator support for Step Functions service integrations is unverified and the drawing is the newer source
 A6
@@ -208,7 +208,7 @@ ADR-0011, every level 3 "Open (1)"
 On-behalf-of token transport undecided; ingestion has no user token
 Record: the OBO token travels as the SQS message attribute Authorization, audience-bound to the next hop, with a 15-minute lifetime. Ingestion hops use the rag-ingest service identity, with the uploader id in the message body. The evaluation runner uses rag-eval with role ci-runner (client credentials)
 A7
-ADR-0015, aws_step3_lvl2_v6
+ADR-0015, aws_step3_lvl2_v7
 Answer events on Amazon MSK; the emulator's MSK support is unverified, and Kafka is heavy for one stream per question
 Replace rag-answer-events-prod [Amazon MSK] with ElastiCache (Valkey) Streams: key answer:{msgId}, XADD per event, MAXLEN ~ 2000, TTL 1 h. SSE id = stream entry id, so Last-Event-ID resumes with XREAD. Cancel = key cancel:{msgId}
 A8
@@ -220,7 +220,7 @@ AWS level 2 steps 1–3
 Queues drawn as standard SQS, while level 3 uses dedup ids
 Every queue filled by code is FIFO (.fifo), with MessageGroupId = docId (ingestion) or msgId (questions) and the dedup id from level 3. The two queues fed by EventBridge rules (rag-file-reg, rag-indexing) stay standard with idempotent consumers. Update the queue names in the drawings to match the queue table in ARCHITECTURE.md
 A10
-aws_step2_lvl2_v4
+aws_step2_lvl2_v5
 "SendMessage (chunk ids + vectors)" breaks the ids-only rule (ADR-0002) and can exceed the 256 KB SQS limit
 Message carries chunk ids only; the index writer reads vectors from the embedding cache
 A11
@@ -236,22 +236,22 @@ ADR-0016, every AuditRepository
 "Insert-if-absent" has no mechanism
 S3 conditional write: PutObject with If-None-Match: * on key audit/{tenant}/{yyyy}/{mm}/{dd}/{msgId or docId}/{stage}/{seq}.json; HTTP 412 means already written, which counts as success
 A14
-ADR-0018, EVAL-04
+ADR-0018, EVAL-04 (local realisation)
 Blocking gate in CI needs the running system
-Add a "v1 realisation": the gate runs with make eval against the local stack and writes reports/eval/<runId>.md. CI keeps unit tests only until a hosted test environment exists
+Recorded in ADR-0023, not in the ADR: the gate runs with make eval against the local stack and writes reports/eval/<runId>.md. CI keeps unit tests only until a hosted test environment exists
 A15
 Evaluation level 3 "Open (1)"
 CI start by queue or HTTP
 Queue only in v1: make eval sends eval.run.requested; no HTTP route
 A16
-ADR-0007
+ADR-0007 (local concession)
 TLS 1.2+ for all traffic
-Add a local-only exception: plain HTTP inside the Docker network; TLS everywhere on AWS (aws:SecureTransport deny statements stay in the policies)
+Recorded in ADR-0023, not in the ADR: plain HTTP inside the Docker network; TLS everywhere on AWS (aws:SecureTransport deny statements stay in the policies)
 A17
 ADR-0022 (Proposed)
 Two-stage risk tiers
-Implement stage 1 rules + stage 2 classifier; keep the status "Proposed" until EVAL-05 is measured. Add docClass (general, regulated, client) to the document record, chunk metadata and the index. Align the Atlas-8B/Atlas-70B references with A1's model families
+Implement stage 1 rules + stage 2 classifier; keep the status "Proposed" until EVAL-05 is measured. Add docClass (general, regulated, client) to the document record, chunk metadata and the index. Align the Atlas-8B/Atlas-70B references with A1's model families (with A1, C6)
 A18
-step3_lvl2_v8, aws_step3_lvl2_v6, aws_step1_lvl2_v15
+step3_lvl2_v9, aws_step3_lvl2_v7, aws_step1_lvl2_v16
 Items v1 adds that no drawing shows
 Add to the drawings: table rag-questions (message owner, read by the edge); BFF route GET /chunks/{chunkId} (citation passage, ACL-checked); one ECS cluster in the shared block; a tenant claim on service-account tokens. In the step 3 retrieve text, rename "allowed roles" to "allowed ACL groups", matching the ACL metadata of ADR-0011
