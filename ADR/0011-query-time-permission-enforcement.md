@@ -106,6 +106,7 @@ flowchart TD
 - **Positive:** the Geneva/Zürich guarantee is structural; instant revocation; one code path to audit.
 - **Negative:** the directory is on the query path; ACL metadata must be maintained at ingestion.
 - **Follow-ups:** entitlement cache TTL tuning (owner: observability ADR-0017); ingestion ACL schema (owner: retrieval ADR-0010).
+- **Local realisation:** see ADR-0023 (local prototype profile). This decision is unchanged.
 
 ## Neglected
 

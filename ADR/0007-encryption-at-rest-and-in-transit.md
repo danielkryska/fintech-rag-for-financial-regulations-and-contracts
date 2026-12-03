@@ -81,6 +81,7 @@ A chunk is written to the processed store: the store service fetches a data key 
 - **Positive:** default-on protection across all stores; auditable key use; tenant-optional customer keys.
 - **Negative:** dependency on the KMS availability for reads; key policies are per-platform to maintain.
 - **Follow-ups:** KMS/Key Vault naming and policies in each Level 3 drawing (owner: platform architects); multi-region key replication for the passive backup region (owner: backup ADR-0021); token-map key rotation drill (owner: security review).
+- **Local realisation:** see ADR-0023 (local prototype profile). This decision is unchanged.
 
 ## Neglected
 

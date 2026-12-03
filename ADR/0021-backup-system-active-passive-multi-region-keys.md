@@ -103,6 +103,7 @@ flowchart TD
 - **Positive:** bounded data loss (3 h); region-failure survival; decryptable-by-design passive copies; drilled restores.
 - **Negative:** passive-copy storage cost; the multi-region key must be managed as carefully as the data itself.
 - **Follow-ups:** per-platform backup services in the Level 3 drawings (owner: platform architects); first restore drill date (owner: operations).
+- **Local realisation:** see ADR-0023 (local prototype profile). This decision is unchanged.
 
 ## Neglected
 
