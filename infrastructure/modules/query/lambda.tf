@@ -28,6 +28,22 @@ resource "aws_cloudwatch_log_group" "authorizer" {
   })
 }
 
+# Runtime libraries live in one versioned layer, not in each handler zip: the
+# function artifacts carry the `rag` package only, and a dependency change
+# publishes a new layer version that both functions pick up together.
+resource "aws_lambda_layer_version" "runtime" {
+  layer_name          = "${var.name_prefix}-runtime-${var.env}"
+  description         = "Third-party runtime dependencies for the RAG handlers (${var.env})"
+  filename            = var.lambda_layer_path
+  source_code_hash    = try(filebase64sha256(var.lambda_layer_path), null)
+  compatible_runtimes = ["python3.12"]
+  skip_destroy        = true
+
+  lifecycle {
+    create_before_destroy = true
+  }
+}
+
 resource "aws_lambda_function" "file_service" {
   function_name = local.file_service_function_name
   description   = "Files API routes and rag-file-reg registration consumer (${var.env})"
@@ -40,6 +56,7 @@ resource "aws_lambda_function" "file_service" {
 
   filename         = var.lambda_package_path
   source_code_hash = try(filebase64sha256(var.lambda_package_path), null)
+  layers           = [aws_lambda_layer_version.runtime.arn]
 
   environment {
     variables = {
@@ -107,6 +124,7 @@ resource "aws_lambda_function" "authorizer" {
 
   filename         = var.lambda_package_path
   source_code_hash = try(filebase64sha256(var.lambda_package_path), null)
+  layers           = [aws_lambda_layer_version.runtime.arn]
 
   environment {
     variables = {

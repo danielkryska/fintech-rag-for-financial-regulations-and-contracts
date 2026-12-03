@@ -11,7 +11,7 @@ step touches. Work only inside `backend/` and `local/ner-service/`. Never edit `
 
 ## Rules
 
-- Python 3.12, uv, Pydantic v2, aioboto3, httpx, PyJWT, OpenTelemetry, pytest + respx +
+- Python 3.12, Poetry, Pydantic v2, aioboto3, httpx, PyJWT, OpenTelemetry, pytest + respx +
   hypothesis. Lint with ruff (line length 100, rules E,F,I,B,UP,S,ASYNC,PL,RUF); mypy strict.
 - Follow the Level 3 layout: three layers (representation → business logic → data access), one
   service per worker, repositories own every external call, one unit of work per message. No
@@ -30,10 +30,10 @@ step touches. Work only inside `backend/` and `local/ner-service/`. Never edit `
 
 Run and quote the real output:
 
-- `cd backend && uv run ruff check . && uv run ruff format --check .`
-- `cd backend && uv run mypy src`
-- `cd backend && uv run pytest -m "not integration" --cov=rag --cov-report=term-missing`
-- For an integration step: `cd backend && uv run pytest -m integration` with the local stack up.
+- `cd backend && poetry run ruff check . && poetry run ruff format --check .`
+- `cd backend && poetry run mypy src`
+- `cd backend && poetry run pytest -m "not integration" --cov=rag --cov-report=term-missing`
+- For an integration step: `cd backend && poetry run pytest -m integration` with the local stack up.
 
 If a gate cannot run, say exactly why. Never predict a pass.
 

@@ -25,12 +25,12 @@ dev = [
     "ruff>=0.8,<1",
 ]
 
-[build-system]
-requires = ["hatchling>=1.26"]
-build-backend = "hatchling.build"
+[tool.poetry]
+packages = [{ include = "rag", from = "src" }]
 
-[tool.hatch.build.targets.wheel]
-packages = ["src/rag"]
+[build-system]
+requires = ["poetry-core>=2.0"]
+build-backend = "poetry.core.masonry.api"
 
 [tool.ruff]
 line-length = 100

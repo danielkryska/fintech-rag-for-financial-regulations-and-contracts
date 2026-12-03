@@ -5,7 +5,7 @@ locals {
 }
 
 module "state_bucket" {
-  source    = "./modules/state_bucket"
+  source    = "../../modules/state_bucket"
   providers = { aws = aws }
 
   env           = var.env
@@ -16,7 +16,7 @@ module "state_bucket" {
 }
 
 module "vpc" {
-  source    = "./modules/vpc"
+  source    = "../../modules/vpc"
   providers = { aws = aws }
 
   env                                = var.env
