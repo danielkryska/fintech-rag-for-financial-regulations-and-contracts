@@ -101,6 +101,7 @@ Follow the XML skeleton below.
 - Write the file with the status `Draft` (in the title block at Level 2 and 3; Level 1 tracks status only in the index). Add or update its index row as `Draft`.
 - Do not create a PNG unless the draw.io CLI is available and the user asked for it. Never claim a render that does not exist.
 - Export at high resolution so text stays legible when zoomed: `--export --format png --scale 3`, or a long edge of at least 4000 px for Level 2 and 3. A blurry or downscaled render is a failed render — re-export it, do not commit it. When one PNG is re-exported, re-export every drawing in the folder at the same scale so the set stays consistent.
+- The 1600 px renders committed before this rule are re-exported at `--scale 3` in one folder-wide pass as soon as a draw.io CLI is available; until then, no new PNG is added at the old scale and no README claims a render that does not exist.
 
 ### File conventions
 

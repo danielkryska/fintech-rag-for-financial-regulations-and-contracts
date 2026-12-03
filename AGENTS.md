@@ -54,7 +54,9 @@ for `/implement`.
   technology categories only at Level 2, specific technologies and complete infrastructure at
   Level 3. Drawings live in `architecture/` as draw.io XML; never use another format. A committed
   PNG render is exported at high resolution (`--scale 3`, long edge ≥ 4000 px) so its text stays
-  legible when zoomed; re-export the whole folder at the same scale.
+  legible when zoomed; a blurry or downscaled render is a failed render and is never committed.
+  Existing 1600 px renders are re-exported at that scale in one folder-wide pass when a draw.io
+  CLI is available.
 - **Contracts:** `backend/src/rag/contracts/` is the only source of message and API shapes. A
   contract change updates the JSON Schema, the Python DTO, the TypeScript type, and the contract
   test in the same change.
@@ -87,7 +89,8 @@ is one reviewable outcome; never mix unrelated steps.
 - Format: `<type>(<scope>): <outcome>`, Conventional Commits.
 - `type` is `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, or `chore`.
 - `scope` is the product area — `architecture`, `drawings`, `ingest`, `retrieval`, `answer-api`,
-  `contracts`, `ui`, `infra`, `evaluation`, `security`. Never the chunk id.
+  `contracts`, `ui`, `infra`, `evaluation`, `security`. `contributing`, `scope`, and `release`
+  cover repository-process, v1-scope, and release-automation commits. Never the chunk id.
 - The subject is imperative, at most 72 characters, and states the outcome in business terms. No
   item codes (`A7`), file names, version numbers (`v16`), `C0`, or `C1` in the subject.
 - The body carries the technical detail: what changed, why, and the recorded item or ADR ids. Wrap
