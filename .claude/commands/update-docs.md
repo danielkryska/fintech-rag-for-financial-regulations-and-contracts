@@ -22,7 +22,7 @@ Scan every committed Markdown file that carries rules or decisions:
 
 - `ARCHITECTURE.md` — architecture, v1 repository layout, store configuration, CI/test fixtures.
 - `SECURITY.md` — network, IAM, encryption, and application security baseline.
-- `DECISIONS.md` — v1 fixed implementation choices, scope cuts, planned ADR/drawing revisions.
+- `DECISIONS.md` — v1 fixed implementation choices, scope cuts, and the open alignment item.
 - `AGENTS.md` — agent ownership, routing, and loop rules.
 - `REQUIREMENTS.md` — what must be true.
 - `README.md` — landing page and C4 index.
@@ -43,7 +43,7 @@ Do not scan `PLAN.md`, `docs/plans/`, the walkthrough PDF, or drawing binaries.
 3. **Distribute.** Each decision lives in its owning file:
    - system structure, repository layout, stores, CI/test fixtures → `ARCHITECTURE.md`
    - network, IAM, encryption, application security → `SECURITY.md`
-   - v1 implementation choices, scope cuts, planned ADR/drawing revisions → `DECISIONS.md`
+   - v1 implementation choices, scope cuts, and the open alignment item → `DECISIONS.md`
    - agent ownership, routing, loop mechanics → `AGENTS.md`
    - requirements and completion evidence → `REQUIREMENTS.md`
    - high-level decisions → `ADR/` (only through `/create-adr`)

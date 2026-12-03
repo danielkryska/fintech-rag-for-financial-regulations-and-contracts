@@ -30,17 +30,21 @@ for `/implement`.
 3. [ARCHITECTURE.md](ARCHITECTURE.md) — the summary, decision register, and the v1 repository
    layout, store configuration, and CI/test fixtures.
 4. [SECURITY.md](SECURITY.md) — the v1 security baseline.
-5. [DECISIONS.md](DECISIONS.md) — v1 fixed implementation choices, scope cuts, and planned
-   ADR/drawing revisions.
-6. [architecture/](architecture/) — C4 drawings. Level 3 drawings are the code-layout contract.
-7. The local, gitignored `docs/plans/v1/chunk-NN.md`, its `Routing` and `Flow` tables, and the
+5. [DECISIONS.md](DECISIONS.md) — v1 fixed implementation choices, scope cuts, and the open
+   alignment item.
+6. [docs/v1-scope.md](docs/v1-scope.md) — what v1 deliberately does not build, the C15
+   pre-deployment review, and how the local profile relates to the target.
+7. [architecture/](architecture/) — C4 drawings. Level 3 drawings are the code-layout contract.
+8. The local, gitignored `docs/plans/v1/chunk-NN.md`, its `Routing` and `Flow` tables, and the
    Level 3 drawing for any worker the step touches.
 
 ## Hard rules
 
-- **ADRs:** use `/create-adr` for every high-level decision and for the C0 alignment revisions
-  (`revise <A-row>`). Do not write or edit an ADR directly. Outside C0, a change to an accepted ADR
-  needs a superseding ADR.
+- **ADRs:** use `/create-adr` for every high-level decision and for the recorded v1 alignment
+  revisions (`revise <A-row>`). Do not write or edit an ADR directly. Outside the recorded
+  alignment, a change to an accepted ADR needs a superseding ADR. C6 owns the DeepSeek row (A1).
+  The one other alignment edit is the single `Local realisation: see ADR-0023` back-link line
+  under Consequences; it changes no decision.
 - **C4:** use `/create-c4` for every drawing. Do not write draw.io XML directly. Levels 1 and 2
   are system-wide; Level 3 is drawn by the matching platform architect after Levels 1 and 2 are
   confirmed.
@@ -49,7 +53,12 @@ for `/implement`.
   external systems. No line intersections, every line labelled with what happens, communication
   types in `[]` at all levels, queues/streams/brokers on lines instead of boxes, generic
   technology categories only at Level 2, specific technologies and complete infrastructure at
-  Level 3. Drawings live in `architecture/` as draw.io XML; never use another format.
+  Level 3. Drawings live in `architecture/` as draw.io XML; never use another format. A committed
+  PNG render is exported at the highest scale draw.io can paint in one canvas (at most 2^25 px)
+  with a long edge ≥ 4000 px, so its text stays legible when zoomed; a blurry, downscaled, or
+  half-blank render is a failed render and is never committed.
+  Every drawing has a render at that scale; re-export the whole folder with `make drawings-png`
+  when a drawing changes (the exporter is the draw.io desktop CLI).
 - **Contracts:** `backend/src/rag/contracts/` is the only source of message and API shapes. A
   contract change updates the JSON Schema, the Python DTO, the TypeScript type, and the contract
   test in the same change.
@@ -60,6 +69,11 @@ for `/implement`.
 - **Code follows the Level 3 drawings:** three layers (representation → business logic → data
   access), one regular service per worker, repositories own every external call, a unit of work
   per message. No mediator, CQRS, or ports in Python workers.
+- **Comments are the exception, not the default.** Write one only where the code cannot show the
+  reason: a workaround, an emulator or platform quirk, a non-obvious constraint, or a surprising
+  side effect. Never narrate what the code does, never restate a name or a signature in a
+  docstring, and never record history or change rationale in code — that belongs in the commit,
+  the ADR, or `DECISIONS.md`. A reviewer flags a redundant comment as a finding.
 - **Never commit secrets.** Synthetic data only; no real credentials or personal data. The
   MiniStack `access_key = "test"` / `secret_key = "test"` values are local emulator placeholders,
   not credentials.
@@ -73,6 +87,23 @@ for `/implement`.
 - **At the end of every task that changes Markdown**, run `/update-docs` in fix mode to reconcile
   decisions, then `/documentation` for the mechanical ADR/C4 index checks; resolve their findings
   before finishing.
+
+## Commit messages
+
+Commits are written for a reader of the changelog, not for the person who typed them. One commit
+is one reviewable outcome; never mix unrelated steps.
+
+- Format: `<type>(<scope>): <outcome>`, Conventional Commits.
+- `type` is `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, or `chore`.
+- `scope` is the product area — `architecture`, `drawings`, `ingest`, `retrieval`, `answer-api`,
+  `contracts`, `ui`, `infra`, `evaluation`, `security`. `contributing`, `process`, `scope`, and
+  `release` cover repository-process, documentation-reconciliation, v1-scope, and
+  release-automation commits. Never the chunk id.
+- The subject is imperative, at most 72 characters, and states the outcome in business terms. No
+  item codes (`A7`), file names, version numbers (`v16`), `C0`, or `C1` in the subject.
+- The body carries the technical detail: what changed, why, and the recorded item or ADR ids. Wrap
+  at 72–80 characters and use short bullets for a multi-part decision.
+- End every commit with `Co-Authored-By: Claude Code <noreply@anthropic.com>`.
 
 ## The implement loop
 
@@ -95,6 +126,14 @@ plans, or diffs itself; it routes, asks the user, commits, and updates the flow.
 Steps exchange context only through the orchestrator's handoff. Agents never message each other.
 The flow-router never reads source code and never plans.
 
+Steps whose scopes are file-disjoint (different slice, no shared module or file) may run as one
+parallel wave, dispatched together. After each wave the orchestrator runs one wiring half-step —
+not a numbered step — with the wiring owner (usually `infra-dev`): it connects outputs to
+consumers (routes → authorizer, Lambdas → integrations, env vars and secrets → functions, UI →
+API base URL, queues → producers/consumers), then `make lint test` and `make tf-check` must pass.
+The wiring result is recorded in the next step's `HANDOFF`. Review never joins a wave; it starts
+only after every step and the wiring pass are `done`.
+
 ## Routing
 
 | Work | Agent or command |
@@ -102,7 +141,7 @@ The flow-router never reads source code and never plans.
 | Flow state and the next step | `flow-router` |
 | Terraform, AWS/MiniStack, local Compose, CI, Makefile | `infra-dev` |
 | Python backend, contracts, workers, evaluation, tests | `backend-dev` |
-| React + TypeScript UI | `ui-dev` |
+| React + TypeScript UI | `frontend-dev` |
 | Scope docs, runbooks, README, requirement evidence | `docs-writer` |
 | Implementation review and gates | `reviewer` |
 | ADR change | `/create-adr` |
@@ -119,7 +158,7 @@ source loads in place, so no separate install step is needed.
 The plugin id `superpowers@local` is only the enablement key in `.claude/settings.json`. Agent
 skill references use the manifest-name prefix `superpowers:<skill>`:
 
-- Implementers (`infra-dev`, `backend-dev`, `ui-dev`): `executing-plans`,
+- Implementers (`infra-dev`, `backend-dev`, `frontend-dev`): `executing-plans`,
   `test-driven-development`, `systematic-debugging`, `verification-before-completion`.
 - `docs-writer`: `systematic-debugging`, `verification-before-completion`.
 - `reviewer`: `verification-before-completion`, `systematic-debugging`.
@@ -142,7 +181,7 @@ skill references use the manifest-name prefix `superpowers:<skill>`:
 - `flow-router` — tiny state and step router for `/implement`.
 - `infra-dev` — Terraform, AWS/MiniStack, local stack, CI.
 - `backend-dev` — Python workers, commons, contracts, evaluation.
-- `ui-dev` — React and TypeScript UI.
+- `frontend-dev` — React and TypeScript UI.
 - `docs-writer` — non-decision documentation and runbooks.
 - `reviewer` — read-only implementation review.
 - `adr-reviewer`, `c4-reviewer` — architecture-document review.

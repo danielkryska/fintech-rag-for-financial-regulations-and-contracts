@@ -9,7 +9,7 @@ ingress), ADR-0011 (query-time permissions), ADR-0013 (guardrails), ADR-0021 (ba
 
 ## v1 security baseline
 
-No component ever reaches AWS over the internet. The VPC has no internet gateway and no NAT; every AWS API call goes through a VPC endpoint; every store is encrypted with KMS and denies non-TLS access. The emulator doesn't enforce networking, so these rules are proved by code review, TFLint and the release checklist, not by local runs.
+No component reaches AWS over the internet, with one exception: the answer worker calls the approved DeepSeek LLM API and the evaluation judge calls the approved judge API (see LLM API egress below). The VPC has no general internet gateway or NAT; every AWS API call goes through a VPC endpoint; every store is encrypted with KMS and denies non-TLS access. The emulator doesn't enforce networking, so these rules are proved by code review, TFLint and the release checklist, not by local runs.
 Network (network/vpc, applied once per environment)
 Item
 Setting
@@ -61,7 +61,13 @@ Stores
 • OpenSearch: VPC only, encryption at rest, node-to-node encryption, HTTPS enforced with policy Policy-Min-TLS-1-2-PFS-2023-10, fine-grained access control with IAM role mapping. The indexing role gets write; the retrieve role gets read on rag-chunks* only.
 • ElastiCache Valkey: in-transit encryption, at-rest encryption, an RBAC user per service. Locally: no TLS, password from .env.local.
 • Secrets Manager: rag/<env>/oidc/<client> holds each Keycloak client secret; read once at cold start and cached for 5 minutes.
+LLM API egress (v1 exception)
+• The answer worker (DeepSeek) and the evaluation judge are the only components allowed to reach the public internet. They call the approved OpenAI-standard endpoint(s) over HTTPS.
+• Production: a dedicated egress proxy/NAT is the only route, restricted to the approved LLM hosts; no other destination is allowed.
+• Local: the workers call an OpenAI-compatible local endpoint or test double inside the Docker network; the emulator does not require public egress.
+• The LLM API key lives in Secrets Manager; it is never logged or sent to the browser.
+
 Application rules (enforced in commons)
 • JWTs: RS256 only; check iss, aud, exp, nbf and azp; JWKS cached 10 minutes; any failure is a permanent INVALID_TOKEN.
-• Logs carry ids, counts and codes only, never question text, chunk text or PII values. A log filter in commons/telemetry drops any field named in a deny list (question, text, piiBlock, value, prompt, answer).
+• Logs carry ids, counts, codes, and document metadata only: document id, tenant, pipeline stage, size in bytes, and document name (`docName`). They never carry question text, chunk text, document content, or PII values. A log filter in commons/telemetry drops any field named in a deny list (question, text, content, piiBlock, value, prompt, answer). A deployment whose filenames can carry personal data removes `docName` from the logged fields.
 • Every entitlement check fails closed: missing or empty entitlements mean no retrieval call is made.

@@ -7,9 +7,11 @@
 - **Scope:** Cross-cutting
 - **Related:** FR-01, NFR-02, NFR-03, NFR-07
 
+> Revised 2026-12 (v1 plan, item A5): the AWS realisation is an event-driven Lambda orchestrator whose processing state lives in `rag-temp-meta`, with retries and dead-letter handling from SQS. This is the production choice for v1, on its own merits; Step Functions is recorded as the rejected option.
+
 ## Context
 
-Documents arrive as uploads and must be transformed into searchable, citable content: parse, OCR fallback, redaction, chunking, registration, and hand-off to indexing. That is a long-running, multi-stage pipeline that fails in the middle, must retry without duplicating work, and must never lose a document. The decision is **how the pipeline steps are orchestrated**: a managed workflow engine that coordinates workers, versus a custom orchestration service written for this system.
+Documents arrive as uploads and must be transformed into searchable, citable content: parse, OCR fallback, chunking, redaction, registration, and hand-off to indexing. That is a long-running, multi-stage pipeline that fails in the middle, must retry without duplicating work, and must never lose a document. The decision is **how the pipeline steps are orchestrated**: a managed workflow engine that coordinates workers, versus a custom orchestration service written for this system.
 
 This ADR settles it now because the orchestrator is the backbone of step 1 — every later step (embedding, indexing, evaluation) receives its events — and because a wrong choice here is a rewrite of the pipeline's control plane, the most costly component to change later.
 
@@ -46,6 +48,8 @@ This ADR settles it now because the orchestrator is the backbone of step 1 — e
 
 Step Functions on AWS, Durable Functions on Azure, an equivalent coordinator on Kubernetes. The pipeline is expressed as workflow definitions; workers stay stateless. Pros: retries, DLQ, history, and idempotency come from the platform; near-zero idle cost (SR-3). Cons: per-platform definition dialect; the K8s target needs an operator-grade coordinator. Failure mode: workflow service outage — documents stay in the raw store, workflows resume from history.
 
+The AWS v1 realisation is an event-driven Lambda orchestrator that keeps its processing state in the `rag-temp-meta` table, with the queue supplying retries and the dead-letter path. It is chosen as the production design, not as a local shortcut: it removes the per-platform workflow dialect, keeps every stage in application code and in the same handlers that run in both profiles, and has no idle cost. SR-1 is traded deliberately for v1 — the pipeline is application code rather than a readable workflow definition. A managed workflow engine restores SR-1 when a step needs long-running, compensated, or independently auditable execution.
+
 ### Option B — custom orchestration service
 
 A service we build: state machine, checkpointing, retries, DLQ. Pros: one codebase across targets. Cons: we own a distributed-state problem for no product value; exactly-once semantics are famously hard to get right; it becomes the most costly component to maintain.
@@ -56,11 +60,11 @@ One process drives the pipeline. Simplest possible, but fails HR-1 to HR-3: a re
 
 ## Decision
 
-We will adopt **Option A**: a managed workflow engine per platform (Step Functions, Durable Functions, K8s coordinator), with stateless workers on a shared queue. Events between stages carry only IDs; consumers fetch payloads from the stores by pointer (HR-4). Reversal: if the three targets drift in capabilities, re-evaluate with a portable workflow definition layer before falling back to Option B.
+We will adopt **Option A**: a managed workflow engine per platform, with stateless workers on a shared queue. Events between stages carry only IDs; consumers fetch payloads from the stores by pointer (HR-4). For v1 on AWS, the production realisation is an **event-driven Lambda orchestrator** with its processing state in `rag-temp-meta` and retries and dead-letter handling from SQS: the workflow-engine dialect is deferred until a stage needs long-running or compensated execution. Step Functions is the recorded alternative for that stage. Reversal: if a pipeline stage needs long-running, compensated, or independently auditable execution, or the three targets drift in capabilities, re-evaluate with a portable workflow definition.
 
 ### Exemplar flow (synthetic data)
 
-A records administrator uploads `policy-2026-11.pdf`. The workflow registers the file (ID `f-8841`), then emits `document.uploaded{id: f-8841}`. The pdf worker fetches `f-8841`, extracts text, and emits `document.parsed{id: f-8841}`. A crash mid-OCR retries the OCR stage from the stored state; no file is processed twice. The pipeline ends by emitting `document.processed{id: f-8841}` — the hand-off event to step 2.
+A records administrator uploads `policy-2026-11.pdf`. The orchestrator registers the file (ID `f-8841`), writes the processing record to `rag-temp-meta`, and emits `document.uploaded{id: f-8841}`. The pdf worker fetches `f-8841`, extracts text, and emits `document.parsed{id: f-8841}`. A crash mid-OCR returns the message to the queue; three failed receives move it to the DLQ; no file is processed twice. The pipeline ends by emitting `document.processed{id: f-8841}` — the hand-off event to step 2.
 
 ## Diagram
 
@@ -69,7 +73,7 @@ The orchestration segment of the step-1 flow:
 ```mermaid
 flowchart TD
     subgraph BE["Backend"]
-        WF["Workflow engine<br/>[orchestrator]<br/>pipeline state · retries · DLQ"]
+        WF["Ingestion orchestrator<br/>[orchestrator]<br/>processing state in rag-temp-meta<br/>retries and DLQ from SQS"]
         WORKERS["Workers<br/>[worker]<br/>pdf · docx · html · text · ocr"]
         REG["File registration<br/>[service]"]
     end
@@ -90,23 +94,24 @@ flowchart TD
 
 | Pillar | Impact | Evidence and mitigation |
 | --- | --- | --- |
-| Operational excellence | positive | Platform history and retries replace hand-written state machines; workflows are definition-as-code, reviewable and versioned |
-| Security | neutral | Workers run in-boundary with least-privilege store access; workflow definitions carry no payload data (HR-4) |
-| Reliability | positive | Exactly-once registration and DLQ come from the platform; resumes from history after outages |
-| Performance efficiency | neutral | Workflow overhead is per-event, negligible against OCR and parsing cost |
+| Operational excellence | positive | Platform history and retries replace hand-written state machines; the orchestrator is small and definition-driven |
+| Security | neutral | Workers run in-boundary with least-privilege store access; messages carry no payload data (HR-4) |
+| Reliability | positive | Exactly-once registration with a processing record; SQS retries and a DLQ after three receives; resumes from stored state after outages |
+| Performance efficiency | neutral | Orchestration overhead is per-event, negligible against OCR and parsing cost |
 | Cost optimization | positive | Serverless orchestration: near-zero idle cost (SR-3) |
 | Sustainability | positive | No always-on orchestration servers |
 
 ## Simplification check
 
-- Removed: custom state machine, checkpoint store, retry logic — all platform-provided.
-- Simplest viable option: Option C is simplest but fails HR-1 to HR-3; Option A adds only the workflow-definition layer.
+- Removed: custom state machine, checkpoint store, retry logic — provided by the processing record, SQS, and the DLQ.
+- Simplest viable option: Option C is simplest but fails HR-1 to HR-3; Option A adds only the orchestrator and the queue topology.
+- Why the chosen option is no more complex than necessary: on AWS the orchestrator is one Lambda function plus an SQS queue; no workflow runtime is operated in v1.
 
 ## Consequences
 
-- **Positive:** idempotent ingestion; retries and DLQ without our own state machine; definition-as-code reviews.
-- **Negative:** per-platform workflow dialects to maintain; the K8s coordinator is the weakest link to evaluate early.
-- **Follow-ups:** pick and spike the K8s coordinator (owner: architect-k8s); define the event schema (owner: worker model ADR-0003).
+- **Positive:** idempotent ingestion; retries and DLQ without our own state machine; the orchestrator stays small and reviewable.
+- **Negative:** per-platform workflow dialects remain a maintenance cost; the K8s coordinator is the weakest link to evaluate early; the AWS workflow-engine realisation stays unproven until a stage needs it.
+- **Follow-ups:** pick and spike the K8s coordinator (owner: architect-k8s); define the event schema (owner: worker model ADR-0003); revisit Step Functions when a stage needs long-running, compensated, or independently auditable execution (owner: infrastructure).
 
 ## Neglected
 

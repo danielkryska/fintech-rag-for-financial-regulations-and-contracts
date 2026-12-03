@@ -1,0 +1,153 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="embed-and-index" name="Embed and index">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1740" pageHeight="2110" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b style=&quot;font-size:16px&quot;&gt;C4 Level 2 - Embed and index (step 2, v6, Draft)&lt;/b&gt;&lt;br&gt;Date: 2026-12-03&lt;br&gt;Requirements: FR-02, FR-03, FR-04, FR-09, NFR-03, NFR-04, NFR-06, NFR-07, NFR-09, NFR-10&lt;br&gt;Flow: processed store → indexing coordinator → embedding worker (content-hash cache, then the profile's embedding model) → index writer → hybrid search index + chunk store. Runs on events, no user involved.&lt;br&gt;Embedding is the expensive step: identical text is never embedded twice (content-hash cache, ADR-0009); each chunk core is embedded once, without its overlap head and tail, because the recorded providers return one pooled vector per input. The corpus is English-only (ADR-0009); the glossary is static and applied to the query in step 3, never to chunks or embeddings.&lt;br&gt;Cross-cutting services (keys, backup, region, observability) are in the dashed box at the left. Yellow notes show example records (illustrative values).&lt;br&gt;ADRs: 0002 ingestion events, 0005 chunking, 0006 lifecycle, 0007 encryption, 0009 embedding model, 0010 hybrid retrieval and index topology, 0011 permissions, 0017 observability, 0020 residency, 0021 backup." style="text;html=1;align=left;verticalAlign=top;fontSize=12;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="1600" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="sys-container" value="&lt;b style=&quot;font-size:15px&quot;&gt;Enterprise RAG knowledge assistant&lt;/b&gt;&lt;br&gt;[Software System]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F4F8FD;strokeColor=#6C8EBF;strokeWidth=2;verticalAlign=top;align=center;spacingTop=6;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="480" y="180" width="1200" height="1870" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-backend" value="&lt;b&gt;Backend&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="sys-container">
+          <mxGeometry x="40" y="60" width="420" height="1680" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-repos" value="&lt;b&gt;Repositories (DBs)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="sys-container">
+          <mxGeometry x="740" y="60" width="440" height="1770" as="geometry" />
+        </mxCell>
+        <mxCell id="coord" value="&lt;b style=&quot;font-size:15px&quot;&gt;Indexing coordinator&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: service]&lt;/span&gt;&lt;br&gt;• consumes document.processed events from the processed document store&lt;br&gt;• reads ACL (tenant, allowed roles), class, type and content hash from the document metadata store; the ACL rides on every entry (ADR-0011 HR-3)&lt;br&gt;• skips unchanged documents (idempotency key: document id + content hash)&lt;br&gt;• asks the embedding worker to index the document; a reprocessed document is flagged so its old entries are replaced&lt;br&gt;• consumes document.archived events: marks the document's entries archived and excluded from retrieval in the hybrid search index and the chunk store; derived data stays rebuildable and the source stays in the archived store&lt;br&gt;• writes the status &quot;indexed&quot; or &quot;index failed&quot; back to the metadata store&lt;br&gt;• emits metrics: documents indexed, skipped and failed, queue depth and age, index lag; reports the embedding model and index version - a change starts an evaluation run (step 4)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="40" y="40" width="340" height="340" as="geometry" />
+        </mxCell>
+        <mxCell id="embed" value="&lt;b style=&quot;font-size:15px&quot;&gt;Embedding worker&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• reads the anonymized chunks of the document from the processed store, with the overlap marks set in step 1; sends redacted text only (ADR-0009 HR-2)&lt;br&gt;• looks up each chunk's content hash in the embedding cache first: a hit costs nothing (ADR-0009 HR-4)&lt;br&gt;• on a miss: embeds the core of each child chunk without its overlap head and tail into one pooled vector per input, 1024 dims (the recorded providers return one pooled vector per input; this core-text path is the default)&lt;br&gt;• sections longer than the model context are embedded in windows; vectors are stamped with model name and version; a model change runs the documented full re-embedding and an evaluation run (CI workflow dispatch, step 4)&lt;br&gt;• emits metrics: cache hit rate, embedding calls, tokens and cost per document, latency, failures" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="40" y="440" width="340" height="340" as="geometry" />
+        </mxCell>
+        <mxCell id="writer" value="&lt;b style=&quot;font-size:15px&quot;&gt;Index writer&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• hybrid search index: one entry per child chunk holding the text (BM25) and the vector (k-NN, 1024 dims) plus the same filterable metadata (document id, parent id, section path, tenant, allowed roles, class, entity ids, document type)&lt;br&gt;• chunk store: chunk text with parent id, previous id, next id, section path, entity ids and the core offsets; the embedding worker owns the cache; the writer reads the cached vector by content hash and writes the chunk record and the hybrid-index entry&lt;br&gt;• on reprocessing replaces the previous version's entries in both stores; these are derived indexes, rebuildable from the processed store (active) or the archived store (archived), and the processed, archived and audit stores stay append-only (ADR-0006)&lt;br&gt;• stamps every entry with the index version; emits metrics: write failures, entries and size per store" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="40" y="860" width="340" height="780" as="geometry" />
+        </mxCell>
+        <mxCell id="meta" value="&lt;b style=&quot;font-size:15px&quot;&gt;Document metadata store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: key-value store]&lt;/span&gt;&lt;br&gt;• document id, type, class, status, ACL, content hash (filled by step 1)&lt;br&gt;• read by the indexing coordinator, which writes the indexing status back&lt;br&gt;• row-level security per tenant; lifecycle: kept for the life of the document record" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="40" width="360" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="note-meta" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example document record (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;{ &amp;quot;docId&amp;quot;: &amp;quot;doc42&amp;quot;, &amp;quot;version&amp;quot;: 3,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;type&amp;quot;: &amp;quot;pdf&amp;quot;, &amp;quot;status&amp;quot;: &amp;quot;processing&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;class&amp;quot;: &amp;quot;client&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;tenant&amp;quot;: &amp;quot;tenant-a&amp;quot;, &amp;quot;owner&amp;quot;: &amp;quot;u-1017&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;allowedRoles&amp;quot;: [&amp;quot;legal&amp;quot;, &amp;quot;compliance&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;contentHash&amp;quot;: &amp;quot;9f2c…e1&amp;quot; }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="190" width="360" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="proc" value="&lt;b style=&quot;font-size:15px&quot;&gt;Processed document store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: object storage]&lt;/span&gt;&lt;br&gt;• anonymized chunks: Markdown text + JSON metadata (filled by step 1)&lt;br&gt;• WORM: each processing run is a new version prefix, never modified&lt;br&gt;• emits document.processed events&lt;br&gt;• lifecycle: active versions stay; retired versions move to the archived store (step 1)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="330" width="360" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="note-proc" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example objects + chunk record (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;processed/doc42/v3/chunks.json&lt;br&gt;processed/doc42/v3/doc.md&lt;br&gt;{ &amp;quot;id&amp;quot;: &amp;quot;doc42@v3:c32&amp;quot;, &amp;quot;parent&amp;quot;: &amp;quot;doc42@v3:s7&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;prev&amp;quot;: &amp;quot;…:c31&amp;quot;, &amp;quot;next&amp;quot;: &amp;quot;…:c33&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;path&amp;quot;: [&amp;quot;4 Liability&amp;quot;, &amp;quot;4.2 Exclusions&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;pages&amp;quot;: [11, 11], &amp;quot;core&amp;quot;: [120, 860],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;tenant&amp;quot;: &amp;quot;tenant-a&amp;quot;, &amp;quot;roles&amp;quot;: [&amp;quot;legal&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;class&amp;quot;: &amp;quot;client&amp;quot;, &amp;quot;entities&amp;quot;: [&amp;quot;PERSON_17&amp;quot;], &amp;quot;hash&amp;quot;: &amp;quot;h9f2…&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;text&amp;quot;: &amp;quot;… &amp;amp;lt;Person_17&amp;amp;gt; shall not be liable …&amp;quot; }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="500" width="360" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="chunk" value="&lt;b style=&quot;font-size:15px&quot;&gt;Chunk store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: key-value store]&lt;/span&gt;&lt;br&gt;• one record per chunk id: anonymized text, parent id, previous id, next id, section path, entity ids, core offsets&lt;br&gt;• embedding cache: content hash → vector + model version (ADR-0009); rebuilds and re-runs reuse it&lt;br&gt;• the query side (step 3) reads the previous / next chunks and the parent section by key, in milliseconds; it is the text source of truth for retrieval (ADR-0010)&lt;br&gt;• lifecycle: the chunk record and the hybrid-index entry are replaced on reprocess and marked archived on archive" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="850" width="360" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="note-chunk" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example chunk record + cache item (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;{ &amp;quot;id&amp;quot;: &amp;quot;doc42@v3:c32&amp;quot;, &amp;quot;parent&amp;quot;: &amp;quot;doc42@v3:s7&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;prev&amp;quot;: &amp;quot;…:c31&amp;quot;, &amp;quot;next&amp;quot;: &amp;quot;…:c33&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;path&amp;quot;: [&amp;quot;4 Liability&amp;quot;, &amp;quot;4.2 Exclusions&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;pages&amp;quot;: [11, 11], &amp;quot;core&amp;quot;: [120, 860],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;entities&amp;quot;: [&amp;quot;PERSON_17&amp;quot;], &amp;quot;hash&amp;quot;: &amp;quot;h9f2…&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;text&amp;quot;: &amp;quot;… &amp;amp;lt;Person_17&amp;amp;gt; shall not be liable …&amp;quot; }&lt;br&gt;{ &amp;quot;hash&amp;quot;: &amp;quot;h9f2…&amp;quot;, &amp;quot;model&amp;quot;: &amp;quot;pinned-per-profile@1024&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;vector&amp;quot;: [0.021, -0.113, …] }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1060" width="360" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="vec" value="&lt;b style=&quot;font-size:15px&quot;&gt;Hybrid search index&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: search index]&lt;/span&gt;&lt;br&gt;• one entry per child chunk: text (BM25) and vector (k-NN, 1024 dims) with the same filterable metadata (tenant, allowed roles, class, document id, parent id, entity ids)&lt;br&gt;• two queries with identical filters run in parallel; fusion is reciprocal-rank fusion (k = 60) in application code (ADR-0010)&lt;br&gt;• encrypted at rest with platform-managed keys; pinned EU / Swiss region; tenant isolation; backed up every 3 h" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1230" width="360" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="note-vec" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example index entry (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;id: doc42@v3:c32&lt;br&gt;vector: [0.021, -0.113, … 1024 dims]&lt;br&gt;text: &amp;quot;… &amp;lt;Person_17&amp;gt; shall not be liable …&amp;quot;&lt;br&gt;filterable: tenant, allowedRoles, class, doc, parent, entities&lt;br&gt;embedModel: profile-pinned (ADR-0009) · index version stamped&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1400" width="360" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="embmodel" value="&lt;b style=&quot;font-size:15px&quot;&gt;Embedding model provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;One model per environment, pinned at 1024 dimensions (ADR-0009): amazon.titan-embed-text-v2:0 on AWS. Vectors from different models are never mixed; each environment builds its own index. Redacted text only (NFR-03, NFR-04). Each input returns one pooled vector." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="700" width="280" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-1" value="&lt;b&gt;Legend&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="980" width="340" height="390" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-person" value="Person" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="34" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-system" value="System boundary" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F4F8FD;strokeColor=#6C8EBF;strokeWidth=2;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="72" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-external" value="External system" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="110" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-ui" value="UI / API container" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#666666;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="148" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-service" value="Service / worker" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="186" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-store" value="Data store" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="224" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-sync-text" value="sync call [http / api]" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="legend-1">
+          <mxGeometry x="150" y="266" width="180" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-async-text" value="async [event / queue]" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="legend-1">
+          <mxGeometry x="150" y="304" width="180" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-jump-text" value="arc = lines cross, not connected" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="342" width="310" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-e-sync" style="html=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.5;" edge="1" parent="legend-1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="15" y="278" as="sourcePoint" />
+            <mxPoint x="135" y="278" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-e-async" style="html=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;" edge="1" parent="legend-1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="15" y="316" as="sourcePoint" />
+            <mxPoint x="135" y="316" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-meta" value="read permissions + hash,&#10;write status&#10;[key-value read/write]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.1285;exitPerimeter=0;entryX=0.0;entryY=0.2912;entryPerimeter=0;" edge="1" parent="1" source="coord" target="meta">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-proc-coord" value="document.processed&#10;[event]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.1228;exitPerimeter=0;entryX=1.0;entryY=0.9143;entryPerimeter=0;" edge="1" parent="1" source="proc" target="coord">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-coord-embed" value="index document&#10;[queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="coord" target="embed">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-embed-proc" value="read chunks&#10;[object get]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.1444;exitPerimeter=0;entryX=0.0;entryY=0.9529;entryPerimeter=0;" edge="1" parent="1" source="embed" target="proc">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-embed-model" value="embed chunk cores, cache misses only&#10;[http]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.249;exitPerimeter=0;entryX=1.0;entryY=0.3166;entryPerimeter=0;" edge="1" parent="1" source="embed" target="embmodel">
+          <mxGeometry x="0.35" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-embed-writer" value="send chunk ids&#10;[queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="embed" target="writer">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-w-chunk" value="write chunk record; read cached vector by hash&#10;[key-value read/write]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.057;exitPerimeter=0;entryX=0.0;entryY=0.2595;entryPerimeter=0;" edge="1" parent="1" source="writer" target="chunk">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-w-index" value="upsert text + vectors +&#10;metadata&#10;[api call]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.5271;exitPerimeter=0;entryX=0.0;entryY=0.24;entryPerimeter=0;" edge="1" parent="1" source="writer" target="vec">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="xcut" value="&lt;b style=&quot;font-size:13px&quot;&gt;Cross-cutting platform services&lt;/b&gt; (not drawn per store)&lt;br&gt;• encryption: every store encrypted at rest with platform-managed keys (KMS / Key Vault / K8s key management), TLS 1.2+ on every hop (ADR-0007)&lt;br&gt;• backup: snapshots of every store every 3 h to a passive in-boundary region, multi-region keys; RPO ≤ 3 h, RTO ≤ 8 h, quarterly drill (ADR-0021)&lt;br&gt;• residency: one pinned region per deployment - AWS eu-central-1, Azure Switzerland North, K8s Swiss data center (ADR-0020)&lt;br&gt;• observability: OpenTelemetry traces, metrics and logs, document id as correlation id (ADR-0017)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=12;align=left;verticalAlign=top;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1410" width="400" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="e-cache" value="embedding cache: lookup /&#10;store by content hash&#10;[key-value read/write]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;startArrow=block;startFill=1;exitX=1.0;exitY=0.9529;exitPerimeter=0;entryX=0.25;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="embed" target="chunk">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1350" y="1004" />
+              <mxPoint x="1350" y="1090" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="archived-step1" value="&lt;b style=&quot;font-size:14px&quot;&gt;Archived store (step 1)&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;retired document versions; emits document.archived" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;dashed=1;dashPattern=5 3;fontColor=#333333;fontSize=11;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="500" width="280" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="e-archived" value="document.archived&#10;[event]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.8;entryPerimeter=0;" edge="1" parent="1" source="archived-step1" target="coord">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="note-lifecycle" value="&lt;b style=&quot;font-size:11px&quot;&gt;Payload and lifecycle (illustrative)&lt;/b&gt;&lt;br&gt;• the index writer reads the processed store for each chunk's text, content hash and prev / next / parent ids before it writes the chunk record and the hybrid-index entry; the queue carries chunk ids only (ADR-0002 HR-4; DECISIONS.md A10)&lt;br&gt;• on reprocess the previous version's entries are replaced; on archive they are marked archived and excluded from retrieval (removed from the retrieval set), retained as derived data rebuildable from the processed store (active) or the archived store (archived); the processed, archived and audit stores stay append-only (ADR-0006)" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1630" width="400" height="150" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

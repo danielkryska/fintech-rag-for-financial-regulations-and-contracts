@@ -7,6 +7,8 @@
 - **Scope:** Cross-cutting
 - **Related:** ADR-0001, ADR-0008, ADR-0012, NFR-01
 
+> Revised 2026-12 (v1 plan, item A7): answer events use ElastiCache (Valkey) Streams instead of Amazon MSK — key `answer:{msgId}`, `XADD` per event, `MAXLEN ~ 2000`, TTL 1 h, SSE id = stream entry id so `Last-Event-ID` resumes with `XREAD`, and cancel is key `cancel:{msgId}`. This is a production decision change; MSK is the rejected option.
+
 ## Context
 
 Answers stream token by token — a blocking dump of a full answer would break the latency requirement (NFR-01) and the user's trust in the system's responsiveness. The decision is **which transport carries the answer stream** from the edge streaming service to the browser, and what the edge checks before letting tokens flow.
@@ -54,7 +56,18 @@ The gateway buffers and relays. Pros: one public-ish entry point. Cons: the gate
 
 ## Decision
 
-We will adopt **Option A — SSE over HTTP/2, edge-direct**: the edge streaming service authenticates via the IDP public key, checks quota, streams tokens over SSE with a 30 s idle timeout, and never holds session state. Reversal: a future bidirectional feature (e.g., stop-generation) would re-open this as a WebSocket upgrade for that feature alone — not for answer streaming.
+We will adopt **Option A — SSE over HTTP/2, edge-direct**: the edge streaming service authenticates via the IDP public key, checks quota, streams tokens over SSE with a 30 s idle timeout, and never holds session state. Reversal: a future feature that needs full-duplex interaction would re-open this as a WebSocket upgrade for that feature alone — not for answer streaming. Cancellation of an open SSE stream is not such a feature: it is signalled by the `cancel:{msgId}` key.
+
+### Answer event transport
+
+Between the answer worker and the edge, answer events travel on **ElastiCache (Valkey) Streams**, one short-lived stream per message id:
+
+- **Key:** `answer:{msgId}`; the answer worker `XADD`s each event, the edge `XREAD`s it.
+- **Bounds:** `MAXLEN ~ 2000` and a 1-hour TTL clean the stream up without a cron job.
+- **Resume:** the SSE `id` field is the stream entry id, so a reconnect with `Last-Event-ID` resumes from that entry.
+- **Cancel:** a `cancel:{msgId}` key stops generation for that message.
+
+**Rejected: Amazon MSK.** A Kafka cluster is heavyweight for one short-lived stream per question: it needs cluster capacity, topic management, and retention policy for traffic that is naturally bounded by message id. Valkey Streams give the same ordered append, resume, and cleanup at lower cost, and the cache sits inside the same private VPC and RBAC model as the other stores (ADR-0008, ADR-0011). The trade-off accepted: stream retention is memory-bounded, which is acceptable because an answer stream is only useful while the user is connected.
 
 ### Exemplar flow (synthetic data)
 
@@ -73,11 +86,16 @@ flowchart TD
         AW["Answer worker<br/>[worker]"]
         EDGE["Edge streaming service<br/>[service]<br/>JWT · quota · 30 s idle"]
     end
+    subgraph REPOS["Stores"]
+        STREAM["ElastiCache (Valkey) Streams<br/>answer:{msgId} · MAXLEN ~ 2000 · TTL 1 h"]
+    end
     subgraph EXT["External systems"]
         IDP["Identity provider<br/>public key"]
     end
     EDGE -->|"[https] fetch public key"| IDP
-    AW -.->|"[SSE] tokens"| EDGE
+    AW -->|"[stream] XADD answer event"| STREAM
+    STREAM -->|"[stream] XREAD / Last-Event-ID resume"| EDGE
+    EDGE -->|"[stream] cancel:{msgId}"| STREAM
     EDGE -.->|"[SSE] tokens, edge-direct"| BROWSER
 ```
 
@@ -86,24 +104,27 @@ flowchart TD
 | Pillar | Impact | Evidence and mitigation |
 | --- | --- | --- |
 | Operational excellence | positive | Stateless edge; timeouts runbooked; reconnect behavior defined in the UI |
-| Security | positive | JWT validated at the edge with the IDP public key; quota checked before tokens flow |
-| Reliability | positive | One-way stream with idle timeout; drops degrade to retry, never to corruption |
-| Performance efficiency | positive | HTTP/2 multiplexing; no proxy hop on the token path |
-| Cost optimization | neutral | No extra infrastructure beyond the edge service |
+| Security | positive | JWT validated at the edge with the IDP public key; quota checked before tokens flow; the answer stream store is ElastiCache (Valkey) in the private VPC, encrypted at rest and in transit (ADR-0007), reachable only from the answer-worker and edge security groups (ADR-0008), with keys scoped per message id |
+| Reliability | positive | One-way stream with idle timeout; drops degrade to retry, never to corruption; stream retention is memory-bounded (`MAXLEN ~ 2000`, TTL 1 h), so a lost stream degrades to a retry rather than to stale replay. Managed failover is the production behaviour and is not proven locally (ADR-0023) |
+| Performance efficiency | positive | HTTP/2 multiplexing; no proxy hop on the token path; the edge reads the stream with `XREAD` and resumes from the last entry id |
+| Cost optimization | positive | One ElastiCache (Valkey) stream store replaces a managed Kafka cluster; a stream per message id expires on its own, so no cluster to size or patch for this traffic |
 | Sustainability | neutral | No meaningful footprint |
 
 ## Simplification check
 
 - Removed: WebSocket gateways, session stores, gateway buffering.
+- Replaced: Amazon MSK with ElastiCache (Valkey) Streams — one short-lived stream per message id, no cluster to size, patch, or retain.
 - Simplest viable option: Option A is the simplest transport that satisfies HR-1 to HR-5.
 
 ## Consequences
 
-- **Positive:** first-token latency preserved; auth and quota enforced at the only exit; no server session state.
-- **Negative:** reconnect semantics to polish in the UI; SSE over private-network proxies needs a standard allowance (SR-2).
-- **Follow-ups:** reconnect UX (owner: product); stream-level metrics in step 4 (owner: observability ADR-0017).
+- **Positive:** first-token latency preserved; auth and quota enforced at the only exit; no server session state; a short-lived Valkey stream per message id replaces a Kafka cluster, at lower cost and with self-cleaning retention.
+- **Negative:** reconnect semantics to polish in the UI; SSE over private-network proxies needs a standard allowance (SR-2); the token path now depends on ElastiCache, with memory-bounded retention and managed failover to verify.
+- **Follow-ups:** reconnect UX (owner: product); stream-level metrics in step 4 (owner: observability ADR-0017); managed failover and in-transit encryption of the answer stream store (owner: infrastructure); confirm `MAXLEN` and TTL under load (owner: observability ADR-0017).
+
+- **Local realisation:** see ADR-0023 (local prototype profile). This decision is unchanged.
 
 ## Neglected
 
-- Bidirectional features (stop-generation, follow-up steering) — deferred; would revisit WebSocket for that feature only.
+- Bidirectional features (live follow-up steering during generation) — deferred; would revisit WebSocket for that feature only. Stop-generation is not one of them: it uses the cancel key.
 - Binary streaming formats — token text over SSE is sufficient and debuggable.

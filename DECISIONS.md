@@ -1,8 +1,8 @@
 # Decisions
 
-v1 implementation choices, scope cuts, and planned ADR/drawing revisions. Accepted high-level
+v1 implementation choices, scope cuts, and the open alignment item. Accepted high-level
 decisions live in [ADR/README.md](ADR/README.md); this file records the v1 implementation choices
-the ADRs leave open and the revisions C0 applies. If an ADR and this file disagree, the ADR wins.
+the ADRs leave open. If an ADR and this file disagree, the ADR wins.
 The local, gitignored working plan under `docs/plans/v1/` is a working copy; this file is the
 committed reference.
 
@@ -28,13 +28,33 @@ Terraform ≥ 1.10, AWS provider ≥ 6.x, S3 backend with use_lockfile = true
 Same code, envs/prod
 One codebase; native S3 locking, no DynamoDB lock table
 Keyword + vector search
-OpenSearch 2.x (Apache 2.0), one index for BM25 and k-NN
+OpenSearch 2.x (Apache 2.0), one chunk index for BM25 and k-NN; the same engine is the v1 vector store
 Amazon OpenSearch Service in VPC
 Not Elastic-licensed; one engine serves both paths of ADR-0010
+File name search
+OpenSearch `rag-files` index over filename, populated from DynamoDB metadata; DynamoDB remains the source of truth
+Amazon OpenSearch Service in VPC
+Files page search by name; no S3 listing
+File CRUD
+`POST`/`GET`/`PATCH`/`DELETE /documents`; delete archives, never hard-deletes
+API Gateway + Lambda + S3 + DynamoDB
+ADR-0006 archival; S3 private
 LLMs
-Ollama behind MiniStack's Bedrock proxy (MINISTACK_BEDROCK_PROXY_URL): standard tier qwen2.5:7b-instruct, low tier llama3.2:3b, judge gemma2:9b
-Bedrock Claude (standard, low tier), judge from another model family
-Same bedrock-runtime Converse code path locally and in AWS
+Ollama through its OpenAI-compatible endpoint (LLM_BASE_URL): standard tier qwen2.5:7b-instruct, low tier llama3.2:3b, judge gemma2:9b
+The approved DeepSeek endpoint through the OpenAI-standard chat-completions API
+One OpenAI-standard client in both profiles (ADR-0023)
+Chat file selection
+`QuestionRequest.fileIds[]` filters both BM25 and k-NN by `docId`; empty means all entitled files
+Same
+Answers only from selected files
+Glossary
+DynamoDB `rag-glossary` + `seed_glossary.py`; query prep expands acronyms into BM25 and embedding text
+Same
+Domain acronyms improve recall
+Evaluation boards
+`/evaluation` page with run history, metric cards (Recall@5/10, MRR, nDCG@10, RAG triad), and activity table
+Same
+Visible quality and cost
 Embeddings
 bge-m3 (1024 dims) in Ollama
 Bedrock amazon.titan-embed-text-v2:0, 1024 dims
@@ -58,9 +78,9 @@ Real JWTs, JWKS and token exchange
 Answer event stream
 ElastiCache (Valkey) Streams, one stream per message id
 ElastiCache Serverless (Valkey) in VPC
-Replaces MSK (see the planned revisions below)
+Replaces MSK (revision A7 below)
 Backend language
-Python 3.12, uv, Pydantic v2, aioboto3, httpx, PyJWT, OpenTelemetry SDK, pytest + respx + hypothesis
+Python 3.12, Poetry, Pydantic v2, aioboto3, httpx, PyJWT, OpenTelemetry SDK, pytest + respx + hypothesis
 Same
 Level 3 standard libraries
 PDF parsing
@@ -84,13 +104,20 @@ ruff + mypy (strict) + pytest for Python; ESLint + tsc --noEmit + Vitest for UI;
 Same
 Required by the CI section
 
+**LLM access:** the answer worker and the evaluation judge call the approved OpenAI-standard
+chat-completions endpoint(s); in the full-system target the answer model is DeepSeek and the judge
+is a different model family. Production uses a dedicated egress proxy/NAT restricted to those
+endpoints; local development uses Ollama with small models (for example `llama3.2:3b` for answers,
+a different family for the judge) on `localhost:11434` and needs no internet egress. This is the
+single documented internet-egress exception; no other component reaches the public internet.
+
 **UI constraint:** the UI is ultra-simple — no client-side cache and no `localStorage`,
 `sessionStorage`, IndexedDB, Cache API, or service worker. Auth state may use the OIDC library's
 in-memory store or an HttpOnly auth cookie; nothing else persists. React state is in memory only.
 
 ## Scope cuts and simplifications
 
-Everything below is a conscious cut, not an oversight. Each cut keeps the interface of the full design, so a later chunk can replace the stub without touching callers. Record each one in docs/v1-scope.md (created in C0) and keep that file current.
+Everything below is a conscious cut, not an oversight. Each cut keeps the interface of the full design, so a later chunk can replace the stub without touching callers. Each is recorded in [docs/v1-scope.md](docs/v1-scope.md); keep that file current.
 Area
 Full design
 v1
@@ -126,11 +153,11 @@ CloudFront module
 Ingestion identity
 Workflow engine acts on behalf of the uploader
 Ingestion hops use the service identity rag-ingest (client credentials). The uploader's id travels in the message; there is no stored user token
-ADR-0011 amendment (see the planned revisions below)
+ADR-0011 amendment (item A6)
 Orchestration (ADR-0002)
 Step Functions
-Event-driven Lambda orchestrator with a DynamoDB processing record, as in AWS level 2 v15
-ADR-0002 amendment (see the planned revisions below)
+Event-driven Lambda orchestrator with a DynamoDB processing record, as in AWS level 2 v16
+ADR-0002 amendment (item A5)
 Archival, backup, DR (FR-09, NFR-09, ADR-0021)
 Glacier archive, AWS Backup every 3 h, second region
 Not built. Object Lock retention is on; nothing is deleted
@@ -154,7 +181,7 @@ SageMaker endpoint
 CI evaluation gate (EVAL-04, ADR-0018)
 Blocking gate in CI on every change
 The gate runs locally with make eval, because GitHub Actions has no stack. CI runs the evaluation code's unit tests only
-ADR-0018 amendment (see the planned revisions below)
+ADR-0018 amendment (local realisation, ADR-0023)
 Latency (NFR-01)
 P95 time to first token ≤ 3 s
 Not measurable on a CPU laptop with local 7B models; measured and reported, not gated
@@ -176,82 +203,19 @@ CI identity asks through the pipeline as an evaluation user
 Keycloak standard token exchange can't impersonate, so the runner gets eval-bot's token with the password grant on a dedicated local-only client rag-eval-user
 Service account with a dedicated evaluation role in prod
 
-## Planned ADR and drawing revisions
+## Open alignment (A1)
 
-These conflicts exist in the repo today or are created by the v1 decisions. Chunk C0 makes every change below before any code is written. Each row names the file to edit and the new wording to adopt.
-#
-Where
-Conflict
-Change to make
+The v1 alignment revisions A2-A18 are applied to their ADRs and drawings. Two of them are not ADR
+amendments: A14 (the local evaluation gate) and A16 (plain HTTP inside the Docker network) are
+local realisations recorded in [ADR-0023](ADR/0023-local-prototype-profile.md).
+
+One revision is still open, owned by the C6 chunk. Until it lands, ADR-0001 and the
+system-context and answer-worker drawings keep the invented model names.
+
 A1
-ADR-0001, step3_lvl2_v8, lvl1_v5, answer worker level 3
+ADR-0001, step3_lvl2_v9, lvl1_v5, answer worker level 3 (C6)
 Invented models (Atlas-70B, Atlas-8B, Meridian-72B) with invented scores and prices
-Replace with model families: Bedrock Claude standard tier, Bedrock Claude small tier for low risk, open-weight model on SageMaker for NFR-04. Turn the benchmark table into "target" columns. Add a "Local development" line naming the Ollama models in the fixed decisions section
-A2
-ADR-0009, step 2 drawings, retrieve level 3
-Invented embedding model Nebula-embed-v3
-amazon.titan-embed-text-v2:0 at 1024 dims on AWS, bge-m3 (1024) locally. Add: vectors from different models are never mixed; each environment builds its own index
-A3
-ADR-0014, retrieve level 3
-Invented reranker Nova-rerank-v2
-Bedrock Rerank amazon.rerank-v1:0 on AWS, BAAI/bge-reranker-v2-m3 on TEI locally. Keep the 300 ms timeout as the AWS value; make it a setting (RERANK_TIMEOUT_MS, local default 2000)
-A4
-ADR-0010
-"Hybrid retrieval over three stores" with a separate keyword index and SQL label
-AWS realisation: one OpenSearch index holds text (BM25) and vectors (k-NN). Two queries with identical filters run in parallel; fusion stays in application code (RRF, k = 60). The DynamoDB chunk store stays the text source of truth. Fix the [sql] BM25 search label to [https] BM25 query
-A5
-ADR-0002 vs aws_step1_lvl2_v15
-ADR says Step Functions on AWS; the AWS drawing uses a Lambda orchestrator with a DynamoDB processing record
-Follow the drawing. Amend ADR-0002's AWS realisation: "event-driven Lambda orchestrator; state in rag-temp-meta; retries and DLQ from SQS". The reason is that emulator support for Step Functions service integrations is unverified and the drawing is the newer source
-A6
-ADR-0011, every level 3 "Open (1)"
-On-behalf-of token transport undecided; ingestion has no user token
-Record: the OBO token travels as the SQS message attribute Authorization, audience-bound to the next hop, with a 15-minute lifetime. Ingestion hops use the rag-ingest service identity, with the uploader id in the message body. The evaluation runner uses rag-eval with role ci-runner (client credentials)
-A7
-ADR-0015, aws_step3_lvl2_v6
-Answer events on Amazon MSK; the emulator's MSK support is unverified, and Kafka is heavy for one stream per question
-Replace rag-answer-events-prod [Amazon MSK] with ElastiCache (Valkey) Streams: key answer:{msgId}, XADD per event, MAXLEN ~ 2000, TTL 1 h. SSE id = stream entry id, so Last-Event-ID resumes with XREAD. Cancel = key cancel:{msgId}
-A8
-AWS level 2 steps 1–3 vs every level 3
-Redrive after 5 failed receives vs max 3 receives
-Use maxReceiveCount = 3 everywhere; update the legend text of the AWS drawings
-A9
-AWS level 2 steps 1–3
-Queues drawn as standard SQS, while level 3 uses dedup ids
-Every queue filled by code is FIFO (.fifo), with MessageGroupId = docId (ingestion) or msgId (questions) and the dedup id from level 3. The two queues fed by EventBridge rules (rag-file-reg, rag-indexing) stay standard with idempotent consumers. Update the queue names in the drawings to match the queue table in ARCHITECTURE.md
-A10
-aws_step2_lvl2_v4
-"SendMessage (chunk ids + vectors)" breaks the ids-only rule (ADR-0002) and can exceed the 256 KB SQS limit
-Message carries chunk ids only; the index writer reads vectors from the embedding cache
-A11
-ADR-0003 and ADR-0005 diagrams vs step1_lvl2_v10 and the PII level 3
-ADRs show redaction, then chunking; level 2 and level 3 chunk in the extractor, then redact the chunk text
-Follow level 2 and level 3. Redraw the two ADR mermaid diagrams: extractor (extract + chunk) → PII redaction → processed store
-A12
-ADR-0013, answer worker level 3 "Open (1)" and "Open (3)"
-Second LLM pass vs NLI model for claim verification; no home for the NLI model
-Decide NLI: cross-encoder/nli-deberta-v3-xsmall exported to ONNX, stored under nli/ in rag-classifier-models. The repository contract stays verify(claims, passages)
-A13
-ADR-0016, every AuditRepository
-"Insert-if-absent" has no mechanism
-S3 conditional write: PutObject with If-None-Match: * on key audit/{tenant}/{yyyy}/{mm}/{dd}/{msgId or docId}/{stage}/{seq}.json; HTTP 412 means already written, which counts as success
-A14
-ADR-0018, EVAL-04
-Blocking gate in CI needs the running system
-Add a "v1 realisation": the gate runs with make eval against the local stack and writes reports/eval/<runId>.md. CI keeps unit tests only until a hosted test environment exists
-A15
-Evaluation level 3 "Open (1)"
-CI start by queue or HTTP
-Queue only in v1: make eval sends eval.run.requested; no HTTP route
-A16
-ADR-0007
-TLS 1.2+ for all traffic
-Add a local-only exception: plain HTTP inside the Docker network; TLS everywhere on AWS (aws:SecureTransport deny statements stay in the policies)
-A17
-ADR-0022 (Proposed)
-Two-stage risk tiers
-Implement stage 1 rules + stage 2 classifier; keep the status "Proposed" until EVAL-05 is measured. Add docClass (general, regulated, client) to the document record, chunk metadata and the index. Align the Atlas-8B/Atlas-70B references with A1's model families
-A18
-step3_lvl2_v8, aws_step3_lvl2_v6, aws_step1_lvl2_v15
-Items v1 adds that no drawing shows
-Add to the drawings: table rag-questions (message owner, read by the edge); BFF route GET /chunks/{chunkId} (citation passage, ACL-checked); one ECS cluster in the shared block; a tenant claim on service-account tokens. In the step 3 retrieve text, rename "allowed roles" to "allowed ACL groups", matching the ACL metadata of ADR-0011
+Replace with one OpenAI-standard chat-completions client against the approved DeepSeek endpoint
+(LLM_BASE_URL, LLM_API_KEY, LLM_MODEL); the judge is a different model family. Turn the benchmark
+table into "target" columns. Add a "Local development" line naming the Ollama models in the fixed
+decisions section

@@ -99,7 +99,7 @@ A low-risk question — *"What is the deadline for submitting KYC documents?"* �
 
 ## Diagram
 
-Source drawing: [step3_lvl2_v8_retrieve-generate-stream.drawio](../architecture/c4/step3_lvl2_v8_retrieve-generate-stream.drawio) (Draft — to be confirmed via `/create-c4`). The mermaid below shows only the generation segment this decision covers:
+Source drawing: [step3_lvl2_v9_retrieve-generate-stream.drawio](../architecture/c4/step3_lvl2_v9_retrieve-generate-stream.drawio) (Draft — to be confirmed via `/create-c4`). The mermaid below shows only the generation segment this decision covers:
 
 ```mermaid
 flowchart TD
@@ -146,6 +146,7 @@ flowchart TD
 - **Positive:** best-scoring model behind one interface; low-risk tier cuts median cost ~36%; private deployment requirement satisfied; model version auditable per answer.
 - **Negative:** two hosted providers to manage; the risk classifier becomes a quality-critical component with its own evaluation; hosted inference means the default path sends data to a third party (mitigated by redaction, HR-3).
 - **Follow-ups:** benchmark re-run monthly in CI (owner: evaluation harness); risk-tier classifier accuracy tracked in step 4 (owner: online evaluation); Stratus-Large kept warm as fallback primary.
+- **Local realisation:** see ADR-0023 (local prototype profile). This decision is unchanged.
 
 ## Neglected
 

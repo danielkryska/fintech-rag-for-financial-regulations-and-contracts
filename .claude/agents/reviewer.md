@@ -24,9 +24,8 @@ file. Report findings; the orchestrator resumes the owning agent to fix them.
 - Code follows the Level 3 drawings: three layers, one service per worker, repositories own every
   external call, one unit of work per message, no mediator/CQRS/ports in Python.
 - Contracts are single-sourced; schema, DTO, generated TypeScript type, and contract test agree.
-- No ADR or C4 contradiction. A conflict is recorded in
-  `docs/plans/v1/reference/adr-drawing-changes.md` and routed to `/create-adr` or `/create-c4`,
-  not silently changed.
+- No ADR or C4 contradiction. An open alignment item is recorded in `DECISIONS.md` under
+  **Open alignment (A1)** and routed to `/create-adr` or `/create-c4`, not silently changed.
 - Security: no `0.0.0.0/0`, no IAM `*` beyond the allowed ENI actions, KMS on every store, no
   public S3, no PII in logs, fail closed on empty entitlements.
 - UI storage: no client-side cache, `localStorage`, `sessionStorage`, IndexedDB, Cache API, or
@@ -35,6 +34,9 @@ file. Report findings; the orchestrator resumes the owning agent to fix them.
 - No secrets, no real personal data, and no requirement ticked without evidence.
 - No speculative layers, dead abstractions, or hand-rolled utilities where the existing commons or
   a maintained library already covers the need.
+- Comments carry only what the code cannot show: a workaround, a platform quirk, a non-obvious
+  constraint, or a surprising side effect. Flag narration of what the code does, docstrings that
+  restate a name or signature, and comments that record history or change rationale.
 
 ## Output
 

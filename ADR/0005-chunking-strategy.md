@@ -7,6 +7,8 @@
 - **Scope:** Cross-cutting
 - **Related:** ADR-0003, ADR-0009, FR-02, FR-05, NFR-08
 
+> Revised 2026-12 (v1 plan, item A11): the pipeline order follows the Level 2 and Level 3 drawings — the extractor chunks the document, and PII redaction runs on the chunks before the processed store.
+
 ## Context
 
 Retrieved passages must be coherent enough to cite, small enough to fit context budgets, and complete enough that the model never guesses across a missing boundary. Documents have structure — titles, sections, chapters, clauses — and that structure should drive where chunks begin and end. The decision is **how documents are split into chunks**: hierarchical splitting that respects structure, and what happens when a structural unit is still too large.
@@ -68,20 +70,20 @@ The chunking decision point in the step-1 flow:
 ```mermaid
 flowchart TD
     subgraph BE["Step 1 — ingestion"]
-        RED["Redaction stage<br/>[service]"]
-        CHUNK["Chunker<br/>[worker]"]
+        CHUNK["Extractor + chunker<br/>[worker]"]
+        RED["PII redaction stage<br/>[service]"]
     end
     subgraph REPOS["Repositories"]
         PROC["Processed store"]
-        META["Chunk metadata DB"]
+        META["Chunk store (DynamoDB)"]
     end
-    RED -->|"[http] redacted text"| CHUNK
-    CHUNK -->|"structure split"| Q{"unit ≤ budget?"}
-    Q -->|"yes"| OK["chunk ready"]
-    Q -->|"no: chapter too large"| FIX["fixed-token split<br/>+10% overlap"]
-    FIX --> OK
-    OK -->|"[http] chunks + parent links"| PROC
-    OK -->|"[http] id · ACL · position"| META
+    CHUNK -->|"[in-process] structure split"| Q{"unit ≤ budget?"}
+    Q -->|"[in-process] yes"| OK["chunk ready"]
+    Q -->|"[in-process] no: chapter too large"| FIX["fixed-token split<br/>+10% overlap"]
+    FIX -->|"[in-process] overlap the splits"| OK
+    OK -->|"[http] chunks + parent links"| RED
+    OK -->|"[http] chunk id · ACL · position"| META
+    RED -->|"[http] redacted chunks"| PROC
 ```
 
 ## Well-architected assessment
