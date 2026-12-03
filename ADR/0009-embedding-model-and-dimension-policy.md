@@ -118,6 +118,7 @@ flowchart TD
 - **Positive:** best recall; dual hosting; cached by hash; single-language discipline matches the corpus.
 - **Negative:** 1024d index storage; a re-embedding run is a corpus-wide operation to plan.
 - **Follow-ups:** vector index sizing per platform (owner: retrieval ADR-0010); re-embedding drill (owner: operations).
+- **Local realisation:** see ADR-0023 (local prototype profile). This decision is unchanged.
 
 ## Neglected
 

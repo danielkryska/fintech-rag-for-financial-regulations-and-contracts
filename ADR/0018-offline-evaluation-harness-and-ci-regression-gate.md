@@ -105,6 +105,7 @@ flowchart TD
 - **Positive:** regressions are stopped before users; a quality trend exists from day one; ablations are reproducible.
 - **Negative:** CI runtime and evaluation compute; flaky-judge rerun policy to maintain.
 - **Follow-ups:** golden-set growth from feedback (owner: online evaluation ADR-0019); judge-model calibration (owner: this harness).
+- **Local realisation:** see ADR-0023 (local prototype profile). This decision is unchanged.
 
 ## Neglected
 

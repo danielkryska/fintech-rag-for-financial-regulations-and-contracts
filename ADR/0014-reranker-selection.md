@@ -109,6 +109,7 @@ flowchart TD
 - **Positive:** +0.05 faithfulness — the largest single quality lever measured so far; availability via fallback.
 - **Negative:** a second hosted dependency on the hot path; timeout tuning needs monitoring.
 - **Follow-ups:** timeout and top-N tuning in the evaluation loop (owner: offline evaluation ADR-0018); reranker latency tracking (owner: observability ADR-0017).
+- **Local realisation:** see ADR-0023 (local prototype profile). This decision is unchanged.
 
 ## Neglected
 

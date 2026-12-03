@@ -108,6 +108,7 @@ flowchart TD
 - **Positive:** the public attack surface is zero; identity-based access with MFA; one topology across targets (SR-1).
 - **Negative:** availability couples to the corporate VPN; remote onboarding needs VPN accounts first.
 - **Follow-ups:** VPN redundancy and private-link topology in each Level 3 drawing (owner: platform architects); MFA enforcement policy (owner: security review).
+- **Local realisation:** see ADR-0023 (local prototype profile). This decision is unchanged.
 
 ## Neglected
 
