@@ -1,5 +1,3 @@
-"""Business logic for the file service (drawn as the middle band)."""
-
 from __future__ import annotations
 
 from rag.file_service.business.archive import ArchiveService

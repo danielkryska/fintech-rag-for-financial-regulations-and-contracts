@@ -27,8 +27,6 @@ class _Entry:
 
 
 class EntitlementCache:
-    """A bounded LRU cache of directory-resolved entitlements."""
-
     def __init__(
         self,
         *,
@@ -45,7 +43,6 @@ class EntitlementCache:
         self._lock = threading.Lock()
 
     def get(self, key: str) -> Entitlements | None:
-        """Return a live entry and refresh its recency, or ``None``."""
         with self._lock:
             entry = self._entries.get(key)
             if entry is None:
@@ -63,7 +60,6 @@ class EntitlementCache:
         *,
         ttl_seconds: float | None = None,
     ) -> None:
-        """Store entitlements; a non-positive TTL is not cached."""
         ttl = self._ttl_seconds if ttl_seconds is None else ttl_seconds
         ttl = min(ttl, MAX_TTL_SECONDS)
         if ttl <= 0:

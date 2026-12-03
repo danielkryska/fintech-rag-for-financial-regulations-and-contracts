@@ -109,7 +109,6 @@ if [[ ! -d "$layer_stage/rag" ]]; then
   exit 1
 fi
 
-# The layer carries dependencies only; `archive_file` packs `backend/src/rag` separately.
 rm -rf "$layer_stage/rag"
 find "$layer_stage" -type d -name __pycache__ -prune -exec rm -rf {} +
 find "$layer_stage" -type f -name '*.pyc' -delete

@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# Verify the local Keycloak realm, its users/groups/roles/clients, and the token
-# mappers and lifetimes used by the backend. Reads only local/.env.local.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -31,11 +29,9 @@ at="$(admin_token 2>/dev/null)" || fail "cannot obtain an admin token from $base
 auth="Authorization: Bearer $at"
 admin="$base/admin/realms/$realm"
 
-# Realm
 curl -fsS "$admin" -H "$auth" >/dev/null || fail "realm $realm not found"
 pass "realm $realm exists"
 
-# Roles
 roles="$(curl -fsS "$admin/roles" -H "$auth" \
   | python -c 'import sys,json; print(",".join(sorted(r["name"] for r in json.load(sys.stdin))))')"
 for want in user records-admin engineer ci-runner; do
@@ -62,7 +58,6 @@ for want in /acme/geneva /acme/zurich; do
 done
 pass "groups: $group_paths"
 
-# Users, group membership and realm roles.
 check_user() {
   local username="$1" want_group="$2" want_roles="$3" user_id user_groups user_roles role
   user_id="$(curl -fsS "$admin/users?username=$username" -H "$auth" \
@@ -87,7 +82,6 @@ check_user bob /acme/zurich user
 check_user rita /acme/geneva user,records-admin
 check_user eval-bot "" ci-runner
 
-# Client shape
 clients_json="$(curl -fsS "$admin/clients?max=200" -H "$auth")"
 python - "$clients_json" <<'PY' || exit 1
 import json, sys
@@ -125,7 +119,6 @@ if failures:
 print("identity-check: ok - clients: public rag-web (PKCE S256); confidential rag-bff, rag-file-service, rag-ingest, rag-eval; local rag-eval-user")
 PY
 
-# Web-side token (password grant on the local-only eval client) and claims.
 web_token="$(curl -fsS -X POST "$base/realms/$realm/protocol/openid-connect/token" \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   --data-urlencode 'client_id=rag-eval-user' \
@@ -166,7 +159,6 @@ if failures:
 print(f"identity-check: ok - alice web token: aud={aud} azp={claims['azp']} tenant={claims['tenant']} groups={claims.get('groups')} roles={claims.get('roles')} lifespan={lifespan}s")
 PY
 
-# Token exchange to the file-service audience; 15-minute lifetime.
 exchanged="$(curl -fsS -X POST "$base/realms/$realm/protocol/openid-connect/token" \
   -H 'Content-Type: application/x-www-form-urlencoded' \
   --data-urlencode 'client_id=rag-bff' \
@@ -206,8 +198,6 @@ if failures:
 print(f"identity-check: ok - exchanged token: aud={aud} azp={claims['azp']} tenant={claims['tenant']} groups={claims.get('groups')} lifespan={lifespan}s")
 PY
 
-# Service identities (client credentials): 15-minute lifetime, fixed tenant, and
-# the audience each service expects. rag-eval carries ci-runner.
 check_service_token() {
   local client_id="$1" client_secret="$2" want_aud="$3" want_role="$4" token
   token="$(curl -fsS -X POST "$base/realms/$realm/protocol/openid-connect/token" \

@@ -1,5 +1,3 @@
-"""Unit of work collects audit entries and outgoing messages per message."""
-
 from __future__ import annotations
 
 import asyncio

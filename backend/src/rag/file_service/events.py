@@ -17,8 +17,6 @@ _DOCUMENT_ITEM_SEGMENTS = 2
 
 
 class ApiGatewayEvent(BaseModel):
-    """A REST API Lambda-proxy request."""
-
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
 
     resource: str | None = None
@@ -34,7 +32,6 @@ class ApiGatewayEvent(BaseModel):
     is_base64_encoded: bool = Field(default=False, alias="isBase64Encoded")
 
     def route_resource(self) -> str:
-        """Return the route template, deriving ``/documents/{docId}`` from a path."""
         if self.resource:
             resource = _normalise(self.resource)
             if (
@@ -50,7 +47,6 @@ class ApiGatewayEvent(BaseModel):
         return "/" + "/".join(segments) if segments else "/"
 
     def route_method(self) -> str:
-        """Return the upper-case HTTP method, or an empty string."""
         return (self.http_method or "").strip().upper()
 
     def authorizer_user_id(self) -> str | None:
@@ -64,7 +60,6 @@ class ApiGatewayEvent(BaseModel):
         return value if isinstance(value, str) and value else None
 
     def query_parameters(self) -> dict[str, str]:
-        """Return the single-valued query parameters, dropping null values."""
         return {
             str(name): str(value)
             for name, value in (self.query_string_parameters or {}).items()
@@ -72,7 +67,6 @@ class ApiGatewayEvent(BaseModel):
         }
 
     def doc_id(self) -> str | None:
-        """Return the path ``docId`` from the parameter or the raw path."""
         if self.path_parameters:
             value = self.path_parameters.get("docId")
             if isinstance(value, str) and value:
@@ -123,15 +117,12 @@ class _DirectRecord(BaseModel):
 
 
 class RegistrationEvent(BaseModel):
-    """An ``ObjectCreated`` notification carried on the ``rag-file-reg`` queue."""
-
     model_config = ConfigDict(extra="ignore")
 
     detail: _EventBridgeDetail | None = None
     records: list[_DirectRecord] | None = Field(default=None, alias="Records")
 
     def object_key(self) -> str | None:
-        """Return the created object key from either envelope."""
         if self.detail is not None:
             return self.detail.object.key
         if self.records:
@@ -139,7 +130,6 @@ class RegistrationEvent(BaseModel):
         return None
 
     def object_size(self) -> int | None:
-        """Return the object size when the event carries it."""
         if self.detail is not None:
             return self.detail.object.size
         if self.records:
@@ -148,7 +138,6 @@ class RegistrationEvent(BaseModel):
 
 
 def is_sqs_event(event: Any) -> bool:
-    """Whether ``event`` is an SQS batch event."""
     return isinstance(event, dict) and isinstance(event.get("Records"), list)
 
 

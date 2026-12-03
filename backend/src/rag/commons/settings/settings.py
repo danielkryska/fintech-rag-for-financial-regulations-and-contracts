@@ -37,8 +37,6 @@ def _env(
 
 
 class Settings(BaseModel):
-    """Immutable, validated configuration for one process."""
-
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     app_env: str = "local"
@@ -137,24 +135,18 @@ class Settings(BaseModel):
 
     @property
     def jwks_url(self) -> str:
-        """The JWKS endpoint, defaulting to the Keycloak realm's certs URL."""
         return self.oidc_jwks_url or (
             f"{self.oidc_issuer.rstrip('/')}/protocol/openid-connect/certs"
         )
 
     @property
     def token_url(self) -> str:
-        """The token endpoint, defaulting to the Keycloak realm's token URL."""
         return self.oidc_token_url or (
             f"{self.oidc_issuer.rstrip('/')}/protocol/openid-connect/token"
         )
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
-        """Build settings from ``environ`` (defaults to ``os.environ``).
-
-        Only the documented names are read; unrelated variables are ignored.
-        """
         source = os.environ if environ is None else environ
         values: dict[str, Any] = {}
 
@@ -203,10 +195,8 @@ class Settings(BaseModel):
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """Return the process-wide settings, parsed once."""
     return Settings.from_env()
 
 
 def reset_settings_cache() -> None:
-    """Clear the cached settings; used by tests and local tooling."""
     get_settings.cache_clear()

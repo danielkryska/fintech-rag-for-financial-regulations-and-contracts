@@ -1,5 +1,3 @@
-"""Queue DTOs, SQS message parsing, and message attributes stay transport-neutral."""
-
 from __future__ import annotations
 
 from typing import Any

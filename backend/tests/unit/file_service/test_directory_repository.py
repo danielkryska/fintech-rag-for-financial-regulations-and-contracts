@@ -1,5 +1,3 @@
-"""DirectoryRepository against the Keycloak admin REST API (mocked with respx)."""
-
 from __future__ import annotations
 
 import asyncio

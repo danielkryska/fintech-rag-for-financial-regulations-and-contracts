@@ -1,5 +1,3 @@
-"""Telemetry: the log deny-list and OTel setup never export to the network in tests."""
-
 from __future__ import annotations
 
 import io

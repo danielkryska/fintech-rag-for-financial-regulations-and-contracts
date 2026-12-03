@@ -1,4 +1,3 @@
-# Local development, checks, and Terraform entry points for the RAG showcase.
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
@@ -14,7 +13,6 @@ ifeq ($(strip $(POETRY)),)
 POETRY := $(firstword $(wildcard $(HOME)/.local/bin/poetry.exe) $(wildcard $(HOME)/.local/bin/poetry) $(wildcard $(HOME)/AppData/Roaming/Python/Python*/Scripts/poetry.exe) $(wildcard /c/Users/*/.local/bin/poetry.exe) $(wildcard /c/Users/*/AppData/Roaming/Python/Python*/Scripts/poetry.exe))
 endif
 
-# Compose: prefer standalone docker-compose, then docker compose, then podman compose.
 COMPOSE ?= $(shell command -v docker-compose 2>/dev/null | head -n 1)
 ifeq ($(strip $(COMPOSE)),)
 COMPOSE := $(shell { command -v docker >/dev/null 2>&1 && echo "docker compose"; } || { command -v podman >/dev/null 2>&1 && echo "podman compose"; } || echo docker-compose)

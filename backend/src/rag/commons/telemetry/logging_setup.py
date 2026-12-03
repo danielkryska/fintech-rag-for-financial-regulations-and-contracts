@@ -1,5 +1,3 @@
-"""Logging setup with the deny-list filter installed on every handler."""
-
 from __future__ import annotations
 
 import logging

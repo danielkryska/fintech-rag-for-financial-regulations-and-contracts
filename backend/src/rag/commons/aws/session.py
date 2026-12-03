@@ -16,8 +16,6 @@ from rag.commons.settings import Settings
 
 
 class AwsSessionFactory:
-    """Builds boto sessions and clients from typed settings."""
-
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
 
@@ -33,7 +31,6 @@ class AwsSessionFactory:
         return kwargs
 
     def build_client_kwargs(self, **overrides: Any) -> dict[str, Any]:
-        """Client arguments, including the local endpoint when configured."""
         config = Config(s3={"addressing_style": self._settings.s3_addressing_style})
         kwargs: dict[str, Any] = {
             "region_name": self._settings.aws_region,
@@ -53,7 +50,6 @@ class AwsSessionFactory:
         service_name: str,
         **overrides: Any,
     ) -> AbstractAsyncContextManager[Any]:
-        """Return an async client context manager for ``service_name``."""
         return cast(
             AbstractAsyncContextManager[Any],
             self.session().client(service_name, **self.build_client_kwargs(**overrides)),

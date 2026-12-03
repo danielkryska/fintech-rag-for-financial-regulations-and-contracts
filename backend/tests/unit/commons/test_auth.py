@@ -1,5 +1,3 @@
-"""AuthService verifies RS256 tokens offline and exchanges tokens over mocked HTTP."""
-
 from __future__ import annotations
 
 import asyncio

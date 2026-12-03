@@ -41,8 +41,6 @@ class MessageParseError(PermanentError):
 
 @dataclass(frozen=True)
 class OutgoingMessage:
-    """One message a worker's unit of work intends to publish on commit."""
-
     queue: str
     body: BaseModel | Mapping[str, Any]
     group_id: str | None = None
@@ -50,7 +48,6 @@ class OutgoingMessage:
     attributes: Mapping[str, str] = field(default_factory=dict)
 
     def body_json(self) -> str:
-        """Serialize the body using camelCase aliases."""
         if isinstance(self.body, BaseModel):
             return self.body.model_dump_json(by_alias=True)
         return json.dumps(dict(self.body), separators=(",", ":"))
@@ -58,8 +55,6 @@ class OutgoingMessage:
 
 @dataclass(frozen=True)
 class IncomingMessage:
-    """An SQS message normalized into transport-neutral fields."""
-
     message_id: str
     receipt_handle: str
     body: str
@@ -68,7 +63,6 @@ class IncomingMessage:
 
     @classmethod
     def from_sqs(cls, raw: Mapping[str, Any]) -> IncomingMessage:
-        """Normalize the dict returned by an aioboto3 ``receive_message`` call."""
         receive_count = _receive_count(raw)
         return cls(
             message_id=str(raw.get("MessageId", "")),
@@ -80,12 +74,10 @@ class IncomingMessage:
 
     @property
     def authorization(self) -> str | None:
-        """The raw ``Authorization`` attribute, without interpretation."""
         return self.attributes.get(AUTHORIZATION_ATTRIBUTE)
 
     @property
     def bearer_token(self) -> str | None:
-        """The token from ``Authorization: Bearer <token>``, or ``None``."""
         value = self.authorization
         if value is None:
             return None

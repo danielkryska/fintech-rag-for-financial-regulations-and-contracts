@@ -2,8 +2,6 @@ locals {
   file_reg_queue_name = "${var.name_prefix}-file-reg-${var.env}"
 }
 
-# The registration queue is standard (fed by an EventBridge rule) with an
-# idempotent consumer. Every queue has a DLQ, maxReceiveCount = 3, and SSE-KMS.
 resource "aws_sqs_queue" "file_reg_dlq" {
   name                      = "${local.file_reg_queue_name}-dlq"
   message_retention_seconds = 1209600
@@ -39,7 +37,6 @@ resource "aws_sqs_queue_redrive_allow_policy" "file_reg_dlq" {
   })
 }
 
-# S3 Object Created (raw/ prefix) -> EventBridge -> rag-file-reg.
 resource "aws_cloudwatch_event_rule" "raw_docs_created" {
   name        = "${var.name_prefix}-raw-docs-created-${var.env}"
   description = "S3 Object Created for raw/ documents (${var.env})"

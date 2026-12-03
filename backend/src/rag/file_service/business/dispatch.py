@@ -1,10 +1,3 @@
-"""Request dispatcher: one regular service, one unit of work per request.
-
-It accepts only the five documented routes, resolves the caller's entitlements
-from the directory (never from the authorizer's forwarded claims), calls exactly
-one business service, and commits the request's audit unit on success.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
@@ -51,15 +44,11 @@ _HTTP_CREATED = 201
 
 @dataclass(frozen=True, slots=True)
 class HandlerResult:
-    """A status code and a JSON-serialisable body."""
-
     status_code: int
     body: dict[str, Any]
 
 
 class RequestDispatcher:
-    """Resolves entitlements and routes one API Gateway request."""
-
     def __init__(
         self,
         *,
@@ -85,7 +74,6 @@ class RequestDispatcher:
         user_id: str | None,
         body: str | None,
     ) -> HandlerResult:
-        """Dispatch one request or raise :class:`AppError`."""
         route = (method.upper(), _normalise_resource(resource))
         if route == HEALTH_ROUTE:
             return HandlerResult(_HTTP_OK, {"status": "ok"})

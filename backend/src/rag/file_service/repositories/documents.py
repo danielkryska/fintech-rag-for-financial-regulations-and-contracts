@@ -34,12 +34,10 @@ def _sk(version: int) -> str:
 
 
 def to_iso(value: datetime) -> str:
-    """Render a UTC timestamp as the contract's ISO 8601 ``Z`` form."""
     return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 def parse_iso(value: str) -> datetime:
-    """Parse an ISO 8601 timestamp, accepting ``Z`` and offsets."""
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
@@ -71,8 +69,6 @@ def raw_item(record: DocumentRecord) -> dict[str, Any]:
 
 
 class DocumentsRepository:
-    """Reads and writes document metadata records in DynamoDB."""
-
     def __init__(self, session: AwsSessionFactory, table_name: str) -> None:
         self._session = session
         self._table_name = table_name
@@ -80,11 +76,9 @@ class DocumentsRepository:
         self._deserializer = TypeDeserializer()
 
     def to_item(self, record: DocumentRecord) -> dict[str, Any]:
-        """Serialize a record into DynamoDB attribute values."""
         return {name: self._serializer.serialize(value) for name, value in raw_item(record).items()}
 
     def from_item(self, item: dict[str, Any]) -> DocumentRecord:
-        """Deserialize a DynamoDB item into a record."""
         row = {name: self._deserializer.deserialize(value) for name, value in item.items()}
         return DocumentRecord(
             doc_id=str(row["docId"]),
@@ -107,7 +101,6 @@ class DocumentsRepository:
         )
 
     async def put(self, record: DocumentRecord) -> None:
-        """Create the record; a duplicate docId is a conflict."""
         item = self.to_item(record)
         try:
             async with self._session.client("dynamodb") as client:
@@ -120,7 +113,6 @@ class DocumentsRepository:
             _raise_write_error(exc)
 
     async def get_latest(self, doc_id: str) -> DocumentRecord | None:
-        """Return the newest version of one document, or ``None``."""
         try:
             async with self._session.client("dynamodb") as client:
                 response = await client.query(
@@ -141,7 +133,6 @@ class DocumentsRepository:
         return self.from_item(items[0]) if items else None
 
     async def get_many(self, doc_ids: Iterable[str]) -> list[DocumentRecord]:
-        """Return the newest version of each known document, in input order."""
         records: list[DocumentRecord] = []
         for doc_id in doc_ids:
             record = await self.get_latest(doc_id)
@@ -150,7 +141,6 @@ class DocumentsRepository:
         return records
 
     async def query_tenant(self, tenant: str) -> list[DocumentRecord]:
-        """Return all document records for a tenant, newest first."""
         records: list[DocumentRecord] = []
         async with self._session.client("dynamodb") as client:
             kwargs: dict[str, Any] = {
@@ -185,7 +175,6 @@ class DocumentsRepository:
         *,
         expected_version: int,
     ) -> bool:
-        """Update the mutable metadata fields under a version condition."""
         values = {
             ":filename": self._serializer.serialize(record.filename),
             ":docClass": self._serializer.serialize(record.doc_class),
@@ -219,7 +208,6 @@ class DocumentsRepository:
         *,
         registered_at: datetime,
     ) -> bool:
-        """Move ``UPLOADING`` to ``REGISTERED``; returns false when already moved."""
         return await self._transition(
             record,
             to_status=DocumentStatus.REGISTERED,
@@ -233,7 +221,6 @@ class DocumentsRepository:
         reason_code: str,
         quarantined_at: datetime,
     ) -> bool:
-        """Move ``UPLOADING`` to ``QUARANTINED`` with a machine-readable reason."""
         values = {
             ":reasonCode": self._serializer.serialize(reason_code),
         }
@@ -251,7 +238,6 @@ class DocumentsRepository:
         *,
         archived_at: datetime,
     ) -> bool:
-        """Set the archive flag; never deletes the record."""
         values = {
             ":archived": self._serializer.serialize(True),
             ":false": self._serializer.serialize(False),

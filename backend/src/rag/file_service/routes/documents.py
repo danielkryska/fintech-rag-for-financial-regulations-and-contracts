@@ -1,9 +1,3 @@
-"""Representation: the ``routes/documents.py`` handler for the files routes.
-
-Parses the API Gateway proxy event, delegates to the request dispatcher, and maps
-errors to HTTP status. ``GET /health`` needs no authorization.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -37,7 +31,6 @@ async def handle_http(
     *,
     allow_origin: str | None = None,
 ) -> dict[str, Any]:
-    """Translate one API Gateway request into a Lambda-proxy response."""
     try:
         parsed = ApiGatewayEvent.model_validate(event)
     except ValidationError:

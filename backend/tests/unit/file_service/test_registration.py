@@ -1,5 +1,3 @@
-"""RegistrationConsumer: verify the object, UPLOADING -> REGISTERED, quarantine."""
-
 from __future__ import annotations
 
 import asyncio

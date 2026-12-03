@@ -1,10 +1,3 @@
-"""Pure visibility filter and the name-search seam call (``Name search builder``).
-
-Every path that returns rows applies tenant, ACL-group, status, and archive
-filters, even after an index lookup: the index is a candidate generator, never an
-authority.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -21,7 +14,6 @@ def filter_visible(
     status: DocumentStatus | None = None,
     include_archived: bool = False,
 ) -> list[DocumentRecord]:
-    """Return records the caller may see, failing closed on every mismatch."""
     visible: list[DocumentRecord] = []
     for record in records:
         if record.tenant != entitlements.tenant:

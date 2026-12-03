@@ -1,5 +1,3 @@
-"""The API Gateway REQUEST authorizer authenticates only and caches allows for 60 s."""
-
 from __future__ import annotations
 
 import io
@@ -169,11 +167,6 @@ def _call_handler(
 
 def _statement(response: dict[str, Any]) -> dict[str, Any]:
     return response["policyDocument"]["Statement"][0]
-
-
-# ---------------------------------------------------------------------------
-# Denials: authentication only, fail closed
-# ---------------------------------------------------------------------------
 
 
 def test_missing_authorization_header_is_denied() -> None:
@@ -348,11 +341,6 @@ def test_non_request_event_type_is_denied() -> None:
     assert jwks.calls == 0
 
 
-# ---------------------------------------------------------------------------
-# Allows: claims pass through unmodified, no entitlement decision
-# ---------------------------------------------------------------------------
-
-
 def test_valid_token_yields_the_caller_from_the_signed_claims() -> None:
     service, _, _ = _authorizer()
 
@@ -415,11 +403,6 @@ def test_lowercase_authorization_header_is_accepted() -> None:
     decision = service.authorize(_event(_token(), header="authorization"))
 
     assert decision.allowed is True
-
-
-# ---------------------------------------------------------------------------
-# Result cache: 60 s, per token and method ARN, never past token expiry
-# ---------------------------------------------------------------------------
 
 
 def test_cache_hit_within_60_seconds_verifies_once() -> None:
@@ -491,11 +474,6 @@ def test_revoked_key_is_rejected_once_the_cache_lapses() -> None:
     assert second.allowed is False
     assert second.reason == ErrorCode.INVALID_TOKEN
     assert jwks.calls == 2
-
-
-# ---------------------------------------------------------------------------
-# Representation: IAM policy and log hygiene
-# ---------------------------------------------------------------------------
 
 
 def test_build_service_uses_the_jwks_repository_and_json_logs(

@@ -106,8 +106,6 @@ variable "tags" {
   default     = {}
 }
 
-# --- Lambda package and runtime configuration ------------------------------
-
 variable "lambda_package_path" {
   description = "Zip artifact built by `make lambda-build`; shared by both handlers."
   type        = string

@@ -1,5 +1,3 @@
-"""Settings load from environment without touching AWS or the network."""
-
 from __future__ import annotations
 
 import pytest

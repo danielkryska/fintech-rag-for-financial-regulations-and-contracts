@@ -1,5 +1,3 @@
-"""Pure mappers: internal records to contract DTOs (drawn as ``mappers.py``)."""
-
 from __future__ import annotations
 
 from rag.contracts.dtos import (
@@ -13,7 +11,6 @@ from rag.file_service.repositories.documents import to_iso
 
 
 def to_document_get(record: DocumentRecord) -> DocumentGet:
-    """Map one record to the ``DocumentGet`` wire shape."""
     return DocumentGet(
         docId=record.doc_id,
         version=record.version,
@@ -34,7 +31,6 @@ def to_document_get(record: DocumentRecord) -> DocumentGet:
 
 
 def to_document_list(records: list[DocumentRecord]) -> DocumentList:
-    """Map records to the ``DocumentList`` wire shape."""
     items = [to_document_get(record) for record in records]
     return DocumentList(items=items, total=len(items))
 
@@ -45,5 +41,4 @@ def to_create_response(
     version: int,
     upload_url: str,
 ) -> DocumentCreateResponse:
-    """Map the upload result to the ``DocumentCreateResponse`` wire shape."""
     return DocumentCreateResponse(docId=doc_id, version=version, uploadUrl=upload_url)

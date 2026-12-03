@@ -42,8 +42,6 @@ if [[ "$created" -eq 1 ]] && command -v podman >/dev/null 2>&1 && ! command -v d
   fi
 fi
 
-# Every value below is local-only. Existing non-placeholder values are preserved,
-# so re-running bootstrap after a new step fills only the new placeholders.
 managed_vars=(
   KEYCLOAK_ADMIN_PASSWORD
   GRAFANA_ADMIN_PASSWORD

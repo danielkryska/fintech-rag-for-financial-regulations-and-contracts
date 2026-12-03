@@ -1,10 +1,3 @@
-"""Representation: the API Gateway REST REQUEST authorizer event.
-
-The DTO models the documented event fields and rejects anything else
-(``extra=forbid``). A missing token, a malformed event, or a non-Bearer scheme
-is denied by the business layer; the event itself never raises to API Gateway.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -29,7 +22,6 @@ def _normalise_resource(resource: str) -> str:
 
 
 def parse_method_arn(method_arn: str) -> tuple[str, str] | None:
-    """Return ``(METHOD, /resource)`` from an execute-api method ARN."""
     parts = method_arn.split(":", 5)
     if len(parts) < _MIN_METHOD_ARN_PARTS or parts[0] != "arn" or parts[2] != "execute-api":
         return None
@@ -43,8 +35,6 @@ def parse_method_arn(method_arn: str) -> tuple[str, str] | None:
 
 
 class AuthorizerEvent(BaseModel):
-    """A REST API REQUEST authorizer invocation."""
-
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
     type: str = REQUEST_TYPE
@@ -70,7 +60,6 @@ class AuthorizerEvent(BaseModel):
     identity_source: str | None = Field(default=None, alias="identitySource")
 
     def bearer_token(self) -> str | None:
-        """Return the Bearer token from the Authorization header, if present."""
         raw: str | None = None
         for name, value in self.headers.items():
             if name.casefold() == _AUTHORIZATION_HEADER:
@@ -84,7 +73,6 @@ class AuthorizerEvent(BaseModel):
         return token.strip() or None
 
     def route(self) -> tuple[str, str] | None:
-        """Return ``(METHOD, /resource)``, falling back to the method ARN."""
         method = (self.http_method or "").strip().upper()
         resource = self.resource
         if not method or not resource:

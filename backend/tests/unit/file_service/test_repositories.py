@@ -1,5 +1,3 @@
-"""Repository adapters: DynamoDB item shape, conditional writes, S3 calls, audit."""
-
 from __future__ import annotations
 
 import asyncio

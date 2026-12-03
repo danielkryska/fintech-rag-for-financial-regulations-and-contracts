@@ -1,11 +1,3 @@
-"""C1 acceptance at the route boundary: ACL isolation, CRUD, audit, revocation.
-
-These tests exercise the representation -> dispatcher -> business -> repository
-path with in-memory fakes. They close the step-11 scenarios that need more than
-one layer: the directory stays authoritative, archive is a flag plus an audit
-entry, and a revoked entitlement fails closed once the 60 s cache lapses.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -45,8 +37,6 @@ ZURICH_USER = DirectoryUser(user_id="u-bob", groups=("/acme/zurich",), roles=("u
 
 
 class TrackingFactory:
-    """Capture the unit of work the dispatcher opens for each request."""
-
     def __init__(self) -> None:
         self.units: list[RecordingUnitOfWork] = []
 

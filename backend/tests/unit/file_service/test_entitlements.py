@@ -1,5 +1,3 @@
-"""Query-time entitlement resolution: directory-driven, cached, fail-closed."""
-
 from __future__ import annotations
 
 import asyncio
@@ -60,7 +58,7 @@ def test_a_revoked_entitlement_takes_effect_after_the_cache_lapses() -> None:
     first = asyncio_run(resolver.resolve("u-1"))
     assert first.groups == frozenset({"/acme/geneva"})
 
-    directory.users["u-1"] = _user()  # the directory revokes every group
+    directory.users["u-1"] = _user()
 
     clock.advance(59.9)
     still_cached = asyncio_run(resolver.resolve("u-1"))

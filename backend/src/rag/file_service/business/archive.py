@@ -29,8 +29,6 @@ def _utcnow() -> datetime:
 
 
 class ArchiveService:
-    """Archives a document for a records administrator; idempotent and audited."""
-
     def __init__(
         self,
         documents: DocumentsRepository,
@@ -49,7 +47,6 @@ class ArchiveService:
         entitlements: Entitlements,
         unit_of_work: UnitOfWork,
     ) -> DocumentGet:
-        """Set the archive flag; a repeat call is a harmless no-op."""
         if not entitlements.has_role(RECORDS_ADMIN_ROLE):
             raise PermanentError(ErrorCode.FORBIDDEN, "records-admin role is required")
         record = await self._load_entitled(doc_id, entitlements)

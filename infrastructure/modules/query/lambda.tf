@@ -150,7 +150,6 @@ resource "aws_lambda_function" "authorizer" {
     }
   }
 
-  # The prod authorizer runs in the application subnets with the authorizer SG.
   dynamic "vpc_config" {
     for_each = var.env == "prod" && length(var.lambda_subnet_ids) > 0 ? [1] : []
 
@@ -170,7 +169,6 @@ resource "aws_lambda_function" "authorizer" {
   })
 }
 
-# API Gateway may invoke each function only through this API.
 resource "aws_lambda_permission" "file_service_api" {
   statement_id  = "AllowApiGatewayInvoke"
   action        = "lambda:InvokeFunction"
@@ -187,8 +185,6 @@ resource "aws_lambda_permission" "authorizer_api" {
   source_arn    = "${aws_api_gateway_rest_api.this.execution_arn}/authorizers/*"
 }
 
-# EventBridge sends Object Created events to rag-file-reg; the file service
-# consumes the queue with partial-batch reporting, one message at a time.
 resource "aws_lambda_event_source_mapping" "file_reg" {
   count = var.enable_file_reg_event_source ? 1 : 0
 

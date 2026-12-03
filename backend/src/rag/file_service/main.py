@@ -45,7 +45,6 @@ _application_lock = threading.Lock()
 
 
 def build_from_settings(settings: Settings) -> Application:
-    """Build the application and configure logging; used by the handler and tests."""
     setup_logging(settings.log_level, json_output=True)
     return build_application(settings)
 
@@ -60,7 +59,6 @@ def _get_application() -> Application:
 
 
 def lambda_handler(event: Any, context: Any) -> dict[str, Any]:
-    """Serve one API Gateway request or one SQS batch."""
     application = _get_application()
     return asyncio.run(_handle(event, application))
 
@@ -183,7 +181,6 @@ def _field(event: Mapping[str, Any], name: str) -> str:
 
 
 def _http_log_fields(event: Mapping[str, Any]) -> dict[str, Any]:
-    """Minimal document metadata for one API Gateway request; never the body."""
     method = _log_label(_field(event, "httpMethod")).upper()
     doc_id = _doc_id(event)
     fields = document_log_fields(
@@ -223,7 +220,6 @@ def _doc_id(event: Mapping[str, Any]) -> str | None:
 
 
 def _tenant(event: Mapping[str, Any]) -> str | None:
-    """The tenant label from the authorizer context; used only as log metadata."""
     context = event.get("requestContext")
     if not isinstance(context, Mapping):
         return None
@@ -235,7 +231,6 @@ def _tenant(event: Mapping[str, Any]) -> str | None:
 
 
 def _upload_log_fields(event: Mapping[str, Any]) -> dict[str, Any]:
-    """Read only the upload metadata keys from the request body for logging."""
     body = _json_object(event)
     fields: dict[str, Any] = {}
     filename = body.get("filename")
@@ -264,7 +259,6 @@ def _json_object(event: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _response_log_fields(response: Mapping[str, Any]) -> dict[str, Any]:
-    """Enrich the completion log with the metadata the route returned."""
     body = response.get("body")
     if not isinstance(body, str):
         return {}
@@ -289,7 +283,6 @@ def _response_log_fields(response: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _registration_log_fields(message: IncomingMessage) -> dict[str, Any]:
-    """Metadata from the registration message key; parsing here is best-effort."""
     try:
         event = message.parse_body(RegistrationEvent)
     except Exception:  # metadata logging must never change the message outcome
@@ -308,7 +301,6 @@ def _registration_log_fields(message: IncomingMessage) -> dict[str, Any]:
 
 
 def _log_label(value: str) -> str:
-    """Keep a route/method/request-id label log-safe."""
     cleaned = _LOG_LABEL.sub("_", value)[:_MAX_LOG_LABEL]
     return cleaned or "-"
 

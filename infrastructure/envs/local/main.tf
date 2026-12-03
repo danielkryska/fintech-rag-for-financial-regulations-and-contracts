@@ -55,8 +55,6 @@ module "web" {
   tags               = local.tags
 }
 
-# Step 5 defined the API route surface; step 9 wires the stores, the file-service
-# Lambda, the rag-file-reg queue, and the step-6 REQUEST authorizer.
 module "query" {
   source    = "../../modules/query"
   providers = { aws = aws }

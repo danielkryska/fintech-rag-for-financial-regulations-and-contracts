@@ -1,5 +1,3 @@
-"""Wiring and unit-of-work: the app builds without network access, audits commit."""
-
 from __future__ import annotations
 
 import asyncio

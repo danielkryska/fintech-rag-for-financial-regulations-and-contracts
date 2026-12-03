@@ -27,7 +27,6 @@ _LOG_FIELDS: ContextVar[Mapping[str, Any] | None] = ContextVar(
 
 
 def current_log_fields() -> dict[str, Any]:
-    """Return a copy of the structured fields bound to the current context."""
     return dict(_LOG_FIELDS.get() or {})
 
 
@@ -84,8 +83,6 @@ def document_log_fields(
 
 
 class LogFieldsFilter(logging.Filter):
-    """Copy context-bound structured fields onto a log record."""
-
     def filter(self, record: logging.LogRecord) -> bool:
         for name, value in current_log_fields().items():
             if name in record.__dict__ or is_denied_field(name):
@@ -95,7 +92,6 @@ class LogFieldsFilter(logging.Filter):
 
 
 def add_log_fields_filter(handler: logging.Handler) -> logging.Handler:
-    """Attach the structured-field filter to ``handler`` once."""
     if not any(isinstance(item, LogFieldsFilter) for item in handler.filters):
         handler.addFilter(LogFieldsFilter())
     return handler

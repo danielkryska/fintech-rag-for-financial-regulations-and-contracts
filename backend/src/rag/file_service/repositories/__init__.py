@@ -1,5 +1,3 @@
-"""Repositories: each class owns the external calls for one store or directory."""
-
 from __future__ import annotations
 
 from rag.file_service.repositories.audit import AuditRepository

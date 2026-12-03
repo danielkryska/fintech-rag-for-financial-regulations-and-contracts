@@ -1,5 +1,3 @@
-"""Pure validation rules: filename sanitation, ACL subset, size, object keys."""
-
 from __future__ import annotations
 
 import pytest

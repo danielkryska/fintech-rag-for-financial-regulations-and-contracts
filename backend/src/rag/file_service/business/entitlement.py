@@ -18,8 +18,6 @@ from rag.file_service.repositories.directory import DirectoryRepository
 
 
 class EntitlementResolver:
-    """Resolves a caller's entitlements from the directory at query time."""
-
     def __init__(
         self,
         directory: DirectoryRepository,
@@ -30,7 +28,6 @@ class EntitlementResolver:
         self._cache = cache or EntitlementCache()
 
     async def resolve(self, user_id: str) -> Entitlements:
-        """Resolve entitlements or fail closed."""
         if not user_id:
             raise PermanentError(ErrorCode.ENTITLEMENT_MISSING, "the caller is not identified")
         cached = self._cache.get(user_id)
@@ -88,6 +85,5 @@ def derive_tenant(groups: Iterable[str]) -> str | None:
 
 
 def require_entitled_groups(entitlements: Entitlements) -> None:
-    """Fail closed when the directory returned no groups."""
     if not entitlements.groups:
         raise PermanentError(ErrorCode.ENTITLEMENT_MISSING, "the caller has no entitlements")
