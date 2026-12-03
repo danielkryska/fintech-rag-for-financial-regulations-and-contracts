@@ -80,7 +80,7 @@ ElastiCache (Valkey) Streams, one stream per message id
 ElastiCache Serverless (Valkey) in VPC
 Replaces MSK (revision A7 below)
 Backend language
-Python 3.12, uv, Pydantic v2, aioboto3, httpx, PyJWT, OpenTelemetry SDK, pytest + respx + hypothesis
+Python 3.12, Poetry, Pydantic v2, aioboto3, httpx, PyJWT, OpenTelemetry SDK, pytest + respx + hypothesis
 Same
 Level 3 standard libraries
 PDF parsing
