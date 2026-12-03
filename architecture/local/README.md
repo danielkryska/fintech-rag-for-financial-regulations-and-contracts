@@ -4,7 +4,7 @@ Realisation copies of the AWS Level 2 drawings for the local prototype profile (
 
 Dashed borders mark a local stand-in, named in the box. Grey marks a capability deferred in v1; see [docs/v1-scope.md](../../docs/v1-scope.md). All drawings are Draft.
 
-The profile has no Level 1 drawing (the system context is unchanged) and no Level 3 drawings of its own (the code-layout Level 3 drawings are shared by both profiles). No PNG renders exist.
+The profile has no Level 1 drawing (the system context is unchanged) and no Level 3 drawings of its own (the code-layout Level 3 drawings are shared by both profiles). Each drawing has a committed PNG render, exported at `--scale 3` (long edge ≥ 4000 px) with `make drawings-png`.
 
 | Local file | Realises | AWS source |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # AWS architecture
 
-AWS-specific visualizations of the system-wide Level 2 flows, one drawing per step, with official AWS icons. The system-wide drawings live in [../c4/](../c4/). Each PNG render is committed next to its `.drawio` source where one exists — open a `.drawio` file in [diagrams.net](https://app.diagrams.net) or the VS Code drawio extension to see or edit it. PNG renders are pending for the three reworked drawings; step 4 still carries its earlier render. The draw.io CLI is not available in this environment, so no render is claimed for a drawing that has none.
+AWS-specific visualizations of the system-wide Level 2 flows, one drawing per step, with official AWS icons. The system-wide drawings live in [../c4/](../c4/). Each PNG render is committed next to its `.drawio` source, exported at `--scale 3` (long edge ≥ 4000 px) with `make drawings-png` — open a `.drawio` file in [diagrams.net](https://app.diagrams.net) or the VS Code drawio extension to see or edit it.
 
 | Title | Description | Diagram |
 | --- | --- | --- |
