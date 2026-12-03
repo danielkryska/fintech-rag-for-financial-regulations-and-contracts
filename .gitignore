@@ -1,3 +1,5 @@
 .claude/settings.local.json
 PLAN.md
 docs/plans/
+local/.env.local
+local/build/
