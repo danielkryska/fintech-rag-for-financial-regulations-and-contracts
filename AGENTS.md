@@ -32,8 +32,10 @@ for `/implement`.
 4. [SECURITY.md](SECURITY.md) — the v1 security baseline.
 5. [DECISIONS.md](DECISIONS.md) — v1 fixed implementation choices, scope cuts, and planned
    ADR/drawing revisions.
-6. [architecture/](architecture/) — C4 drawings. Level 3 drawings are the code-layout contract.
-7. The local, gitignored `docs/plans/v1/chunk-NN.md`, its `Routing` and `Flow` tables, and the
+6. [docs/v1-scope.md](docs/v1-scope.md) — what v1 deliberately does not build, the C15
+   pre-deployment review, and how the local profile relates to the target.
+7. [architecture/](architecture/) — C4 drawings. Level 3 drawings are the code-layout contract.
+8. The local, gitignored `docs/plans/v1/chunk-NN.md`, its `Routing` and `Flow` tables, and the
    Level 3 drawing for any worker the step touches.
 
 ## Hard rules
