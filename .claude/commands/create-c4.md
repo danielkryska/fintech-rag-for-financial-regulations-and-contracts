@@ -87,6 +87,8 @@ Ask the user to confirm the slice map. Then, for each slice:
 
 Do not use vendor, product, or cloud service names at Level 2 and do not select solutions — generic names only (`vector db`, not a specific product). If a technical choice is needed, record it as an open question or route it to `/create-adr`; do not draw it.
 
+The **realisation copies** in `architecture/local/` are the one exception. They are copies of the AWS Level 2 drawings with only the local stand-in boxes swapped, so every container, queue, and store keeps its production name and a reader can compare the two side by side. Nothing else differs: the three-band structure, edge labels, and slice breadth are the source drawing's.
+
 ## 5. Draw the XML
 
 Follow the XML skeleton below.
@@ -102,13 +104,16 @@ Follow the XML skeleton below.
 
 ### File conventions
 
-- Drawings live in `architecture/`: system-wide Levels 1 and 2 in `architecture/c4/`, platform Level 3 in `architecture/<technology>/` (`aws`, `azure`, `k8s`). No other drawing folder exists (no `c4-architecture/`, no `ARCHITECTURE/`).
+- Drawings live in `architecture/`: system-wide Levels 1 and 2 in `architecture/c4/`, platform Level 3 in `architecture/<technology>/` (`aws`, `azure`, `k8s`), and the local profile's realisation copies in `architecture/local/`. No other drawing folder exists (no `c4-architecture/`, no `ARCHITECTURE/`).
 - Level 1: `lvl1_v<K>_<drawing_name>.drawio`. Level 2: `step<K>_lvl2_v<N>_<drawing_name>.drawio`, where K is the slice step (1 = document ingestion, 2 = embed and index, 3 = retrieve and generate, 4 = evaluate and monitor). Level 3: `lvl3_v<K>_<technology>_<drawing_name>.drawio`, technology `aws`, `azure`, or `k8s`.
+- Local realisation copy: `local_step<K>_lvl2_v<N>_<drawing_name>.drawio`, the same K and drawing name as the AWS Level 2 file it copies. Its title block names that source file and version, its legend names ADR-0023, and status `Draft` applies as at every other level.
 - `<drawing_name>` is lowercase snake_case. One drawing per file, one `<diagram>` page per file.
 - The XML is the source of truth. A PNG is optional; never commit a PNG without its XML, and never claim a render that does not exist.
 - Versions are never overwritten once confirmed. A material change creates a new version file; the index marks the old row `Superseded by <file>`.
 - Status values: `Draft`, `In review`, `Confirmed`, `Superseded by <file>`.
 - Only the latest version of each drawing stays in its `architecture/` folder; superseded iterations are deleted after the newer version is committed (git history keeps them).
+- A local realisation copy versions with its source: when a new AWS Level 2 version replaces a drawing, the same change produces a new `local_step` version from it and deletes the old one. A local file never carries a change the AWS source does not have.
+- The local profile has no Level 1 or Level 3 drawings of its own. The system context is shared, and the code-layout Level 3 drawings stay technology-neutral so both profiles use them.
 
 ### XML skeleton
 
