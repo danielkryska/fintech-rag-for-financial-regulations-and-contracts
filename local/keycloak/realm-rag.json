@@ -1,0 +1,388 @@
+{
+  "realm": "rag",
+  "enabled": true,
+  "displayName": "RAG showcase (local)",
+  "displayNameHtml": "<b>RAG showcase</b> (local emulator realm)",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "rememberMe": false,
+  "verifyEmail": false,
+  "defaultSignatureAlgorithm": "RS256",
+  "accessTokenLifespan": 300,
+  "accessTokenLifespanForImplicitFlow": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "roles": {
+    "realm": [
+      {
+        "name": "user",
+        "description": "Baseline employee role: lists, opens and searches entitled files"
+      },
+      {
+        "name": "records-admin",
+        "description": "Records administrator: uploads, renames and archives documents"
+      },
+      {
+        "name": "engineer",
+        "description": "Engineering and operations role"
+      },
+      {
+        "name": "ci-runner",
+        "description": "CI and evaluation identity (rag-eval service account and eval-bot)"
+      }
+    ]
+  },
+  "groups": [
+    {
+      "name": "acme",
+      "path": "/acme",
+      "subGroups": [
+        {
+          "name": "geneva",
+          "path": "/acme/geneva",
+          "subGroups": []
+        },
+        {
+          "name": "zurich",
+          "path": "/acme/zurich",
+          "subGroups": []
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "alice",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Alice",
+      "lastName": "Geneva",
+      "email": "alice@example.test",
+      "groups": ["/acme/geneva"],
+      "realmRoles": ["user"],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${env.RAG_ALICE_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "bob",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Bob",
+      "lastName": "Zurich",
+      "email": "bob@example.test",
+      "groups": ["/acme/zurich"],
+      "realmRoles": ["user"],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${env.RAG_BOB_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "rita",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Rita",
+      "lastName": "Records",
+      "email": "rita@example.test",
+      "groups": ["/acme/geneva"],
+      "realmRoles": ["user", "records-admin"],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${env.RAG_RITA_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "eval-bot",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Eval",
+      "lastName": "Bot",
+      "email": "eval-bot@example.test",
+      "groups": [],
+      "realmRoles": ["ci-runner"],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${env.RAG_EVAL_BOT_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ],
+  "clientScopes": [
+    {
+      "name": "rag-claims",
+      "description": "Top-level tenant, groups, roles and nbf claims consumed by the backend commons and authorizer",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "subject",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-sub-mapper",
+          "config": {
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "tenant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "tenant",
+            "claim.value": "acme",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "not-before",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "nbf",
+            "claim.value": "0",
+            "jsonType.label": "long",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "rag-web",
+      "name": "RAG web UI",
+      "description": "Public browser client: authorization code with PKCE S256; web access tokens live 5 minutes",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "standard.token.exchange.enabled": "true"
+      },
+      "defaultClientScopes": ["rag-claims"],
+      "protocolMappers": [
+        {
+          "name": "audience-rag-bff",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "rag-bff",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "rag-bff",
+      "name": "RAG BFF",
+      "description": "Confidential BFF client: exchanges the caller token for audience-bound 15-minute on-behalf-of tokens",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${env.RAG_BFF_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "standard.token.exchange.allowTokenExpirationAfterSubjectTokenExpiration": "true",
+        "access.token.lifespan": "900"
+      },
+      "defaultClientScopes": ["rag-claims"],
+      "protocolMappers": [
+        {
+          "name": "audience-rag-file-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "rag-file-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "rag-file-service",
+      "name": "RAG file service",
+      "description": "Confidential file-service client and token-exchange audience",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${env.RAG_FILE_SERVICE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "access.token.lifespan": "900"
+      },
+      "defaultClientScopes": ["rag-claims"],
+      "protocolMappers": [
+        {
+          "name": "audience-rag-file-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "rag-file-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "rag-ingest",
+      "name": "RAG ingestion identity",
+      "description": "Confidential service identity used by ingestion hops (client credentials)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${env.RAG_INGEST_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "access.token.lifespan": "900"
+      },
+      "defaultClientScopes": ["rag-claims"],
+      "protocolMappers": [
+        {
+          "name": "audience-rag-ingest",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "rag-ingest",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "rag-eval",
+      "name": "RAG evaluation runner",
+      "description": "Confidential evaluation identity carrying the ci-runner role (client credentials)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${env.RAG_EVAL_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "access.token.lifespan": "900"
+      },
+      "defaultClientScopes": ["rag-claims"],
+      "protocolMappers": [
+        {
+          "name": "audience-rag-eval",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "rag-eval",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "ci-runner",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-role-mapper",
+          "config": {
+            "role": "ci-runner"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "rag-eval-user",
+      "name": "RAG evaluation user (local only)",
+      "description": "Local-only password-grant client for eval-bot (DECISIONS.md); never deployed",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "attributes": {
+        "standard.token.exchange.enabled": "true"
+      },
+      "defaultClientScopes": ["rag-claims"],
+      "protocolMappers": [
+        {
+          "name": "audience-rag-bff",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "rag-bff",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,119 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="step3-lvl3-v1-api-authorizer" name="L3 API authorizer (AWS)">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2200" pageHeight="1500" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b style=&quot;font-size:18px&quot;&gt;C4 Level 3 - API Gateway REQUEST authorizer (step 3, aws, v1, Draft)&lt;/b&gt;&lt;br&gt;Date: 2026-12-02 · Status: Draft · Realises the &lt;b&gt;rag-authorizer-prod&lt;/b&gt; container from aws_step3_lvl2_v6 and aws_step1_lvl2_v15&lt;br&gt;Requirements: NFR-01, NFR-06 · ADRs: 0007 encryption, 0008 private ingress, 0011 permissions (claims source only), 0015 streaming, 0016 audit, 0017 observability, 0020 residency&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;The authorizer authenticates only: RS256 signature plus iss, aud, exp, nbf and azp. It forwards the signed JWT groups/roles as context. It does NOT decide entitlements; the file service/BFF resolves entitlements at query time with a ≤ 60 s cache and fails closed (see step1_lvl3_v1_file-service). Result cache 60 s, per identity source and methodArn. The IdP is outside the bands; the JWKS fetch is the only IdP call from the authorizer.&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="2120" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="band-representation" value="&lt;b&gt;Representation (event handler, event DTO, IAM policy mapping)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="400" width="1800" height="280" as="geometry" />
+        </mxCell>
+        <mxCell id="band-business" value="&lt;b&gt;Business logic (JWT verification, claims extraction, allow/deny rules)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="710" width="1800" height="360" as="geometry" />
+        </mxCell>
+        <mxCell id="band-repository" value="&lt;b&gt;Repository (JWKS fetch only; no data store)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1100" width="1800" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="x-apigw" value="&lt;b&gt;rag-api-prod&lt;/b&gt;&lt;br&gt;[Amazon API Gateway REST · trigger]&lt;br&gt;• PRIVATE endpoint, WAF in front&lt;br&gt;• identity source: Authorization header&lt;br&gt;• REQUEST authorizer per route&lt;br&gt;• 429 on throttle; stream idle timeout is on the ALB/edge path, not here" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E8F1FB;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="60" y="140" width="240" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="x-cache" value="&lt;b&gt;authorizer result cache&lt;/b&gt;&lt;br&gt;[API Gateway · 60 s TTL]&lt;br&gt;• per identity source and methodArn&lt;br&gt;• policy scoped per route&lt;br&gt;• managed in-memory cache by API Gateway" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E8F1FB;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="60" y="305" width="240" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="note-ingress" value="&lt;b&gt;Trigger and cache boundary&lt;/b&gt;&lt;br&gt;The API Gateway and its 60 s result cache sit outside the system bands: they are the invocation boundary, not authorizer code. Cache per identity source and methodArn, per route. A cached allow expires within 60 s. A revoked entitlement is handled by the file service/BFF query-time entitlement resolution (≤ 60 s, fail-closed), not here.&lt;br&gt;&lt;b&gt;L2→L3:&lt;/b&gt; API GW → x-apigw; JWT validation → AuthService.verify; IdP → x-idp; no store → JWKS cache only. The IdP private egress mechanism requires an ADR (`/create-adr`).&lt;br&gt;&lt;b&gt;rag-authorizer-prod mapping:&lt;/b&gt; r-handler, r-event, r-policy, b-verifier, b-claims, b-rules, b-jwks-cache, d-jwks. &lt;b&gt;Out of scope here:&lt;/b&gt; BFF/file-service entitlement resolution, retrieve/generate/answer, and all data stores." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="360" y="140" width="760" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="x-idp" value="&lt;b&gt;Corporate IdP / Keycloak&lt;/b&gt;&lt;br&gt;[OIDC · external]&lt;br&gt;• realm rag with RS256 keys&lt;br&gt;• publishes and rotates JWKS&lt;br&gt;• token exchange for service calls" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="140" width="260" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="r-handler" value="&lt;b&gt;main.py · lambda_handler&lt;/b&gt;&lt;br&gt;[AWS Lambda · Python 3.12]&lt;br&gt;• reads methodArn, headers, route&lt;br&gt;• calls AuthService.verify&lt;br&gt;• returns an IAM Allow/Deny policy" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="40" y="60" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="r-event" value="&lt;b&gt;AuthorizerEvent DTO&lt;/b&gt;&lt;br&gt;[Pydantic v2]&lt;br&gt;• Authorization header, methodArn, identitySource&lt;br&gt;• extra=forbid; missing token → Deny" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5F2A5;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="340" y="60" width="220" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="r-policy" value="&lt;b&gt;policy mapper&lt;/b&gt;&lt;br&gt;[Python · pure function]&lt;br&gt;• principalId = userId&lt;br&gt;• context: userId, tenant, groups, roles, scope, azp&lt;br&gt;• Allow or Deny on the method ARN" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5F2A5;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="600" y="60" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="note-policy" value="&lt;b&gt;What the authorizer returns&lt;/b&gt;&lt;br&gt;&lt;b&gt;Allow context:&lt;/b&gt; principalId = userId; tenant; groups (e.g. /acme/geneva); roles (user, records-admin); scope; azp. Route-level role and ACL checks remain in the file service.&lt;br&gt;&lt;b&gt;Deny:&lt;/b&gt; any signature, issuer, audience, expiry, not-before or azp failure returns Deny with a generic reason; the response never echoes the token or a decoder error.&lt;br&gt;&lt;b&gt;Cache:&lt;/b&gt; 60 s, per identity source and methodArn, per route. The token is hashed for the key; no clear token is persisted.&lt;br&gt;&lt;b&gt;Entitlements:&lt;/b&gt; not decided here. Groups and roles come from the signed JWT; the file service/BFF resolves entitlements at query time (≤ 60 s, fail-closed)." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="band-representation">
+          <mxGeometry x="900" y="50" width="860" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="b-verifier" value="&lt;b&gt;AuthService.verify&lt;/b&gt;&lt;br&gt;[Python 3.12 · PyJWT PyJWKClient]&lt;br&gt;• RS256 only; reject alg=none / HS*&lt;br&gt;• verify signature, iss, aud=rag-bff, exp, nbf, azp&lt;br&gt;• clock skew ≤ 60 s&lt;br&gt;• any failure → permanent INVALID_TOKEN → Deny" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="40" y="60" width="300" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="b-claims" value="&lt;b&gt;claims extraction&lt;/b&gt;&lt;br&gt;[Python · Claims mapper]&lt;br&gt;• userId = sub&lt;br&gt;• tenant, groups, roles, scope from the signed JWT&lt;br&gt;• azp must be present; missing tenant → Deny" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="400" y="60" width="240" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="b-rules" value="&lt;b&gt;authorization rules&lt;/b&gt;&lt;br&gt;[Python · fail closed]&lt;br&gt;• route/method ARN is an allowed route&lt;br&gt;• token type = Bearer&lt;br&gt;• no directory lookup and no claim re-validation" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="680" y="60" width="240" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="b-jwks-cache" value="&lt;b&gt;JWKS cache&lt;/b&gt;&lt;br&gt;[In-memory · per warm Lambda]&lt;br&gt;• PyJWKClient cache 600 s&lt;br&gt;• key id → public key&lt;br&gt;• no persistent store" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="400" y="210" width="240" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="note-rules" value="&lt;b&gt;Verification and latency budget&lt;/b&gt;&lt;br&gt;• RS256 enforced; `alg=none` and symmetric algorithms are rejected before any key lookup.&lt;br&gt;• `iss` must equal the configured Keycloak realm; `aud` must contain `rag-bff`; `azp` is forwarded for audit.&lt;br&gt;• `exp` and `nbf` are checked with ≤ 60 s clock skew; a token without `exp` is rejected.&lt;br&gt;• The JWKS URL is configuration, not a secret. An unknown `kid` forces one refresh, then fails closed.&lt;br&gt;• The authorizer reads no question, filename or body field.&lt;br&gt;• Any exception becomes a Deny; the error code is logged, the token is not.&lt;br&gt;• Authorizer p95 budget ≤ 50 ms (cache hit ≤ 5 ms).&lt;br&gt;• The JWKS fetch is the only IdP call from the authorizer; groups/roles come from the signed JWT. The file service/BFF also call the directory for entitlements." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="band-business">
+          <mxGeometry x="960" y="50" width="800" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="d-jwks" value="&lt;b&gt;JwksRepository&lt;/b&gt;&lt;br&gt;[Python · PyJWKClient / HTTPS]&lt;br&gt;• GET /realms/rag/protocol/openid-connect/certs&lt;br&gt;• timeout 2 s, one retry&lt;br&gt;• parses the JWK set, returns keys by kid" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="40" y="60" width="260" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="note-repo" value="&lt;b&gt;No data store except the JWKS cache&lt;/b&gt;&lt;br&gt;No DynamoDB, S3, OpenSearch, Secrets Manager or KMS data key. The JWKS is public metadata. The Lambda uses no `/tmp` state and writes no audit record; CloudWatch Logs is the only persistent log sink. The API Gateway result cache is a managed in-memory cache by API Gateway, 60 s TTL, per identity source and methodArn; no clear token is persisted. The in-memory JWKS cache dies with the execution environment.&lt;br&gt;&lt;b&gt;JWKS cache:&lt;/b&gt; 600 s, per warm Lambda, no persistence. No persistent store, so backup/replication is N/A." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="band-repository">
+          <mxGeometry x="340" y="50" width="700" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="note-observability" value="&lt;b&gt;Observability and SIEM export&lt;/b&gt;&lt;br&gt;CloudWatch Logs JSON (retention 90 days): request id, route, allow/deny, reason code, latency; never the token or a claims dump. Metrics: allow, deny, invalid-token by code, JWKS fetch errors, p95 latency. X-Ray/OpenTelemetry span with correlation id. Alarms: deny spike, JWKS failure, Lambda errors. Lambda reserved concurrency 20 (autoscaling within quota). SIEM export of allow/deny is target-state and NOT built in v1 (DECISIONS.md); the log group uses SSE-KMS alias/rag-prod." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="band-repository">
+          <mxGeometry x="1080" y="50" width="680" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="note-network" value="&lt;b&gt;Network and IAM&lt;/b&gt;&lt;br&gt;Region eu-central-1, 3 AZs. VPC 10.40.0.0/16: app 10.40.0.0/20, .16.0/20, .32.0/20; data 10.40.64.0/22, .68.0/22, .72.0/22; endpoints 10.40.80.0/24, .81.0/24, .82.0/24. One route table per AZ; no IGW/NAT. Interface endpoints: logs, monitoring, kms, execute-api, sts. execute-api VPC endpoint and a private API resource policy. Route 53 private hosted zone `rag.internal` + ACM certificate on the private API. SG lambda-auth egress 443 to the endpoint SG and the IdP JWKS path only. The IdP JWKS path is the OPEN DECISION component x-egress: Direct Connect/VPN attachment via TGW or private link/interface endpoint; the mechanism requires an ADR (`/create-adr`). DNS resolver and certificate trust to be recorded. Execution role logs:CreateLogStream/PutLogEvents only; permission boundary rag-boundary-prod. Flow logs 90 days." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="band-repository">
+          <mxGeometry x="340" y="220" width="700" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="note-na" value="&lt;b&gt;Not applicable / boundary mapping&lt;/b&gt;&lt;br&gt;No LB or CDN; API Gateway is the trigger, WAF is in front. No TGW/peering for client ingress; the IdP egress path is the open decision (may use TGW/Direct Connect or private link). No custom NACLs. No queue/stream/topic. No object store, database, vector store or search index. No model endpoint. No cache beyond the 60 s result cache and 600 s JWKS cache; no persistent store, so backup/replication is N/A. Single region, no DR replica. All subnets are private; no public or isolated subnets. No ingress of its own; invoked by API Gateway. L2 rate-limit/429 is on API Gateway; the 30 s idle timeout is the ALB/edge stream path (ADR-0015), not on this path. Authorizer integration timeout 10 s; p95 budget ≤ 50 ms. Baseline note: the L2 drawing labels HTTP edges `[http]`; this L3 uses `[https]` because TLS is mandatory (ADR-0007). The L2 drawing is not edited here.&lt;br&gt;&lt;b&gt;Legend:&lt;/b&gt; solid = synchronous call; dashed = event/queue or open-decision path." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="band-repository">
+          <mxGeometry x="1080" y="220" width="680" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="e-apigw-cache" value="write cached result (per identity source + methodArn, 60 s)&#10;[API Gateway cache]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="x-apigw" target="x-cache">
+          <mxGeometry relative="1" as="geometry"><Array as="points" /></mxGeometry>
+        </mxCell>
+        <mxCell id="e-apigw-handler" value="1 invoke REQUEST authorizer&#10;[AWS invoke]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0.1667;entryY=0;" edge="1" parent="1" source="x-apigw" target="r-handler">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="320" y="195" /><mxPoint x="320" y="430" /><mxPoint x="120" y="430" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e-handler-event" value="2 parse event [in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="r-handler" target="r-event">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-event-verifier" value="3 verify token&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="r-event" target="b-verifier">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="490" y="690" /><mxPoint x="210" y="690" /><mxPoint x="230" y="770" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e-verifier-claims" value="4 return claims [in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="b-verifier" target="b-claims">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-claims-rules" value="5 check route and token type&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="b-claims" target="b-rules">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-rules-policy" value="6 build Allow/Deny + context&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=1;" edge="1" parent="1" source="b-rules" target="r-policy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-verifier-jwks-cache" value="request signing key&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0;entryY=0.5;" edge="1" parent="1" source="b-verifier" target="b-jwks-cache">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="230" y="955" /><mxPoint x="440" y="955" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e-jwks-cache-repo" value="fetch JWKS on cache miss&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.346;entryY=0;" edge="1" parent="1" source="b-jwks-cache" target="d-jwks">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="500" y="1080" /><mxPoint x="170" y="1080" /><mxPoint x="170" y="1160" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e-jwks-idp" value="GET JWKS&#10;[https · TLS 1.2]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=1;entryY=0.25;" edge="1" parent="1" source="d-jwks" target="x-egress">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="250" y="1090" /><mxPoint x="1860" y="1090" /><mxPoint x="1860" y="167.5" /><mxPoint x="1480" y="167.5" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e-policy-handler" value="7 return IAM policy + context&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.333;entryY=0;" edge="1" parent="1" source="r-policy" target="r-handler">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="770" y="440" /><mxPoint x="160" y="440" /><mxPoint x="160" y="460" /></Array></mxGeometry>
+        </mxCell>
+        <mxCell id="e-handler-apigw" value="8 return authorizer result&#10;[synchronous response]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="r-handler" target="x-apigw">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="30" y="510" /><mxPoint x="30" y="195" /></Array></mxGeometry>
+        </mxCell>
+      <mxCell id="x-egress" value="&lt;b&gt;Private IdP egress path&lt;/b&gt;&lt;br&gt;[OPEN DECISION · private connectivity]&lt;br&gt;• Direct Connect or VPN attachment via Transit Gateway, or a private link/interface endpoint to the IdP&lt;br&gt;• no IGW/NAT/internet&lt;br&gt;• DNS resolver and certificate trust to be recorded&lt;br&gt;• SG lambda-auth egress 443 to this path only&lt;br&gt;• mechanism requires an ADR (`/create-adr`)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1"><mxGeometry x="1200" y="140" width="280" height="110" as="geometry" /></mxCell><mxCell id="e-egress-idp" value="forward over the private path (open decision)&#10;[private connectivity]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=0;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="x-egress" target="x-idp"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1340" y="130" /><mxPoint x="2030" y="130" /></Array></mxGeometry></mxCell></root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

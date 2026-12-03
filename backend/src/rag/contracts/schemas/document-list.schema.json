@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/document-list.schema.json",
+  "title": "DocumentList",
+  "description": "A page of document records visible to the caller after tenant and ACL filtering.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "items",
+    "total"
+  ],
+  "properties": {
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "document-get.schema.json"
+      },
+      "description": "Visible document records."
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of records in this response."
+    }
+  },
+  "examples": [
+    {
+      "items": [
+        {
+          "docId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+          "version": 1,
+          "filename": "policy-2026-01.pdf",
+          "sizeBytes": 123456,
+          "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "mime": "application/pdf",
+          "aclGroups": [
+            "/acme/geneva"
+          ],
+          "docClass": "regulated",
+          "tenant": "acme",
+          "status": "REGISTERED",
+          "archived": false,
+          "reasonCode": null,
+          "currentStep": null,
+          "updatedAt": "2026-12-02T10:15:30Z",
+          "uploaderId": "rita"
+        }
+      ],
+      "total": 1
+    }
+  ]
+}
