@@ -50,7 +50,9 @@ for `/implement`.
   external systems. No line intersections, every line labelled with what happens, communication
   types in `[]` at all levels, queues/streams/brokers on lines instead of boxes, generic
   technology categories only at Level 2, specific technologies and complete infrastructure at
-  Level 3. Drawings live in `architecture/` as draw.io XML; never use another format.
+  Level 3. Drawings live in `architecture/` as draw.io XML; never use another format. A committed
+  PNG render is exported at high resolution (`--scale 3`, long edge ≥ 4000 px) so its text stays
+  legible when zoomed; re-export the whole folder at the same scale.
 - **Contracts:** `backend/src/rag/contracts/` is the only source of message and API shapes. A
   contract change updates the JSON Schema, the Python DTO, the TypeScript type, and the contract
   test in the same change.
