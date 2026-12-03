@@ -66,7 +66,7 @@ test: check-poetry ## Run backend unit tests (integration and UI excluded unless
 	cd backend && "$(POETRY)" run pytest -m "not integration"
 	@if [ -f ui/package.json ]; then cd ui && npm test -- --run; else echo "ui/package.json not present yet; skipping UI tests"; fi
 
-drawings-png: ## Re-export every architecture drawing to PNG at --scale 3.
+drawings-png: ## Re-export every architecture drawing to PNG within the draw.io canvas limit.
 	./scripts/export-drawings.sh
 
 tf-check: ## Run terraform fmt/validate and tflint on both roots.
