@@ -220,8 +220,8 @@ Population
 Search (retrieve worker, both queries in parallel with identical filters)
 // FILTER: built by utils/filters.py; an empty aclGroups list raises before any call (fail closed)
 [ { "term": { "tenant": "acme" } },
-  { "terms": { "aclGroups": ["/acme/geneva"] } },
-  { "terms": { "docClass": ["general", "regulated"] } } ]
+  { "terms": { "aclGroups": ["/acme/geneva"] } } ]
+// The low-tier path adds { "term": { "docClass": "general" } } to FILTER (ADR-0022); standard queries retrieve every class.
 
 // BM25 query
 { "size": 20, "timeout": "500ms", "_source": ["chunkId", "parentId", "docId", "pageStart", "pageEnd", "sectionPath", "entityIds"],
