@@ -30,8 +30,8 @@ for `/implement`.
 3. [ARCHITECTURE.md](ARCHITECTURE.md) — the summary, decision register, and the v1 repository
    layout, store configuration, and CI/test fixtures.
 4. [SECURITY.md](SECURITY.md) — the v1 security baseline.
-5. [DECISIONS.md](DECISIONS.md) — v1 fixed implementation choices, scope cuts, and planned
-   ADR/drawing revisions.
+5. [DECISIONS.md](DECISIONS.md) — v1 fixed implementation choices, scope cuts, and the open
+   alignment item.
 6. [docs/v1-scope.md](docs/v1-scope.md) — what v1 deliberately does not build, the C15
    pre-deployment review, and how the local profile relates to the target.
 7. [architecture/](architecture/) — C4 drawings. Level 3 drawings are the code-layout contract.

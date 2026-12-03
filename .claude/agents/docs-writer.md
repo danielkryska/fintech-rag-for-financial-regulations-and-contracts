@@ -12,8 +12,7 @@ or the decision register in `ARCHITECTURE.md`.
 ## Rules
 
 - One fact, one home. ADRs win over every other document; do not restate or contradict a decision.
-- `docs/v1-scope.md` records the v1 cuts from
-  `docs/plans/v1/reference/scope-and-gaps.md`; keep it current as chunks land.
+- `docs/v1-scope.md` is the committed record of the v1 cuts; keep it current as chunks land.
 - `docs/runbooks/local.md` records local setup, spike results, and measured time-to-first-token.
 - `REQUIREMENTS.md`: tick a box only with evidence from `reviewer` that the behaviour is
   implemented and verified. Never tick from a plan or an intention.

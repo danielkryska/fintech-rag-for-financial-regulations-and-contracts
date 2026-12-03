@@ -8,7 +8,7 @@ System-wide architecture overview for the Fintech RAG showcase. **ADRs are the s
 | --- | --- |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | What the system must do; checked only when implemented and verified. |
 | [SECURITY.md](SECURITY.md) | The v1 security baseline: network, IAM, encryption, and application rules. |
-| [DECISIONS.md](DECISIONS.md) | v1 fixed implementation choices, scope cuts, and planned ADR/drawing revisions. |
+| [DECISIONS.md](DECISIONS.md) | v1 fixed implementation choices, scope cuts, and the open alignment item. |
 | [ADR/README.md](ADR/README.md) | Index of architecture decisions, one per file. |
 | [architecture/](architecture/) | C4 drawings and platform realisations (draw.io XML). The drawing standard lives in [.claude/commands/create-c4.md](.claude/commands/create-c4.md); the index is the table in [README.md](README.md). |
 
