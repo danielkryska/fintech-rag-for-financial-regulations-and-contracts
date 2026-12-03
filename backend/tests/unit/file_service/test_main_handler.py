@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import io
 import json
 import logging
+from typing import Any
 
 import pytest
 from fakes import FakeApplication, FakeRegistration, registration_body
 
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
+from rag.commons.telemetry import JsonFormatter
 from rag.file_service import main as main_module
 from rag.file_service.business.dispatch import HandlerResult
 
@@ -161,3 +164,57 @@ def test_unexpected_registration_failure_is_retried(monkeypatch: pytest.MonkeyPa
     )
 
     assert response == {"batchItemFailures": [{"itemIdentifier": "msg-0"}]}
+
+
+def _json_log_for(monkeypatch: pytest.MonkeyPatch, event: dict[str, Any]) -> dict[str, Any]:
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(JsonFormatter())
+    logger = logging.getLogger(main_module.__name__)
+    previous_level = logger.level
+    previous_propagate = logger.propagate
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    try:
+        main_module.lambda_handler(event, None)
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(previous_level)
+        logger.propagate = previous_propagate
+    return json.loads(stream.getvalue().strip().splitlines()[-1])
+
+
+def test_http_log_carries_document_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    _install(monkeypatch, FakeApplication(dispatcher=StubDispatcher()))
+    event = _http_event()
+    event["httpMethod"] = "POST"
+    event["resource"] = "/documents"
+    event["path"] = "/documents"
+    event["queryStringParameters"] = None
+    event["body"] = json.dumps({"filename": "policy.pdf", "sizeBytes": 100})
+    event["isBase64Encoded"] = False
+    event["requestContext"]["authorizer"]["tenant"] = "acme"
+
+    payload = _json_log_for(monkeypatch, event)
+
+    assert payload["stage"] == "upload"
+    assert payload["tenant"] == "acme"
+    assert payload["docName"] == "policy.pdf"
+    assert payload["sizeBytes"] == 100
+
+
+def test_sqs_log_carries_registration_metadata(monkeypatch: pytest.MonkeyPatch) -> None:
+    registration = FakeRegistration()
+    _install(monkeypatch, FakeApplication(dispatcher=StubDispatcher(), registration=registration))
+
+    payload = _json_log_for(
+        monkeypatch,
+        _sqs_event(registration_body("raw/acme/doc-1/1/policy.pdf", size=100)),
+    )
+
+    assert payload["stage"] == "registration"
+    assert payload["docId"] == "doc-1"
+    assert payload["tenant"] == "acme"
+    assert payload["docName"] == "policy.pdf"
+    assert payload["sizeBytes"] == 100

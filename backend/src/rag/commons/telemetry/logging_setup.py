@@ -6,6 +6,7 @@ import logging
 from typing import IO
 
 from rag.commons.telemetry.denylist import add_deny_list_filter
+from rag.commons.telemetry.fields import add_log_fields_filter
 from rag.commons.telemetry.json_logging import JsonFormatter
 
 _LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
@@ -20,9 +21,9 @@ def setup_logging(
     """Configure root logging and install the deny-list filter.
 
     ``json_output`` selects structured JSON lines when this call creates the
-    root handler (the authorizer needs JSON; other workers keep text). Safe to
-    call more than once: existing handlers keep their formatter and are only
-    given the filter if they do not have it yet.
+    root handler (the authorizer and file service need JSON; other workers keep
+    text). Safe to call more than once: existing handlers keep their formatter
+    and are only given the filters if they do not have them yet.
     """
     root = logging.getLogger()
     root.setLevel(level.upper())
@@ -34,4 +35,5 @@ def setup_logging(
         handler.setFormatter(formatter)
         root.addHandler(handler)
     for existing in root.handlers:
+        add_log_fields_filter(existing)
         add_deny_list_filter(existing)

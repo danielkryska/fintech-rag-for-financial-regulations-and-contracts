@@ -16,8 +16,13 @@ from rag.commons.telemetry import (
     DENY_LIST_FIELDS,
     DenyListFilter,
     JsonFormatter,
+    LogFieldsFilter,
     add_deny_list_filter,
+    add_log_fields_filter,
+    bind_log_fields,
+    current_log_fields,
     current_trace_id,
+    document_log_fields,
     extract_trace_context,
     inject_trace_context,
     is_denied_field,
@@ -123,6 +128,9 @@ def test_setup_logging_installs_the_filter() -> None:
     assert any(
         isinstance(item, DenyListFilter) for handler in root.handlers for item in handler.filters
     )
+    assert any(
+        isinstance(item, LogFieldsFilter) for handler in root.handlers for item in handler.filters
+    )
 
 
 def _json_log(logger_name: str, **extra: Any) -> dict[str, Any]:
@@ -188,6 +196,108 @@ def test_json_formatter_sanitizes_nested_mappings() -> None:
     )
 
     assert payload["metadata"] == {"docId": "doc-1"}
+
+
+def test_document_log_fields_uses_doc_name_and_omits_unknown_values() -> None:
+    fields = document_log_fields(
+        doc_id="doc-1",
+        doc_name="policy.pdf",
+        size_bytes=100,
+        tenant="acme",
+        stage="upload",
+    )
+
+    assert fields == {
+        "docId": "doc-1",
+        "docName": "policy.pdf",
+        "sizeBytes": 100,
+        "tenant": "acme",
+        "stage": "upload",
+    }
+    assert document_log_fields(stage="list") == {"stage": "list"}
+
+
+def test_bind_log_fields_propagates_to_every_json_record() -> None:
+    with bind_log_fields(
+        stage="upload",
+        docId="doc-1",
+        docName="policy.pdf",
+        sizeBytes=100,
+        tenant="acme",
+    ):
+        payload = _json_log("test.telemetry.fields.json")
+
+    assert payload["stage"] == "upload"
+    assert payload["docId"] == "doc-1"
+    assert payload["docName"] == "policy.pdf"
+    assert payload["sizeBytes"] == 100
+    assert payload["tenant"] == "acme"
+
+
+def test_bind_log_fields_drops_deny_listed_and_none_values() -> None:
+    with bind_log_fields(
+        stage="get",
+        docId="doc-1",
+        question="what is X?",
+        text="chunk text",
+        value="secret",
+        tenant=None,
+    ):
+        assert current_log_fields() == {"stage": "get", "docId": "doc-1"}
+
+
+def test_bind_log_fields_restores_the_previous_context() -> None:
+    assert current_log_fields() == {}
+
+    with bind_log_fields(stage="upload"):
+        with bind_log_fields(docId="doc-1"):
+            assert current_log_fields() == {"stage": "upload", "docId": "doc-1"}
+        assert current_log_fields() == {"stage": "upload"}
+
+    assert current_log_fields() == {}
+
+
+def test_log_fields_filter_copies_metadata_onto_the_record() -> None:
+    logger = logging.getLogger("test.telemetry.fields.filter")
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    handler = ListHandler()
+    handler.addFilter(LogFieldsFilter())
+    logger.handlers = [handler]
+
+    with bind_log_fields(stage="get", docId="doc-1", docName="policy.pdf", tenant="acme"):
+        logger.info("file request")
+
+    record = handler.records[0]
+    assert record["stage"] == "get"
+    assert record["docId"] == "doc-1"
+    assert record["docName"] == "policy.pdf"
+    assert record["tenant"] == "acme"
+
+
+def test_log_fields_filter_never_adds_a_deny_listed_field() -> None:
+    logger = logging.getLogger("test.telemetry.fields.deny")
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    handler = ListHandler()
+    handler.addFilter(LogFieldsFilter())
+    logger.handlers = [handler]
+
+    with bind_log_fields(stage="get", question="what is X?"):
+        logger.info("file request")
+
+    assert handler.records[0]["stage"] == "get"
+    assert "question" not in handler.records[0]
+
+
+def test_add_log_fields_filter_is_idempotent() -> None:
+    handler = ListHandler()
+
+    add_log_fields_filter(handler)
+    add_log_fields_filter(handler)
+
+    filters = [item for item in handler.filters if isinstance(item, LogFieldsFilter)]
+    assert len(filters) == 1
 
 
 def test_setup_telemetry_without_endpoint_does_not_export() -> None:

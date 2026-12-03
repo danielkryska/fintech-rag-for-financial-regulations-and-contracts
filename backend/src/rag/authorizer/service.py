@@ -16,7 +16,7 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from rag.authorizer.cache import ResultCache
+from rag.authorizer.cache import CacheWrite, ResultCache
 from rag.authorizer.events import REQUEST_TYPE, AuthorizerEvent
 from rag.authorizer.models import AuthorizedCaller, Decision
 from rag.commons.auth import AuthService, Claims
@@ -57,13 +57,21 @@ class AuthorizerService:
         auth: AuthService,
         config: AuthorizerConfig | None = None,
         *,
-        cache: ResultCache | None = None,
+        cache: ResultCache[Decision] | None = None,
         wall_clock: Callable[[], float] = time.time,
     ) -> None:
         self._auth = auth
         self._config = config or AuthorizerConfig()
-        self._cache = cache or ResultCache(ttl_seconds=self._config.cache_ttl_seconds)
+        self._cache: ResultCache[Decision] = cache or ResultCache(
+            ttl_seconds=self._config.cache_ttl_seconds
+        )
         self._wall_clock = wall_clock
+        # Caching is a decorator over the verify step, not a manual get/put at
+        # every call site. Only allows are cached: ``_verify`` returns a plain
+        # ``Decision`` for a denial, which the decorator never stores.
+        self._cached_verify: Callable[[str, str], Decision] = self._cache.cached_decision(
+            key=_cache_key
+        )(self._verify)
 
     def authorize(self, event: AuthorizerEvent) -> Decision:
         """Authenticate the request and return an allow or deny decision."""
@@ -73,13 +81,9 @@ class AuthorizerService:
         token = event.bearer_token()
         if token is None:
             return Decision(reason=ErrorCode.INVALID_TOKEN)
-        cache_key = _cache_key(token, event.method_arn)
-        cached = self._cache.get(cache_key)
-        if cached is not None:
-            return Decision(caller=cached)
-        return self._verify(token, cache_key)
+        return self._cached_verify(token, event.method_arn)
 
-    def _verify(self, token: str, cache_key: str) -> Decision:
+    def _verify(self, token: str, method_arn: str) -> Decision | CacheWrite[Decision]:
         try:
             claims = self._auth.verify(token, audience=self._config.audience)
         except AppError as exc:
@@ -89,12 +93,10 @@ class AuthorizerService:
         if not claims.tenant:
             return Decision(reason=ErrorCode.ENTITLEMENT_MISSING)
         caller = _caller_from(claims, claims.tenant)
-        self._cache.put(
-            cache_key,
-            caller,
+        return CacheWrite(
+            value=Decision(caller=caller),
             ttl_seconds=self._cache_ttl(claims.exp),
         )
-        return Decision(caller=caller)
 
     def _cache_ttl(self, token_expiry: int) -> float:
         remaining = token_expiry - self._wall_clock()

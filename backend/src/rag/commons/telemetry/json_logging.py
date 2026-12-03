@@ -12,6 +12,7 @@ import logging
 from typing import Any
 
 from rag.commons.telemetry.denylist import is_denied_field, sanitize_log_value
+from rag.commons.telemetry.fields import current_log_fields
 
 #: Attributes every ``LogRecord`` carries; they are not user-supplied extras.
 _RESERVED_ATTRIBUTES: frozenset[str] = frozenset(
@@ -55,6 +56,15 @@ class JsonFormatter(logging.Formatter):
             "logger": record.name,
             "message": record.getMessage(),
         }
+        # Handler-bound metadata (document ids, names, sizes, tenant, stage).
+        # Merged here as well as by LogFieldsFilter so a JSON handler that was
+        # added without the filter still renders it.
+        for key, value in current_log_fields().items():
+            if key in payload or key in _RESERVED_ATTRIBUTES or key.startswith("_"):
+                continue
+            if is_denied_field(key):
+                continue
+            payload[key] = sanitize_log_value(value)
         for key, value in record.__dict__.items():
             if key in _RESERVED_ATTRIBUTES or key.startswith("_") or is_denied_field(key):
                 continue
