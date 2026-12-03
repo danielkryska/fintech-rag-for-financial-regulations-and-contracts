@@ -1,0 +1,139 @@
+name: release
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-master
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the full history and tags
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Compute the next version
+        id: next
+        run: |
+          set -euo pipefail
+
+          latest_tag=$(
+            git tag --list 'v*' --sort=-v:refname \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+              | head -n 1 || true
+          )
+
+          if [ -n "$latest_tag" ]; then
+            version=${latest_tag#v}
+            major=${version%%.*}
+            rest=${version#*.}
+            minor=${rest%%.*}
+            patch=${rest#*.}
+            range="${latest_tag}..HEAD"
+          else
+            major=0
+            minor=0
+            patch=0
+            range="HEAD"
+          fi
+
+          commits=$(git log --format='%h %s' "$range")
+
+          has_feat=false
+          has_fix=false
+          if printf '%s\n' "$commits" | grep -Eq '^[0-9a-f]+ feat(\([^)]*\))?!?: '; then
+            has_feat=true
+          fi
+          if printf '%s\n' "$commits" | grep -Eq '^[0-9a-f]+ fix(\([^)]*\))?!?: '; then
+            has_fix=true
+          fi
+
+          if [ "$has_feat" = false ] && [ "$has_fix" = false ]; then
+            echo "No feat or fix commits since ${latest_tag:-the initial commit}; nothing to release."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Features bump the minor version, fixes bump the patch version.
+          if [ "$has_feat" = true ]; then
+            minor=$((minor + 1))
+            patch=0
+          else
+            patch=$((patch + 1))
+          fi
+
+          {
+            echo "skip=false"
+            echo "version=${major}.${minor}.${patch}"
+            echo "tag=v${major}.${minor}.${patch}"
+            echo "previous=${latest_tag}"
+            echo "range=${range}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build the release notes
+        if: steps.next.outputs.skip == 'false'
+        env:
+          PREVIOUS: ${{ steps.next.outputs.previous }}
+          RANGE: ${{ steps.next.outputs.range }}
+          TAG: ${{ steps.next.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          commits=$(git log --format='%h %s' "$RANGE")
+
+          section() {
+            local kind="$1" title="$2"
+            if printf '%s\n' "$commits" | grep -Eq "^[0-9a-f]+ ${kind}(\([^)]*\))?!?: "; then
+              printf '### %s\n\n' "$title"
+              printf '%s\n' "$commits" | while read -r sha subject; do
+                if printf '%s' "$subject" | grep -Eq "^${kind}(\([^)]*\))?!?: "; then
+                  desc=$(printf '%s' "$subject" | sed -E "s/^${kind}(\([^)]*\))?!?: //")
+                  printf -- '- %s ([%s](%s/%s/commit/%s))\n' \
+                    "$desc" "$sha" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$sha"
+                fi
+              done
+              printf '\n'
+            fi
+          }
+
+          {
+            echo "## What's Changed"
+            echo
+            if [ -n "$PREVIOUS" ]; then
+              echo "Changes since \`${PREVIOUS}\`."
+            else
+              echo "First release."
+            fi
+            echo
+            section feat "Features"
+            section fix "Fixes"
+            if [ -n "$PREVIOUS" ]; then
+              echo "**Full Changelog**: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${PREVIOUS}...${TAG}"
+            fi
+          } > release-notes.md
+
+      - name: Bump the version, tag, and publish the release
+        if: steps.next.outputs.skip == 'false'
+        env:
+          VERSION: ${{ steps.next.outputs.version }}
+          TAG: ${{ steps.next.outputs.tag }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          printf '%s\n' "$VERSION" > VERSION
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION
+          git commit -m "chore(release): ${TAG} [skip ci]"
+          git tag -a "$TAG" -m "$TAG"
+          git push origin "HEAD:${GITHUB_REF_NAME}" --follow-tags
+          gh release create "$TAG" --title "$TAG" --notes-file release-notes.md
