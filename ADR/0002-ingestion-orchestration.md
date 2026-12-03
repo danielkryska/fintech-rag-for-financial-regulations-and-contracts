@@ -7,7 +7,7 @@
 - **Scope:** Cross-cutting
 - **Related:** FR-01, NFR-02, NFR-03, NFR-07
 
-> Revised 2026-12 (v1 plan, item A5): the AWS realisation follows the Level 2 drawing — an event-driven Lambda orchestrator whose processing state lives in `rag-temp-meta`, with retries and dead-letter handling from SQS.
+> Revised 2026-12 (v1 plan, item A5): the AWS realisation is an event-driven Lambda orchestrator whose processing state lives in `rag-temp-meta`, with retries and dead-letter handling from SQS. This is the production choice for v1, on its own merits; Step Functions is recorded as the rejected option.
 
 ## Context
 
@@ -48,7 +48,7 @@ This ADR settles it now because the orchestrator is the backbone of step 1 — e
 
 Step Functions on AWS, Durable Functions on Azure, an equivalent coordinator on Kubernetes. The pipeline is expressed as workflow definitions; workers stay stateless. Pros: retries, DLQ, history, and idempotency come from the platform; near-zero idle cost (SR-3). Cons: per-platform definition dialect; the K8s target needs an operator-grade coordinator. Failure mode: workflow service outage — documents stay in the raw store, workflows resume from history.
 
-The AWS v1 realisation is narrower and follows the newer Level 2 drawing: an event-driven Lambda orchestrator keeps its processing state in the `rag-temp-meta` table, and the queue supplies retries and the dead-letter path. That keeps HR-1 to HR-6 while the local profile cannot exercise Step Functions service integrations (ADR-0023). SR-1 is traded in v1 until those integrations are verified: the Lambda orchestrator is application code, not a readable workflow definition, and the step to Step Functions restores SR-1.
+The AWS v1 realisation is an event-driven Lambda orchestrator that keeps its processing state in the `rag-temp-meta` table, with the queue supplying retries and the dead-letter path. It is chosen as the production design, not as a local shortcut: it removes the per-platform workflow dialect, keeps every stage in application code and in the same handlers that run in both profiles, and has no idle cost. SR-1 is traded deliberately for v1 — the pipeline is application code rather than a readable workflow definition. A managed workflow engine restores SR-1 when a step needs long-running, compensated, or independently auditable execution.
 
 ### Option B — custom orchestration service
 
@@ -60,7 +60,7 @@ One process drives the pipeline. Simplest possible, but fails HR-1 to HR-3: a re
 
 ## Decision
 
-We will adopt **Option A**: a managed workflow engine per platform, with stateless workers on a shared queue. Events between stages carry only IDs; consumers fetch payloads from the stores by pointer (HR-4). On AWS, the recorded v1 realisation is an **event-driven Lambda orchestrator** with its processing state in `rag-temp-meta` and retries and dead-letter handling from SQS, following the Level 2 drawing; Step Functions remains the target once its service integrations are verified in the deployment environment. Reversal: if the three targets drift in capabilities, re-evaluate with a portable workflow definition layer before falling back to Option B.
+We will adopt **Option A**: a managed workflow engine per platform, with stateless workers on a shared queue. Events between stages carry only IDs; consumers fetch payloads from the stores by pointer (HR-4). For v1 on AWS, the production realisation is an **event-driven Lambda orchestrator** with its processing state in `rag-temp-meta` and retries and dead-letter handling from SQS: the workflow-engine dialect is deferred until a stage needs long-running or compensated execution. Step Functions is the recorded alternative for that stage. Reversal: if a pipeline stage needs long-running, compensated, or independently auditable execution, or the three targets drift in capabilities, re-evaluate with a portable workflow definition.
 
 ### Exemplar flow (synthetic data)
 
@@ -110,8 +110,8 @@ flowchart TD
 ## Consequences
 
 - **Positive:** idempotent ingestion; retries and DLQ without our own state machine; the orchestrator stays small and reviewable.
-- **Negative:** per-platform workflow dialects remain a maintenance cost; the K8s coordinator is the weakest link to evaluate early; the AWS Step Functions realisation must be verified before it replaces the orchestrator.
-- **Follow-ups:** pick and spike the K8s coordinator (owner: architect-k8s); define the event schema (owner: worker model ADR-0003); verify Step Functions service integrations before migrating the AWS realisation (owner: infrastructure).
+- **Negative:** per-platform workflow dialects remain a maintenance cost; the K8s coordinator is the weakest link to evaluate early; the AWS workflow-engine realisation stays unproven until a stage needs it.
+- **Follow-ups:** pick and spike the K8s coordinator (owner: architect-k8s); define the event schema (owner: worker model ADR-0003); revisit Step Functions when a stage needs long-running, compensated, or independently auditable execution (owner: infrastructure).
 
 ## Neglected
 

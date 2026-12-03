@@ -59,7 +59,7 @@ The full LocalStack service set under a subscription. Pros: the widest coverage 
 
 ### Option C — MiniStack + Docker Compose
 
-MiniStack, an MIT-licensed local AWS emulator on port 4566 with the Docker socket mounted and the OpenSearch data plane enabled, plus Docker Compose for the supporting services (Keycloak, Ollama, TEI, the NER service, Valkey, and the observability stack). Pros: no account and no cost (HR-2); it covers the services the v1 slices use (HR-6, SR-1); the same Terraform, handlers, and SDK calls run against it; it starts with one command (HR-7). Cons: IAM, routing, and endpoint-policy enforcement are partial, so security controls are proved by review and TFLint rather than by the emulator; some integrations are unverified, which is why the recorded revisions move Step Functions to an event-driven orchestrator (A5) and MSK to Valkey Streams (A7).
+MiniStack, an MIT-licensed local AWS emulator on port 4566 with the Docker socket mounted and the OpenSearch data plane enabled, plus Docker Compose for the supporting services (Keycloak, Ollama, TEI, the NER service, Valkey, and the observability stack). Pros: no account and no cost (HR-2); it covers the services the v1 slices use (HR-6, SR-1); the same Terraform, handlers, and SDK calls run against it; it starts with one command (HR-7). Cons: IAM, routing, and endpoint-policy enforcement are partial, so security controls are proved by review and TFLint rather than by the emulator; some integrations are unverified. Two recorded revisions (A5, A7) chose simpler production primitives that the emulator also runs — an event-driven orchestrator instead of Step Functions, and Valkey Streams instead of MSK — and both stand on their own merits.
 
 ### Option D — Floci
 

@@ -6,6 +6,8 @@ This project explores what it actually takes to run *RAG* (retrieval-augmented g
 
 The repository covers the full path from document ingestion to a governed answer: *OCR* and parsing, adaptive chunking, *hybrid retrieval* with permission-aware filtering, grounded generation with *inline citations*, evaluation discipline, and the **compliance, latency, and cost controls** that separate a demo from a system a bank could operate. It is intended to demonstrate **RAG at production depth (not toy depth)**, large-file handling, evaluation discipline, compliance thinking, and reasoning about *QPS* and cost in AI systems.
 
+v1 is a walking skeleton: the capabilities it deliberately defers, and the local stand-ins it uses instead, are recorded in [docs/v1-scope.md](docs/v1-scope.md).
+
 ## Start here
 
 | Document | What it covers |
@@ -39,6 +41,75 @@ The local prototype profile ([ADR-0023](ADR/0023-local-prototype-profile.md)) ru
 | 3 | Evaluation service (step 4) | Low-level architecture of the step-4 evaluation container | <a href="architecture/c4/step4_lvl3_v2_evaluation-service.drawio">step4_lvl3_v2_evaluation-service.drawio</a> | — |
 | 3 | File service / BFF routes (step 1, v1, Draft) | File CRUD, presigned upload, file registration, tenant/ACL filtering, name search, and archive across DynamoDB, S3, OpenSearch, and WORM audit | <a href="architecture/c4/step1_lvl3_v1_file-service.drawio">step1_lvl3_v1_file-service.drawio</a> | — |
 | 3 | API Gateway REQUEST authorizer (step 3, v1, Draft) | RS256 JWT verification, claims extraction, allow/deny policy, 60 s authorizer result cache; entitlements resolved at query time | <a href="architecture/c4/step3_lvl3_v1_api-authorizer.drawio">step3_lvl3_v1_api-authorizer.drawio</a> | — |
+
+## Run locally
+
+The local profile runs the same code, contracts, stores, queues, and security rules on local
+stand-in infrastructure ([ADR-0023](ADR/0023-local-prototype-profile.md)). You need Docker (or
+Podman), GNU Make, Python 3.12 with Poetry, and Node.js 22.
+
+1. `make bootstrap` creates the gitignored `local/.env.local` with generated local secrets. `make up`
+   runs it for you; run it first if you want to inspect the generated values.
+2. `make up` starts MiniStack (AWS emulation), Keycloak, OpenSearch, Jaeger, Prometheus, and Grafana,
+   and prints their endpoints.
+3. Deploy the backend into MiniStack: `make tf-bootstrap` (one-time state bucket), then
+   `make tf-network`, then `make tf-apply`. `make tf-apply` stages the Lambda dependencies, lets
+   Terraform pack the handler and layer artifacts, and creates the API Gateway routes;
+   `make identity-check` verifies the Keycloak realm, clients, and users.
+4. Run the backend gates with `make lint` and `make test` (they also run the UI lint and tests when
+   `ui/package.json` exists). `make test` excludes the `integration` marker; the integration tests
+   need the running stack from step 3.
+5. Run the UI dev server with `cd ui && npm install && npm run dev`, then open
+   <http://localhost:5173>.
+
+The UI reads `ui/.env.example`; copy it to `ui/.env.local` to override the defaults.
+
+| Setting | Local default |
+| --- | --- |
+| API base URL (`VITE_API_BASE_URL`) | `http://localhost:4566/restapis/c50710dd/local/_user_request_` |
+| OIDC issuer (`VITE_OIDC_ISSUER`) | `http://localhost:8080/realms/rag` |
+| Client id (`VITE_OIDC_CLIENT_ID`) | `rag-web` |
+| Mocks (`VITE_ENABLE_MOCKS`) | `true` (MSW mocks; set `false` to call the local API) |
+
+The OIDC issuer is the Keycloak realm `rag`; the local users, roles, and clients are described in
+[local/keycloak/README.md](local/keycloak/README.md).
+
+## Observability
+
+`make up` also starts the local observability stack. Jaeger and Prometheus are open; Grafana uses
+the admin credentials generated into `local/.env.local` by `make bootstrap`
+(`GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD`).
+
+| Tool | URL | Use it for |
+| --- | --- | --- |
+| Grafana | <http://localhost:3000> | Provisioned dashboards and alerting |
+| Jaeger | <http://localhost:16686> | Distributed traces for an ingestion or question path |
+| Prometheus | <http://localhost:9090> | Scrape targets and the raw metrics behind the dashboards |
+
+Open Grafana at <http://localhost:3000>, sign in with the `local/.env.local` credentials, open the
+**RAG** folder, and select **RAG local overview**; use Prometheus for ad-hoc metric queries and
+Jaeger to follow one trace across services.
+
+Dashboards are code: JSON files in `local/grafana/dashboards/`, provisioned by
+`local/grafana/provisioning/dashboards/dashboards.yml` into the Grafana folder `RAG` and polled
+every 30 seconds without a restart. The committed dashboard is **RAG local overview**
+(`rag-overview.json`: OTel collector and Prometheus scrape health). Alerting is provisioned from
+`local/grafana/provisioning/alerting/`; rule files placed there load when Grafana starts. Access,
+layout, datasources, and how to add a dashboard or alert rule are in
+[local/grafana/README.md](local/grafana/README.md).
+
+Logs are the Compose service and function output: `make logs` follows all services. Log lines
+carry ids, codes, and counts only; tokens, request bodies, and filenames are never logged, so a
+document's display name is not searchable in the logs. Resolve the name to its document id with
+the file list (`GET /documents?q=<name>` in the UI or API), then filter the stream by that id:
+
+```bash
+make logs | grep 'doc_id=<document-id>'          # Bash / Git Bash
+make logs | Select-String 'doc_id=<document-id>' # PowerShell
+```
+
+Registration and HTTP lines also carry `message_id` and `request_id`, which follow one request.
+v1 has no log store or Loki datasource; use Jaeger for the request-level trace across services.
 
 ## License
 

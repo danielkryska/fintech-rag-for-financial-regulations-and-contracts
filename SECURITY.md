@@ -69,5 +69,5 @@ LLM API egress (v1 exception)
 
 Application rules (enforced in commons)
 • JWTs: RS256 only; check iss, aud, exp, nbf and azp; JWKS cached 10 minutes; any failure is a permanent INVALID_TOKEN.
-• Logs carry ids, counts and codes only, never question text, chunk text or PII values. A log filter in commons/telemetry drops any field named in a deny list (question, text, piiBlock, value, prompt, answer).
+• Logs carry ids, counts, codes, and document metadata only: document id, tenant, pipeline stage, size in bytes, and document name (`docName`). They never carry question text, chunk text, document content, or PII values. A log filter in commons/telemetry drops any field named in a deny list (question, text, content, piiBlock, value, prompt, answer). A deployment whose filenames can carry personal data removes `docName` from the logged fields.
 • Every entitlement check fails closed: missing or empty entitlements mean no retrieval call is made.
