@@ -5,11 +5,13 @@
 - **Deciders:** Team Lead, Architect, Development Team
 - **Contributor:** Daniel Kryska
 - **Scope:** Cross-cutting
-- **Related:** ADR-0001, ADR-0004, ADR-0013, ADR-0014, ADR-0018, ADR-0019, NFR-07, EVAL-01, EVAL-05
+- **Related:** ADR-0001, ADR-0004, ADR-0005, ADR-0010, ADR-0013, ADR-0014, ADR-0018, ADR-0019, NFR-07, EVAL-01, EVAL-05
+
+> Revised 2026-12 (v1 plan, item A17): v1 implements the two-stage classification — stage-1 rules with the small classifier, and the stage-2 evidence check; `docClass` (general, regulated, client) is added to the document record, chunk metadata, and the OpenSearch index; model references follow the ADR-0001 tiers. Status stays Proposed until EVAL-05 is measured.
 
 ## Context
 
-ADR-0001 routes low-risk questions to Atlas-8B ($0.002, faithfulness 0.87) and everything else to Atlas-70B ($0.014, faithfulness 0.94). The cheap tier fails the EVAL-01 gate when used for everything, so it is only safe on questions where a smaller model is enough. ADR-0001 assumes "a risk classifier" but does not say what low-risk means, where the decision is made, or what happens when it is wrong. The decision is **how a question is recognized as low-risk, at which points in the question path, and how a wrong call is caught**.
+ADR-0001 routes low-risk questions to the low-tier model and everything else to the primary model. The low tier fails the EVAL-01 gate when used for everything, so it is only safe on questions where a smaller model is enough. ADR-0001 assumes "a risk classifier" but does not say what low-risk means, where the decision is made, or what happens when it is wrong. The decision is **how a question is recognized as low-risk, at which points in the question path, and how a wrong call is caught**.
 
 It is decided now because the tier split is the largest cost lever in the system, and a misrouted question is a quality failure on exactly the answers nobody double-checks.
 
@@ -17,7 +19,7 @@ It is decided now because the tier split is the largest cost lever in the system
 
 | ID | Requirement (as it constrains this decision) |
 | --- | --- |
-| HR-1 | NFR-07 — low-risk questions go to the cheaper model |
+| HR-1 | NFR-07 — low-risk questions go to the low-tier model (ADR-0001) |
 | HR-2 | EVAL-01 — answers on the low tier still meet faithfulness ≥ 0.90 |
 | HR-3 | The default is the primary model: uncertainty never routes low |
 | HR-4 | NFR-03 — the classifier sees redacted text only and is not an LLM call (no extra cost, no PII exposure) |
@@ -35,9 +37,9 @@ It is decided now because the tier split is the largest cost lever in the system
 
 &#9989; = satisfies, &#10060; = fails.
 
-| Title | HR-1 cheap tier used | HR-2 quality on low | HR-3 safe default | HR-4 no LLM, redacted | HR-5 audited | HR-6 caught before stream |
+| Title | HR-1 low tier used | HR-2 quality on low | HR-3 safe default | HR-4 no LLM, redacted | HR-5 audited | HR-6 caught before stream |
 | --- | --- | --- | --- | --- | --- | --- |
-| A — two-stage: question rules + classifier, then evidence check, with escalation | &#9989; | &#9989; evidence-checked | &#9989; standard unless proven low | &#9989; rules + small model | &#9989; reason codes | &#9989; escalate to Atlas-70B |
+| A — two-stage: question rules + classifier, then evidence check, with escalation | &#9989; | &#9989; evidence-checked | &#9989; standard unless proven low | &#9989; rules + small model | &#9989; reason codes | &#9989; escalate to the primary model |
 | B — question-only classifier | &#9989; | &#10060; blind to what the sources are | &#9989; threshold | &#9989; | &#9989; | &#10060; no second check |
 | C — LLM router | &#9989; | &#9989; | &#10060; model-dependent | &#10060; extra LLM call per question | &#9989; | &#10060; |
 
@@ -50,7 +52,7 @@ It is decided now because the tier split is the largest cost lever in the system
 
 **Stage 2, context builder (final tier).** A low candidate stays low only if every selected passage comes from a **general-class** document (class set at upload by the records administrator; default *client*, the most restrictive), no placeholder keys occur in the passages, the top-1 rerank score and margin clear the threshold, and the reranker did not fall back (ADR-0014). Otherwise the question becomes standard.
 
-**Answer worker.** Low → Atlas-8B; standard → Atlas-70B. A low answer that fails the output validator or the verify pass is regenerated once on Atlas-70B (escalation, counted), instead of being regenerated on the cheap model.
+**Answer worker.** Low → the low-tier model; standard → the primary model. A low answer that fails the output validator or the verify pass is regenerated once on the primary model (escalation, counted), instead of being regenerated on the low-tier model.
 
 **Classifier model.** The classifier is a trained model, not an LLM call and not only rules. It is a small text classifier (an encoder of about 100M parameters, fine-tuned for two labels, *low* and *standard*, with a confidence), self-hosted inside the pinned region.
 
@@ -65,7 +67,7 @@ Pros: the evidence check catches questions that look simple but land in contract
 
 ### Option B — question-only classifier
 
-Cheaper to build, but a short question like "What is the notice period?" looks low-risk while its answer may sit in a client contract. HR-2 and HR-6 fail.
+Lower cost to build, but a short question like "What is the notice period?" looks low-risk while its answer may sit in a client contract. HR-2 and HR-6 fail.
 
 ### Option C — LLM router
 
@@ -73,13 +75,13 @@ A model call decides the tier. It adds cost and latency to every question to sav
 
 ## Decision
 
-Proposed: **Option A — two-stage classification with escalation**. A document class (general / regulated / client) is added to the document record, chunk metadata, and both indexes; golden cases carry an expected tier; evaluation measures low-tier precision, faithfulness per tier, share routed low, and the escalation rate (EVAL-05, proposed). Reversal: if the escalation rate exceeds the agreed tolerance for two consecutive weeks, tighten the stage-1 rules before changing the stage-2 evidence check.
+Proposed: **Option A — two-stage classification with escalation**. v1 implements the two-stage classification — stage-1 rules with the small classifier, and the stage-2 evidence check; the status stays Proposed until EVAL-05 is measured. `docClass` (general / regulated / client) is added to the document record, chunk metadata, and the OpenSearch index; golden cases carry an expected tier; evaluation measures low-tier precision, faithfulness per tier, share routed low, and the escalation rate (EVAL-05, proposed). Reversal: if the escalation rate exceeds the agreed tolerance for two consecutive weeks, tighten the stage-1 rules before changing the stage-2 evidence check.
 
 ### Exemplar flow (synthetic data)
 
-"What is the deadline for submitting KYC documents?" — stage 1: lookup intent, no entity, single question → low candidate. Stage 2: both passages come from the general-class KYC procedure, top-1 score 0.88, margin 0.21 → low. Atlas-8B answers for $0.002; the audit record holds `tier: low, reasons: [lookup, general-only]`.
+"What is the deadline for submitting KYC documents?" — stage 1: lookup intent, no entity, single question → low candidate. Stage 2: both passages come from the general-class KYC procedure, top-1 score 0.88, margin 0.21 → low. The low-tier model answers; the audit record holds `tier: low, reasons: [lookup, general-only]`.
 
-"What is the notice period?" — stage 1 → low candidate. Stage 2: the best passage is clause 9.1 of a client contract → standard; Atlas-70B answers.
+"What is the notice period?" — stage 1 → low candidate. Stage 2: the best passage is clause 9.1 of a client contract → standard; the primary model answers.
 
 ## Diagram
 
@@ -94,8 +96,8 @@ flowchart TD
         AW["Answer worker<br/>[worker]<br/>route + escalate"]
     end
     subgraph EXT["External systems"]
-        A8["Atlas-8B<br/>low"]
-        A70["Atlas-70B<br/>standard"]
+        A8["Low-tier model (ADR-0001)<br/>low"]
+        A70["Primary model (ADR-0001)<br/>standard"]
     end
     PREP -->|"[object read] load model version"| CLF
     PREP -->|"[queue] tier candidate + reasons"| CTX
@@ -108,10 +110,10 @@ flowchart TD
 
 | Pillar | Impact | Evidence |
 | --- | --- | --- |
-| Operational excellence | Medium | The classifier is a versioned, signed artifact with rollback; a candidate version is scored in the ADR-0018 gate before release; retraining triggers on precision or escalation drift. |
+| Operational excellence | positive | The classifier is a versioned, signed artifact with rollback; a candidate version is scored in the ADR-0018 gate before release; retraining triggers on precision or escalation drift. |
 | Security | Positive | The classifier reads the redacted question only and is not an LLM call (HR-4); the tier, reason codes, and model version enter the audit record (HR-5); the document class defaults to the most restrictive value. |
 | Reliability | Positive | The fail-safe default is standard when the model is unavailable or below threshold (HR-3); the stage-2 evidence check and the one-step escalation catch a bad low call before streaming (HR-6). |
-| Performance efficiency | Positive | Classification runs in process on CPU under 20 ms (SR-1); low-tier answers use the cheaper model; no extra inference service or network hop. |
+| Performance efficiency | Positive | Classification runs in process on CPU under 20 ms (SR-1); low-tier answers use the low-tier model; no extra inference service or network hop. |
 | Cost optimization | Positive | The tier split is the largest cost lever; the target is at least 30% routed low (SR-2); escalation is counted; the rejected LLM router (Option C) adds no per-question call. |
 | Sustainability | Positive | The smaller model serves low-risk answers; a separate inference service exists only if ADR-0013 needs GPU or independent scale. |
 
@@ -124,7 +126,7 @@ flowchart TD
 
 ## Consequences
 
-- **Positive:** the cheap tier is used only where the evidence supports it; misroutes are caught before streaming; every decision is auditable.
+- **Positive:** the low tier is used only where the evidence supports it; misroutes are caught before streaming; every decision is auditable.
 - **Negative:** a document-class field to maintain at upload; a classifier model with its own store, labelled set, benchmark, release gate and retraining routine; escalations cost one extra generation.
 - **Follow-ups:** pick the classifier base model and threshold from a benchmark on the golden set (owner: offline evaluation ADR-0018); confirm with ADR-0013 whether the input classifier is a model and shares the registry; thresholds and the low-tier precision tolerance (owner: offline evaluation ADR-0018); per-tier online scoring (owner: ADR-0019); class defaults per document type (owner: records administration).
 
