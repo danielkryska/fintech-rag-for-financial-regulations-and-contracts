@@ -91,6 +91,7 @@ End-to-end business flows will be expressed in the confirmed C4 Level 2 slice dr
 - All C4 drawings live in [architecture/](architecture/) as draw.io XML. The standard and review gate are defined in [.claude/commands/create-c4.md](.claude/commands/create-c4.md); the index is the table in [README.md](README.md).
 - C4 Level 1 (system context) and Level 2 (containers and business-flow slices) are system-wide and platform-agnostic. They are drawn by `/create-c4` and tied to the ADRs that explain them.
 - C4 Level 3 (platform realisation) is platform-specific. The matching platform architect draws it after Levels 1 and 2 are confirmed; `/create-c4` runs `c4-reviewer` and the user confirmation gate. File naming is `lvl3_v<K>_<aws|azure|k8s>_<drawing_name>.drawio`.
+- The local prototype profile (ADR-0023) has **realisation copies** of the AWS Level 2 drawings in [architecture/local/](architecture/local/), named `local_step<K>_lvl2_v<N>_<drawing_name>.drawio`. They differ from their source only in the local stand-in boxes; production names are kept so the two can be compared line for line. The profile has no Level 1 drawing (the context is unchanged) and no Level 3 drawings of its own (the code layout is shared).
 - C4 Level 4 (code) is out of scope; the code documents itself.
 
 ## Changing the architecture
