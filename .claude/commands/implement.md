@@ -70,9 +70,10 @@ Never use `general-purpose`, `Explore`, `Plan`, or `claude` for a step.
 4. The agent must return `DONE:` with changed files and the real command output, or `QUESTIONS:` /
    `PLAN_MISMATCH:`.
 5. On `DONE` with green gates: commit the step's files with
-   `<type>(C<N>): <step title>`, where `type` is `docs` for documentation, ADR, and C4 steps,
-   `test` for test-only steps, and `feat` otherwise. Tick the row in the chunk's `Flow` table and
-   store the agent's `HANDOFF` there. Never commit a red gate.
+   `<type>(<scope>): <outcome>` as defined in the commit-message rule in `AGENTS.md`. The subject
+   is business-readable and free of item codes, file names, version numbers, and chunk ids; the
+   body carries the technical detail and the recorded item ids. Tick the row in the chunk's
+   `Flow` table and store the agent's `HANDOFF` there. Never commit a red gate.
 6. On `QUESTIONS:` or `PLAN_MISMATCH:`: ask the user, then resume the agent or re-route. Do not
    guess.
 
