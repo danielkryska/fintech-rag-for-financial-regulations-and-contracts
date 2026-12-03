@@ -13,8 +13,8 @@ template below.
 
 | Profile | Trigger | How it starts | Report |
 | --- | --- | --- | --- |
-| AWS production | every prompt, retrieval, or model change (blocking CI gate) | CI runs the sampled golden set through the evaluation runner | `reports/eval/<runId>.md` |
-| AWS production | nightly | scheduled full run over the whole golden set (ADR-0018); publishes the trend | `reports/eval/<runId>.md` |
+| production | every prompt, retrieval, or model change (blocking CI gate) | CI runs the sampled golden set through the evaluation runner | `reports/eval/<runId>.md` |
+| production | nightly | scheduled full run over the whole golden set (ADR-0018); publishes the trend | `reports/eval/<runId>.md` |
 | local prototype | operator | `make eval` against the local stack; the runner consumes `eval.run.requested` and writes the report | `reports/eval/<runId>.md` |
 
 Until a hosted test environment exists, the gate runs locally with `make eval`; CI keeps the
@@ -56,7 +56,7 @@ value.
 | --- | --- |
 | Run id | `<runId>` |
 | Started (UTC) | `<YYYY-MM-DDTHH:MM:SSZ>` |
-| Profile | `AWS production` or `local prototype` |
+| Profile | `production` or `local prototype` |
 | Trigger | `CI gate (sampled)` / `nightly full run` / `make eval` |
 | Commit | `<git sha>` |
 | Golden-set version | `<goldenSetVersion>` |
@@ -66,7 +66,7 @@ value.
 
 ### Models by profile
 
-| Role | AWS production | local prototype |
+| Role | production | local prototype |
 | --- | --- | --- |
 | Generation, standard tier | `<production standard-tier model id>` | `qwen2.5:7b-instruct` (Ollama) |
 | Generation, low-risk tier | `<production low-risk-tier model id>` | `llama3.2:3b` (Ollama) |
@@ -93,7 +93,7 @@ value.
 These are retrieval and behaviour checks. They do not depend on production-model quality, so they
 gate both profiles.
 
-| Metric | Pass criterion | AWS production | local prototype |
+| Metric | Pass criterion | production | local prototype |
 | --- | --- | --- | --- |
 | Recall@5 | not below the baseline at the same golden-set version | `<value>` | `<value>` |
 | Recall@10 | not below the baseline at the same golden-set version | `<value>` | `<value>` |
@@ -109,7 +109,7 @@ These are gated only on production models (ADR-0018). On the local prototype the
 the values are reported, but the quality gate is deferred because local models are not
 production-representative (ADR-0023).
 
-| Metric | Threshold | AWS production | local prototype |
+| Metric | Threshold | production | local prototype |
 | --- | --- | --- | --- |
 | Faithfulness | ≥ 0.90 (ADR-0018, EVAL-01) | `<value>` — `PASS` / `FAIL` | `<value>` — method validated; quality gate pending on production models (ADR-0023) |
 | Answer relevancy | ≥ 0.85 (ADR-0018, EVAL-02) | `<value>` — `PASS` / `FAIL` | `<value>` — method validated; quality gate pending on production models (ADR-0023) |

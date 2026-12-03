@@ -79,7 +79,7 @@ Rationale: this is the only option that holds all seven hard requirements at onc
 
 ### Realisation matrix
 
-The **Production** column is the AWS v1 realisation, per the scope note in `DECISIONS.md`. ADR-0020 keeps Azure and Kubernetes as capability-equivalent targets; they are not built in v1, and no row here changes them.
+The **Production** column is the v1 production profile — AWS-hosted, with the approved DeepSeek endpoint for generation — per the scope note in `DECISIONS.md`. ADR-0020 keeps Azure and Kubernetes as capability-equivalent targets; they are not built in v1, and no row here changes them.
 
 | Capability | Production (target ADR) | Local stand-in | Same in both | Not proven locally |
 | --- | --- | --- | --- | --- |
@@ -110,7 +110,7 @@ The **Production** column is the AWS v1 realisation, per the scope note in `DECI
 
 The local profile is not a second architecture:
 
-- It has no Level 1 or Level 3 drawings of its own. The code-layout Level 3 drawings (`architecture/c4/step*_lvl3_*`, which fix the three-layer code shape) are shared by both profiles and are technology-neutral; where a repository has two adapters they say `adapter chosen by profile: Bedrock | Ollama` (embeddings and reranking), while generation uses the same OpenAI-standard client in both profiles. Platform Level 3 drawings (`architecture/aws/`) stay AWS-specific.
+- It has no Level 1 or Level 3 drawings of its own. The code-layout Level 3 drawings (`architecture/c4/step*_lvl3_*`, which fix the three-layer code shape) are shared by both profiles and are technology-neutral; where a repository has two adapters they say `adapter chosen by profile: Bedrock | Ollama` for embeddings and `Bedrock | TEI` for reranking, while generation uses the same OpenAI-standard client in both profiles. Platform Level 3 drawings (`architecture/aws/`) stay AWS-specific.
 - Its Level 2 drawings in `architecture/local/` are **realisation copies** of the AWS Level 2 drawings with only the stand-in boxes swapped. Every container, queue, and store keeps its production name. C0 records `architecture/local/` as a realisation-copy folder in `.claude/commands/create-c4.md` and `ARCHITECTURE.md` and permits production service names inside a realisation copy; target Level 2 drawings in `architecture/c4/` keep the generic-technology rule.
 - Anything not built in v1 is marked `deferred` in `docs/v1-scope.md` and greyed in the local drawings. It is never described as a local choice.
 
@@ -118,7 +118,7 @@ The local profile is not a second architecture:
 
 | Pillar | Impact | Evidence and mitigation |
 | --- | --- | --- |
-| Operational excellence | positive | One command starts the profile (HR-7); the same Terraform and handlers run in both profiles; the target stays the single reference; the C15 review is the pre-deployment control |
+| Operational excellence | positive | Designed for one command to start the profile (HR-7), with the `make` targets and env template landing with the infrastructure work; the same Terraform and handlers run in both profiles; the target stays the single reference; the C15 review is the pre-deployment control |
 | Security | neutral | Synthetic data and no real credentials (HR-5). The controls are present and named: RS256 JWT validation with `iss`/`aud`/`exp`/`nbf`/`azp` (ADR-0011), least-privilege IAM policies with a permission boundary, KMS encryption at rest, S3 and endpoint policies that deny non-TLS and non-VPCE access, Secrets Manager for client secrets, WORM audit (ADR-0016), and fail-closed entitlements. The emulator enforces IAM, routing, and endpoint policies only partly, so those are checked by code review, TFLint, and the C15 review (see `SECURITY.md` for the baseline) |
 | Reliability | neutral | A development environment, not a service-level target. HA, backups, RTO ≤ 8 h and RPO ≤ 3 h are production concerns recorded in ADR-0021 and are not exercised locally (matrix row: Backup and DR) |
 | Performance efficiency | negative | CPU-only local models do not reproduce production latency. Locally, time to first token is measured and reported, never gated; NFR-01's P95 ≤ 3 s is gated only on production models |
@@ -139,7 +139,8 @@ The local profile is not a second architecture:
   - **Major, owner: infrastructure.** The production OpenSearch domain is recorded as a deferred target-state item in `docs/v1-scope.md`; local stays the Compose service.
   - **Major, owner: operations.** The C15 review — the pre-deployment checklist that re-checks, against a real AWS environment, routing and endpoint policies, security groups, IAM, private API reachability, TLS, throttling, access logs, X-Ray, cold starts and scaling, managed Valkey failover, CloudWatch alarms, production-model quality and latency, the production evaluation service account, backup and restore, and DR — is the interim control until the first deployment. C0 records it in `docs/v1-scope.md`.
   - **Major, owner: architect.** A first production deployment supersedes this ADR with the deployment's own record.
-  - **Minor, owner: infrastructure.** `local/.env.local` is ignored and a tracked `local/.env.example` carries the placeholders, so the profile is reproducible from a clone (HR-7).
+  - **Major, owner: architect.** The AWS step 3 drawing and its local copy still name the pre-A1 Claude tiers and a Bedrock judge. The recorded A1 revision (C6) replaces them with the DeepSeek endpoint and the OpenAI-standard client and settles the judge host; the local copy is regenerated from the AWS drawing in the same change.
+  - **Minor, owner: infrastructure.** `local/.env.local` is ignored. A tracked `local/.env.example` with placeholders is required before HR-7's "reproducible from a clone" holds.
   - **Minor, owner: backend.** The local environment names one model id (`LLM_MODEL`); the standard, low-tier, and judge overrides join it with the routing table, so a local run on a single model is the valid fallback until then.
   - **Minor, owner: infrastructure.** The `make` targets this ADR names (`bootstrap`, `eval`, `lint test`, `tf-check`) land with the infrastructure work; until they do, HR-7 is a target rather than a verified property of the clone.
 
