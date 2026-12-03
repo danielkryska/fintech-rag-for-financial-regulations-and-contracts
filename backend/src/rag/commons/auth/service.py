@@ -30,22 +30,14 @@ _HTTP_SERVER_ERROR = 500
 
 
 class SigningKey(Protocol):
-    """The subset of ``jwt.PyJWK`` the verifier reads."""
-
     key: Any
 
 
 class JwksClient(Protocol):
-    """The subset of ``jwt.PyJWKClient`` the verifier uses."""
-
-    def get_signing_key_from_jwt(self, token: str) -> SigningKey:
-        """Return the signing key for the token's ``kid``."""
-        ...
+    def get_signing_key_from_jwt(self, token: str) -> SigningKey: ...
 
 
 class AuthService:
-    """Verifies JWTs and obtains exchanged or service tokens."""
-
     def __init__(
         self,
         settings: Settings,
@@ -77,7 +69,6 @@ class AuthService:
         audience: str | None = None,
         require_azp: bool = True,
     ) -> Claims:
-        """Verify a token and return its claims; raise ``INVALID_TOKEN`` on failure."""
         expected_audience = audience or self._settings.oidc_audience
         if not expected_audience:
             raise PermanentError(
@@ -156,7 +147,6 @@ class AuthService:
         audience: str,
         scope: str | None = None,
     ) -> str:
-        """Exchange the caller's token for an audience-bound on-behalf-of token."""
         form: dict[str, str] = {
             "grant_type": TOKEN_EXCHANGE_GRANT,
             "subject_token": subject_token,
@@ -174,7 +164,6 @@ class AuthService:
         audience: str | None = None,
         scope: str | None = None,
     ) -> str:
-        """Obtain a client-credentials token for a service identity."""
         form: dict[str, str] = {"grant_type": CLIENT_CREDENTIALS_GRANT}
         if audience:
             form["audience"] = audience

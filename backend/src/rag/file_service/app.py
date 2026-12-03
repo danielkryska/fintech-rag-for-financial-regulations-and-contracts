@@ -1,9 +1,3 @@
-"""Application wiring: repositories, services, dispatcher, and consumer.
-
-The Lambda builds one application per warm process. Repositories own every AWS
-call; services hold no clients. The wiring reads typed settings only.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -31,15 +25,12 @@ UnitOfWorkFactory = Callable[[], UnitOfWork]
 
 @dataclass(frozen=True, slots=True)
 class Application:
-    """The two entry points one warm file-service process serves."""
-
     dispatcher: RequestDispatcher
     registration: RegistrationConsumer
     cors_allow_origin: str
 
 
 def build_application(settings: Settings) -> Application:
-    """Build the process-wide application from typed settings."""
     session = AwsSessionFactory(settings)
     documents = DocumentsRepository(session, settings.documents_table)
     raw_documents = RawDocumentsRepository(

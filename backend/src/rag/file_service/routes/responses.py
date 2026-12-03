@@ -29,7 +29,6 @@ _STATUS_BY_CODE: dict[ErrorCode, int] = {
 
 
 def status_for(error: AppError) -> int:
-    """Map an application error to an HTTP status."""
     return _STATUS_BY_CODE.get(error.code, 500)
 
 
@@ -39,7 +38,6 @@ def json_response(
     *,
     allow_origin: str | None = None,
 ) -> dict[str, Any]:
-    """Build a Lambda-proxy JSON response, adding the browser CORS origin."""
     headers = {"Content-Type": _JSON_CONTENT_TYPE}
     if allow_origin:
         headers["Access-Control-Allow-Origin"] = allow_origin
@@ -51,7 +49,6 @@ def json_response(
 
 
 def error_response(error: AppError, *, allow_origin: str | None = None) -> dict[str, Any]:
-    """Build the log-safe error response."""
     return json_response(
         status_for(error),
         {"errorCode": str(error.code)},

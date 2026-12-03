@@ -1,5 +1,3 @@
-"""The authorizer result cache is bounded, TTL-driven, clock-injectable, and a decorator."""
-
 from __future__ import annotations
 
 from rag.authorizer.cache import CacheWrite, ResultCache
@@ -28,8 +26,6 @@ DENIAL = Decision(reason=ErrorCode.INVALID_TOKEN)
 
 
 class FakeClock:
-    """A monotonic clock the test advances explicitly."""
-
     def __init__(self, now: float = 1_000.0) -> None:
         self.now = now
 

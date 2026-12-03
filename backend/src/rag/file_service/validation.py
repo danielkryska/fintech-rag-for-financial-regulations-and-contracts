@@ -57,7 +57,6 @@ def require_acl_subset(acl_groups: Iterable[str], caller_groups: Iterable[str]) 
 
 
 def require_size(size_bytes: int, max_upload_bytes: int) -> None:
-    """Raise ``VALIDATION_FAILED`` when the declared size exceeds the v1 limit."""
     if size_bytes < 1 or size_bytes > max_upload_bytes:
         raise PermanentError(
             ErrorCode.VALIDATION_FAILED,

@@ -1,5 +1,3 @@
-"""Application errors: stable codes and permanent/transient handling."""
-
 from __future__ import annotations
 
 from rag.commons.errors.app_error import AppError, PermanentError, TransientError

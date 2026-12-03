@@ -1,5 +1,3 @@
-"""DocumentService: tenant/ACL filtering, get, and records-admin updates."""
-
 from __future__ import annotations
 
 import asyncio

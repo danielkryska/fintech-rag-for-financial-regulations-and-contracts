@@ -18,14 +18,11 @@ _PRECONDITION_FAILED = 412
 
 
 class AuditRepository:
-    """Writes one immutable audit entry per document-stage event."""
-
     def __init__(self, session: AwsSessionFactory, bucket: str) -> None:
         self._session = session
         self._bucket = bucket
 
     async def write(self, entry: AuditEntry) -> None:
-        """Write ``entry`` unless an identical key already exists."""
         try:
             async with self._session.client("s3") as client:
                 await client.put_object(
@@ -46,7 +43,6 @@ class AuditRepository:
 
     @property
     def bucket(self) -> str:
-        """The audit bucket name (used by the wiring and tests)."""
         return self._bucket
 
 

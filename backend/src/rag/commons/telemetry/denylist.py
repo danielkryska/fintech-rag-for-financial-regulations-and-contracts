@@ -18,12 +18,10 @@ _NORMALISED_DENY_LIST = frozenset(field.casefold() for field in DENY_LIST_FIELDS
 
 
 def is_denied_field(name: str) -> bool:
-    """Return whether ``name`` is one of the deny-listed field names."""
     return name.casefold() in _NORMALISED_DENY_LIST
 
 
 def sanitize_log_value(value: Any) -> Any:
-    """Recursively remove deny-listed keys from mappings used in a log record."""
     if isinstance(value, Mapping):
         return {
             key: sanitize_log_value(item)
@@ -38,8 +36,6 @@ def sanitize_log_value(value: Any) -> Any:
 
 
 class DenyListFilter(logging.Filter):
-    """Remove deny-listed fields from a log record before formatting."""
-
     def filter(self, record: logging.LogRecord) -> bool:
         for key in list(record.__dict__):
             if is_denied_field(key):
@@ -52,7 +48,6 @@ class DenyListFilter(logging.Filter):
 
 
 def add_deny_list_filter(handler: logging.Handler) -> logging.Handler:
-    """Attach the deny-list filter to ``handler`` once."""
     if not any(isinstance(item, DenyListFilter) for item in handler.filters):
         handler.addFilter(DenyListFilter())
     return handler

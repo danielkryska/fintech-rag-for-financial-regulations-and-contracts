@@ -1,9 +1,3 @@
-"""Internal business types shared by the file-service services.
-
-These are not wire contracts. ``DocumentRecord`` is the DynamoDB source-of-truth
-record; the wire shapes stay in :mod:`rag.contracts`.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -17,8 +11,6 @@ CONTENT_TYPE_PDF = "application/pdf"
 
 @dataclass(frozen=True, slots=True)
 class DocumentRecord:
-    """One document metadata record; DynamoDB is the source of truth."""
-
     doc_id: str
     version: int
     filename: str
@@ -40,8 +32,6 @@ class DocumentRecord:
 
 @dataclass(frozen=True, slots=True)
 class RawObjectInfo:
-    """The subset of ``HeadObject`` the registration check reads."""
-
     size_bytes: int
     content_type: str
     sha256: str | None
@@ -50,8 +40,6 @@ class RawObjectInfo:
 
 @dataclass(frozen=True, slots=True)
 class RegistrationTarget:
-    """The record coordinates decoded from a raw-object key."""
-
     tenant: str
     doc_id: str
     version: int

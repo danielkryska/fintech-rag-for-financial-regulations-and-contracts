@@ -1,5 +1,3 @@
-"""The Lambda handler serves API Gateway requests and the registration batch."""
-
 from __future__ import annotations
 
 import io

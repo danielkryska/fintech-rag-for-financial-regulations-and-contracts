@@ -1,5 +1,3 @@
-"""BFF routes: route shape, status mapping, directory entitlements, auth failures."""
-
 from __future__ import annotations
 
 import asyncio

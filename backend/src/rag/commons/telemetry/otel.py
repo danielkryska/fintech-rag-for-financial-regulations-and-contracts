@@ -41,8 +41,6 @@ from rag.commons.settings import Settings
 
 @dataclass(frozen=True)
 class TelemetryHandles:
-    """The providers a worker keeps to shut telemetry down cleanly."""
-
     tracer_provider: TracerProvider
     meter_provider: MeterProvider
 
@@ -115,6 +113,5 @@ def setup_telemetry(
 
 
 def shutdown_telemetry(handles: TelemetryHandles) -> None:
-    """Flush and stop both providers."""
     handles.tracer_provider.shutdown()
     handles.meter_provider.shutdown()

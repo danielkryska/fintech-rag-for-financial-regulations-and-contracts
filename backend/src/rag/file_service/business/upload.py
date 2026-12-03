@@ -1,10 +1,3 @@
-"""Upload service: validate, create the ``UPLOADING`` record, presign the PUT.
-
-PDF-only and the 50 MB ceiling are validated before a record exists; the
-presigned URL is bound to ``application/pdf`` and the declared SHA-256 metadata.
-Registration verifies the object again after the browser uploads it.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -32,8 +25,6 @@ def _utcnow() -> datetime:
 
 
 class UploadService:
-    """Creates an upload intent; returns ids and a short-lived presigned URL."""
-
     def __init__(  # noqa: PLR0913 - the service's explicit dependencies
         self,
         documents: DocumentsRepository,
@@ -59,7 +50,6 @@ class UploadService:
         entitlements: Entitlements,
         unit_of_work: UnitOfWork,
     ) -> DocumentCreateResponse:
-        """Create the metadata record and return the upload instruction."""
         if not entitlements.has_role(RECORDS_ADMIN_ROLE):
             raise PermanentError(ErrorCode.FORBIDDEN, "records-admin role is required")
         filename = sanitise_filename(request.filename)

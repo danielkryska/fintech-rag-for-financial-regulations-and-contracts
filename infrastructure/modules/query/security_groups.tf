@@ -52,7 +52,6 @@ resource "aws_security_group" "authorizer" {
   })
 }
 
-# The endpoint security group accepts HTTPS only from the application groups.
 resource "aws_security_group_rule" "endpoint_from_file_service" {
   type                     = "ingress"
   description              = "HTTPS from the file service"

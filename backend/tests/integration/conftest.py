@@ -1,9 +1,3 @@
-"""Fixtures for the live local-stack integration suite.
-
-Marked ``integration`` and excluded from CI (``pytest -m "not integration"``).
-They need ``make up`` and the step-9 Terraform apply, plus ``local/.env.local``.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Iterator
@@ -17,7 +11,6 @@ from rag.file_service.models import DocumentRecord
 
 @pytest.fixture(scope="session")
 def stack() -> Stack:
-    """Return the live stack handle, or skip with the missing dependency named."""
     handle = build_stack()
     reason = stack_unavailable_reason(
         handle.api_base,
@@ -39,7 +32,6 @@ def stack() -> Stack:
 
 @pytest.fixture
 def seeded_documents(stack: Stack) -> Iterator[Callable[..., DocumentRecord]]:
-    """Seed fixtures and archive them again after the test."""
     created: list[DocumentRecord] = []
 
     def seed(**kwargs: Any) -> DocumentRecord:

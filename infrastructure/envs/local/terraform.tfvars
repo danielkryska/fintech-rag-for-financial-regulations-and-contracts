@@ -1,4 +1,3 @@
-# The single v1 environment is local, backed by MiniStack.
 env            = "local"
 region         = "eu-central-1"
 use_localstack = true

@@ -1,5 +1,3 @@
-"""The AWS session factory builds offline boto sessions; no call leaves the process."""
-
 from __future__ import annotations
 
 import aioboto3

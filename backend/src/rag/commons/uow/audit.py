@@ -16,8 +16,6 @@ from rag.commons.telemetry import is_denied_field
 
 
 class AuditEntry(CamelModel):
-    """One audit record for a processing stage; counts only, never content."""
-
     model_config = ConfigDict(
         alias_generator=to_camel,
         populate_by_name=True,

@@ -1,8 +1,3 @@
-# REST API for the files vertical slice. The five document routes use the
-# step-6 REQUEST authorizer and proxy to rag-file-service-local; /health and the
-# CORS preflights stay unauthenticated MOCK integrations. The API keeps CORS,
-# throttling, and JSON access logs from step 5.
-
 locals {
   api_name   = "${var.name_prefix}-api-${var.env}"
   stage_name = var.env
@@ -12,7 +7,6 @@ locals {
   cors_allow_headers = "Authorization,Content-Type,X-Amz-Date,X-Amz-Security-Token,X-Api-Key"
   cors_max_age       = "600"
 
-  # Resource tree. `document` is a child of `documents`.
   route_resources = {
     health = {
       path_part = "health"
@@ -28,8 +22,6 @@ locals {
     }
   }
 
-  # Method table. `auth = true` routes receive the REQUEST authorizer and proxy
-  # to the file service; health stays unauthenticated.
   route_methods = {
     "health/GET" = {
       resource = "health"
@@ -191,7 +183,6 @@ resource "aws_api_gateway_method" "this" {
   api_key_required = false
 }
 
-# Document routes proxy the whole request to the file service.
 resource "aws_api_gateway_integration" "proxy" {
   for_each = local.proxy_methods
 
@@ -206,7 +197,6 @@ resource "aws_api_gateway_integration" "proxy" {
   depends_on = [aws_lambda_permission.file_service_api]
 }
 
-# Health and OPTIONS stay local MOCK responses (no Lambda, no authorizer).
 resource "aws_api_gateway_integration" "mock" {
   for_each = local.mock_methods
 

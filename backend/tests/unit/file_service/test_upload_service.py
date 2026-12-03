@@ -1,5 +1,3 @@
-"""UploadService: records-admin, PDF/size, ACL subset, UPLOADING record, presign."""
-
 from __future__ import annotations
 
 import asyncio

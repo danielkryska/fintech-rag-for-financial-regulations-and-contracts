@@ -43,8 +43,6 @@ def _build_client(uri: str, *, timeout: float, lifespan: float) -> JwksClient:
 
 
 class JwksRepository:
-    """Fetches signing keys by ``kid`` with a bounded timeout and one retry."""
-
     def __init__(
         self,
         uri: str,
@@ -65,11 +63,9 @@ class JwksRepository:
 
     @property
     def timeout_seconds(self) -> float:
-        """The configured JWKS request timeout, in seconds."""
         return self._timeout_seconds
 
     def get_signing_key_from_jwt(self, token: str) -> SigningKey:
-        """Return the token's signing key, retrying a transient fetch once."""
         for attempt in range(self._retries + 1):
             try:
                 return self._client.get_signing_key_from_jwt(token)

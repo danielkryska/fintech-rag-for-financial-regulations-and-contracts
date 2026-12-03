@@ -1,5 +1,3 @@
-"""Verified token claims and the entitlements they carry."""
-
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -31,7 +29,6 @@ class Entitlements(BaseModel):
     groups: frozenset[str] = frozenset()
 
     def has_role(self, role: str) -> bool:
-        """Return whether the caller holds ``role``."""
         return role in self.roles
 
     def can_access(self, acl_groups: Iterable[str]) -> bool:
@@ -86,15 +83,12 @@ class Claims(BaseModel):
 
     @property
     def scopes(self) -> frozenset[str]:
-        """The space-delimited ``scope`` claim as a set."""
         return frozenset(self.scope.split())
 
     def has_role(self, role: str) -> bool:
-        """Return whether the token carries ``role``."""
         return role in self.roles
 
     def has_scope(self, scope: str) -> bool:
-        """Return whether the token carries ``scope``."""
         return scope in self.scopes
 
     def entitlements(self) -> Entitlements:

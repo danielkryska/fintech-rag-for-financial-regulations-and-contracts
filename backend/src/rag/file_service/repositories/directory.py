@@ -33,16 +33,12 @@ _TOKEN_SAFETY_SECONDS = 30
 
 @dataclass(frozen=True, slots=True)
 class DirectoryUser:
-    """The entitlement-relevant directory record for one caller."""
-
     user_id: str
     groups: tuple[str, ...]
     roles: tuple[str, ...]
 
 
 class DirectoryRepository:
-    """Reads groups and realm roles from the identity provider's directory."""
-
     def __init__(
         self,
         settings: Settings,
@@ -59,7 +55,6 @@ class DirectoryRepository:
         self._admin_token_expires_at = 0.0
 
     async def fetch(self, user_id: str) -> DirectoryUser | None:
-        """Return the caller's directory record, or ``None`` when absent."""
         if not user_id:
             return None
         if self._http_client is not None:

@@ -17,12 +17,10 @@ _KEY_PARTS = 5
 
 
 def build_object_key(*, tenant: str, doc_id: str, version: int, filename: str) -> str:
-    """Build the canonical raw-object key."""
     return f"{_RAW_PREFIX}/{tenant}/{doc_id}/{version}/{filename}"
 
 
 def parse_object_key(key: str) -> RegistrationTarget | None:
-    """Decode a raw-object key, or return ``None`` when it is not one."""
     decoded = unquote_plus(key)
     parts = decoded.split("/", _KEY_PARTS - 1)
     if len(parts) != _KEY_PARTS or parts[0] != _RAW_PREFIX:

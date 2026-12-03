@@ -40,7 +40,6 @@ _service_lock = threading.Lock()
 
 
 def build_service(settings: Settings) -> AuthorizerService:
-    """Build the process-wide authorizer, reusing the commons JWT verifier."""
     setup_logging(settings.log_level, json_output=True)
     azp_allowlist = settings.oidc_azp_allowlist or DEFAULT_AZP_ALLOWLIST
     return AuthorizerService(
@@ -69,7 +68,6 @@ def _get_service() -> AuthorizerService:
 
 
 def lambda_handler(event: Any, context: Any) -> dict[str, Any]:
-    """Authenticate the request and return an API Gateway IAM policy."""
     started = time.monotonic()
     request_id = _request_id(event)
     method_arn = _method_arn(event)
@@ -104,7 +102,6 @@ def lambda_handler(event: Any, context: Any) -> dict[str, Any]:
 
 
 def _authorizer_log_fields(event: Any) -> dict[str, Any]:
-    """Only the document id and stage are knowable before token verification."""
     return document_log_fields(stage="authorizer", doc_id=_doc_id(event))
 
 

@@ -65,8 +65,6 @@ resource "aws_iam_role_policy_attachment" "apigw_cloudwatch" {
   policy_arn = aws_iam_policy.apigw_cloudwatch.arn
 }
 
-# --- Lambda execution roles -------------------------------------------------
-
 data "aws_iam_policy_document" "lambda_assume_role" {
   statement {
     effect  = "Allow"

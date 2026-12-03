@@ -56,12 +56,10 @@ SYNTHETIC_PDF = b"%PDF-1.4\n% synthetic local integration fixture\n%%EOF\n"
 
 
 def sha256_hex(data: bytes) -> str:
-    """Return the lowercase hex SHA-256 of ``data``."""
     return hashlib.sha256(data).hexdigest()
 
 
 def load_env_file(path: Path = ENV_FILE) -> dict[str, str]:
-    """Parse a simple ``KEY=VALUE`` file; missing files yield an empty map."""
     if not path.exists():
         return {}
     values: dict[str, str] = {}
@@ -76,8 +74,6 @@ def load_env_file(path: Path = ENV_FILE) -> dict[str, str]:
 
 @dataclass
 class Stack:
-    """One handle on the running local stack."""
-
     api_base: str
     keycloak_url: str
     realm: str
@@ -122,7 +118,6 @@ class Stack:
         json: Any = None,
         params: dict[str, str] | None = None,
     ) -> httpx.Response:
-        """Call the API Gateway proxy, minting a fresh token per request."""
         headers: dict[str, str] = {}
         bearer = token if token is not None else (self.token(user) if user else None)
         if bearer:
@@ -175,7 +170,6 @@ class Stack:
         await FileIndexRepository(self.settings).index_document(record)
 
     def archive_seed(self, record: DocumentRecord) -> None:
-        """Archive a seeded fixture so it leaves the default list and search."""
         now = datetime.now(UTC)
 
         async def run() -> None:
@@ -187,7 +181,6 @@ class Stack:
         asyncio.run(run())
 
     def audit_exists(self, key: str) -> bool:
-        """Whether the WORM audit object exists with the exact key."""
 
         async def head() -> bool:
             try:
@@ -213,7 +206,6 @@ class Stack:
         *,
         timeout: float = DOCUMENT_TIMEOUT,
     ) -> dict[str, Any]:
-        """Poll the detail route until ``status`` appears or the deadline passes."""
         deadline = time.monotonic() + timeout
         last: dict[str, Any] | None = None
         while time.monotonic() < deadline:
@@ -226,7 +218,6 @@ class Stack:
         raise AssertionError(f"document {doc_id} did not reach {status}; last={last}")
 
     def search_ids(self, user: str, query: str) -> set[str]:
-        """Return the document ids the name search returns for ``user``."""
         response = self.request("GET", "/documents", user=user, params={"q": query})
         assert response.status_code == 200, response.text
         return {item["docId"] for item in response.json()["items"]}
@@ -240,7 +231,6 @@ class Stack:
         present: bool = True,
         timeout: float = SEARCH_TIMEOUT,
     ) -> None:
-        """Wait for the index to include (or stop including) ``doc_id``."""
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if (doc_id in self.search_ids(user, query)) is present:
@@ -256,7 +246,6 @@ def stack_unavailable_reason(
     realm: str,
     opensearch_url: str,
 ) -> str | None:
-    """Probe each dependency once; return a human-readable reason or ``None``."""
     checks = (
         ("MiniStack API", f"{api_base}/health"),
         ("Keycloak", f"{keycloak_url}/realms/{realm}/.well-known/openid-configuration"),
@@ -273,7 +262,6 @@ def stack_unavailable_reason(
 
 
 def build_stack() -> Stack:
-    """Read the local configuration and return a stack handle."""
     file_env = load_env_file()
 
     def env(name: str, default: str) -> str:

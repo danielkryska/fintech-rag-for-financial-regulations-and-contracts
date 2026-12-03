@@ -1,5 +1,3 @@
-"""FileIndexRepository: index creation, idempotent writes, and multi_match search."""
-
 from __future__ import annotations
 
 import asyncio

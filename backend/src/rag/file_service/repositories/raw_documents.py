@@ -22,8 +22,6 @@ _MISSING_FIELD_MESSAGE = "the raw object store is unavailable"
 
 
 class RawDocumentsRepository:
-    """Generates upload URLs and verifies uploaded raw objects."""
-
     def __init__(
         self,
         session: AwsSessionFactory,
@@ -43,7 +41,6 @@ class RawDocumentsRepository:
         content_length: int,
         ttl_seconds: int,
     ) -> str:
-        """Return a presigned PUT URL bound to the PDF type, hash, and size."""
         params: dict[str, Any] = {
             "Bucket": self._bucket,
             "Key": object_key,
@@ -67,7 +64,6 @@ class RawDocumentsRepository:
         return str(url)
 
     async def head(self, object_key: str) -> RawObjectInfo | None:
-        """Return object facts, or ``None`` when the object does not exist."""
         try:
             async with self._session.client("s3") as client:
                 response: dict[str, Any] = await client.head_object(

@@ -1,5 +1,3 @@
-"""In-memory fakes for the file-service unit tests (no AWS, no network)."""
-
 from __future__ import annotations
 
 import json

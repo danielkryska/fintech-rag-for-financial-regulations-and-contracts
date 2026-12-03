@@ -1,5 +1,3 @@
-"""The application error type used by routes, services, and repositories."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -30,12 +28,10 @@ class AppError(Exception):
 
     @property
     def is_transient(self) -> bool:
-        """Whether the operation may succeed when retried."""
         return self.code in TRANSIENT_CODES
 
     @property
     def is_permanent(self) -> bool:
-        """Whether the operation must not be retried."""
         return not self.is_transient
 
     def to_log_fields(self) -> dict[str, Any]:
@@ -47,8 +43,6 @@ class AppError(Exception):
 
 
 class PermanentError(AppError):
-    """A failure that retrying cannot fix; the message is dropped or acknowledged."""
-
     def __init__(
         self,
         code: ErrorCode,
@@ -62,8 +56,6 @@ class PermanentError(AppError):
 
 
 class TransientError(AppError):
-    """A failure that should be retried with backoff."""
-
     def __init__(
         self,
         code: ErrorCode,

@@ -1,5 +1,3 @@
-"""Logging and OpenTelemetry setup shared by every worker."""
-
 from __future__ import annotations
 
 from rag.commons.telemetry.context import (

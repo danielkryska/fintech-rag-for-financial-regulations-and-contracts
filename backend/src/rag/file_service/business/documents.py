@@ -1,5 +1,3 @@
-"""Document service: list, get, and update metadata for entitled callers."""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -31,8 +29,6 @@ def _utcnow() -> datetime:
 
 
 class DocumentService:
-    """Reads and mutates document metadata; never returns an unentitled record."""
-
     def __init__(
         self,
         documents: DocumentsRepository,
@@ -49,7 +45,6 @@ class DocumentService:
         query: DocumentSearchQuery,
         entitlements: Entitlements,
     ) -> DocumentList:
-        """Return the caller's visible files, optionally filtered by name/status."""
         if query.q:
             doc_ids = await self._file_index.search(
                 filename_query=query.q,
@@ -80,7 +75,6 @@ class DocumentService:
         entitlements: Entitlements,
         unit_of_work: UnitOfWork,
     ) -> DocumentGet:
-        """Rename and/or update classification and ACL metadata (records-admin only)."""
         if not entitlements.has_role(RECORDS_ADMIN_ROLE):
             raise PermanentError(ErrorCode.FORBIDDEN, "records-admin role is required")
         record = await self._load_entitled(doc_id, entitlements)

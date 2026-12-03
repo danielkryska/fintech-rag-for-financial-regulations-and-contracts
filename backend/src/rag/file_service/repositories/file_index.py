@@ -56,8 +56,6 @@ INDEX_DEFINITION: dict[str, Any] = {
 
 
 class FileIndexRepository:
-    """Owns every OpenSearch call: index creation, writes, and name search."""
-
     def __init__(
         self,
         settings: Settings,
@@ -72,7 +70,6 @@ class FileIndexRepository:
         self._ensured = False
 
     async def ensure_index(self) -> None:
-        """Create the index with its mapping if it does not exist (idempotent)."""
         self._require_configured()
         if self._ensured:
             return
@@ -86,7 +83,6 @@ class FileIndexRepository:
         self._ensured = True
 
     async def index_document(self, record: DocumentRecord) -> None:
-        """Upsert the metadata document, keyed by ``docId``."""
         await self.ensure_index()
         body = build_index_document(record)
         path = f"/{self._index_name}/_doc/{quote(record.doc_id, safe='')}"
@@ -106,7 +102,6 @@ class FileIndexRepository:
         acl_groups: frozenset[str],
         status: DocumentStatus | None,
     ) -> tuple[str, ...]:
-        """Return candidate ``docId`` values for a file-name query."""
         if not acl_groups:
             raise PermanentError(ErrorCode.ENTITLEMENT_MISSING, "no ACL groups to search")
         await self.ensure_index()
@@ -156,7 +151,6 @@ class FileIndexRepository:
 
 
 def build_index_document(record: DocumentRecord) -> dict[str, Any]:
-    """Render the index document for one metadata record."""
     return {
         "docId": record.doc_id,
         "version": record.version,
@@ -177,7 +171,6 @@ def build_search_body(
     acl_groups: frozenset[str],
     status: DocumentStatus | None,
 ) -> dict[str, Any]:
-    """Build the ``multi_match`` query with mandatory tenant/ACL/archive filters."""
     filters: list[dict[str, Any]] = [
         {"term": {"tenant": tenant}},
         {"terms": {"aclGroups": sorted(acl_groups)}},

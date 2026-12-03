@@ -1,5 +1,3 @@
-"""Contract tests: schemas, generated DTOs, and the generated TypeScript file agree."""
-
 from __future__ import annotations
 
 from pathlib import Path
@@ -33,7 +31,6 @@ SCHEMA_KEYS = sorted(SCHEMAS)
 OBJECT_SCHEMA_KEYS = [key for key in SCHEMA_KEYS if SCHEMAS[key].get("type") == "object"]
 TS_PATH = REPO_ROOT / "ui" / "src" / "api" / "types.ts"
 
-#: The complete set of C1 file CRUD/search/status contracts.
 C1_SCHEMA_KEYS = frozenset(
     {
         "document-archive-request",

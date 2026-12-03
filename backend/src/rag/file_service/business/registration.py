@@ -1,11 +1,3 @@
-"""Registration consumer: verify the uploaded raw object and set ``REGISTERED``.
-
-The queue carries the raw-store ``ObjectCreated`` event. The consumer reads the
-object facts with ``HeadObject`` and checks them against the metadata record
-created at upload time. A mismatch quarantines the record with a machine-readable
-reason; a transient dependency failure is retried by SQS.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -47,8 +39,6 @@ def _utcnow() -> datetime:
 
 
 class RegistrationConsumer:
-    """Consumes one registration message per unit of work."""
-
     def __init__(
         self,
         documents: DocumentsRepository,
@@ -65,7 +55,6 @@ class RegistrationConsumer:
         self._clock = clock
 
     async def handle_message(self, message: IncomingMessage) -> None:
-        """Parse, verify, and update one message; roll back the unit on failure."""
         event = message.parse_body(RegistrationEvent)
         object_key = event.object_key()
         if not object_key:

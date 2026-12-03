@@ -50,13 +50,11 @@ _TS_PRIMITIVES = {
 
 
 def snake_case(name: str) -> str:
-    """Convert a PascalCase contract name to its snake_case module name."""
     first = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", name)
     return re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", first).lower()
 
 
 def load_schemas(schema_dir: Path = SCHEMA_DIR) -> dict[str, dict[str, Any]]:
-    """Load every ``*.schema.json`` keyed by file stem, in deterministic order."""
     schemas: dict[str, dict[str, Any]] = {}
     for path in sorted(schema_dir.glob("*.schema.json")):
         schemas[path.name.removesuffix(".schema.json")] = json.loads(
@@ -212,8 +210,6 @@ def _render_object(
         is_required = name in required
         annotation = _py_type(prop, schemas, refs)
         if not is_required and not _allows_null(prop):
-            # Absence is allowed but an explicit JSON null is not; the field
-            # validator below rejects null while the None default marks absence.
             optional_non_null.append(name)
             annotation = f"{annotation} | None"
         if "Literal[" in annotation:
@@ -270,7 +266,6 @@ def _render_object(
 
 
 def render_python(schema: dict[str, Any], schemas: dict[str, dict[str, Any]]) -> str:
-    """Render one Pydantic v2 DTO module from a schema."""
     if schema.get("type") == "string" and "enum" in schema:
         body, std_imports, third_imports, first_imports = _render_enum(schema)
     else:
@@ -287,7 +282,6 @@ def render_python(schema: dict[str, Any], schemas: dict[str, dict[str, Any]]) ->
 
 
 def render_init(schemas: dict[str, dict[str, Any]]) -> str:
-    """Render the ``dtos`` package initialiser."""
     names = sorted(str(schema["title"]) for schema in schemas.values())
     lines = [_PY_HEADER, ""]
     lines.extend(f"from rag.contracts.dtos.{snake_case(name)} import {name}" for name in names)
@@ -322,7 +316,6 @@ def _ts_type(prop: dict[str, Any], schemas: dict[str, dict[str, Any]]) -> str:
 
 
 def render_typescript(schemas: dict[str, dict[str, Any]]) -> str:
-    """Render ``ui/src/api/types.ts`` from the schemas."""
     lines = [_TS_HEADER, ""]
     for key in sorted(schemas, key=lambda item: str(schemas[item]["title"])):
         schema = schemas[key]
@@ -345,7 +338,6 @@ def render_typescript(schemas: dict[str, dict[str, Any]]) -> str:
 
 
 def generate(schema_dir: Path, dto_dir: Path, ts_path: Path) -> None:
-    """Write every generated artifact from the schemas in ``schema_dir``."""
     schemas = load_schemas(schema_dir)
     if not schemas:
         raise SystemExit(f"no JSON Schemas found in {schema_dir}")

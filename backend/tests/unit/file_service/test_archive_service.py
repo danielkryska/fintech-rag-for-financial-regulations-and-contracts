@@ -1,5 +1,3 @@
-"""ArchiveService: flag, audit, idempotence, never delete (ADR-0006)."""
-
 from __future__ import annotations
 
 import asyncio

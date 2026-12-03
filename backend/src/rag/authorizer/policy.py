@@ -18,7 +18,6 @@ ANONYMOUS_PRINCIPAL = "anonymous"
 
 
 def build_allow(caller: AuthorizedCaller, method_arn: str) -> dict[str, Any]:
-    """Return an Allow policy scoped to the invoked method ARN."""
     return {
         "principalId": caller.user_id,
         "policyDocument": _policy("Allow", method_arn),
@@ -34,7 +33,6 @@ def build_allow(caller: AuthorizedCaller, method_arn: str) -> dict[str, Any]:
 
 
 def build_deny(method_arn: str) -> dict[str, Any]:
-    """Return a generic Deny policy; the token and decoder errors are never echoed."""
     return {
         "principalId": ANONYMOUS_PRINCIPAL,
         "policyDocument": _policy("Deny", method_arn or "*"),

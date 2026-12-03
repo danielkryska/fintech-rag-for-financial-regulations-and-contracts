@@ -41,8 +41,6 @@ DOCUMENT_ROUTES: frozenset[tuple[str, str]] = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class AuthorizerConfig:
-    """Static authorizer policy: audience, azp allowlist, routes, cache TTL."""
-
     audience: str = DEFAULT_AUDIENCE
     azp_allowlist: frozenset[str] = DEFAULT_AZP_ALLOWLIST
     allowed_routes: frozenset[tuple[str, str]] = DOCUMENT_ROUTES
@@ -50,8 +48,6 @@ class AuthorizerConfig:
 
 
 class AuthorizerService:
-    """One authorizer decision per invocation; authentication only."""
-
     def __init__(
         self,
         auth: AuthService,
@@ -74,7 +70,6 @@ class AuthorizerService:
         )(self._verify)
 
     def authorize(self, event: AuthorizerEvent) -> Decision:
-        """Authenticate the request and return an allow or deny decision."""
         route = event.route()
         if event.type != REQUEST_TYPE or route is None or route not in self._config.allowed_routes:
             return Decision(reason=ErrorCode.FORBIDDEN)

@@ -1,5 +1,3 @@
-"""JwksRepository: 2 s fetch timeout, exactly one retry on a transient failure."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace

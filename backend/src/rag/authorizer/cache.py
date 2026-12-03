@@ -25,8 +25,6 @@ DEFAULT_MAX_ENTRIES = 1024
 
 @dataclass(frozen=True, slots=True)
 class CacheWrite[ValueT]:
-    """A value the decorated function wants cached with its own lifetime."""
-
     value: ValueT
     ttl_seconds: float
 
@@ -38,8 +36,6 @@ class _Entry[ValueT]:
 
 
 class ResultCache[ValueT]:
-    """A bounded LRU cache of values with a monotonic-deadline TTL."""
-
     def __init__(
         self,
         *,
@@ -56,7 +52,6 @@ class ResultCache[ValueT]:
         self._lock = threading.Lock()
 
     def get(self, key: str) -> ValueT | None:
-        """Return a live entry and refresh its recency, or ``None``."""
         with self._lock:
             entry = self._entries.get(key)
             if entry is None:
@@ -74,7 +69,6 @@ class ResultCache[ValueT]:
         *,
         ttl_seconds: float | None = None,
     ) -> None:
-        """Store a value; a non-positive TTL is not cached."""
         ttl = self._ttl_seconds if ttl_seconds is None else ttl_seconds
         if ttl <= 0:
             return
@@ -101,8 +95,6 @@ class ResultCache[ValueT]:
         a denial) or :class:`CacheWrite` (cached with the per-entry TTL the
         function computed from the token's own expiry).
         """
-        # Deliberately not functools.lru_cache: it has no TTL and no per-entry
-        # expiry cap, so a cached allow could outlive the token.
 
         def decorate(
             func: Callable[[str, str], ValueT | CacheWrite[ValueT]],

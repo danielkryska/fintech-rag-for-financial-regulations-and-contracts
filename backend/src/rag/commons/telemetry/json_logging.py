@@ -14,7 +14,6 @@ from typing import Any
 from rag.commons.telemetry.denylist import is_denied_field, sanitize_log_value
 from rag.commons.telemetry.fields import current_log_fields
 
-#: Attributes every ``LogRecord`` carries; they are not user-supplied extras.
 _RESERVED_ATTRIBUTES: frozenset[str] = frozenset(
     {
         "args",
@@ -47,8 +46,6 @@ _TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%S%z"
 
 
 class JsonFormatter(logging.Formatter):
-    """Render a log record as a single-line JSON object."""
-
     def format(self, record: logging.LogRecord) -> str:
         payload: dict[str, Any] = {
             "timestamp": self.formatTime(record, _TIMESTAMP_FORMAT),

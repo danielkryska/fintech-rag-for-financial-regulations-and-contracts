@@ -1,5 +1,3 @@
-"""AppError classification drives permanent versus transient message handling."""
-
 from __future__ import annotations
 
 import pytest

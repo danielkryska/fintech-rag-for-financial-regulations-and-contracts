@@ -1,5 +1,3 @@
-"""JWT verification, on-behalf-of token exchange, and service tokens."""
-
 from __future__ import annotations
 
 from rag.commons.auth.models import Claims, Entitlements

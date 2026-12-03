@@ -1,10 +1,3 @@
-"""Black-box file-service flows: routes -> dispatcher -> services -> fake repositories.
-
-One happy path and one regression per flow, with the fakes injected at the
-repository boundary (documents, raw object store, file index, directory). No
-AWS, no network, and no live stack: these are unit tests.
-"""
-
 from __future__ import annotations
 
 import asyncio

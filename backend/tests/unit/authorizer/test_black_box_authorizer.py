@@ -1,10 +1,3 @@
-"""Black-box authorizer flows: service and policy entry points with a fake JWKS repository.
-
-The JWKS client is the repository boundary; the real ``AuthService``,
-``AuthorizerService``, ``ResultCache``, and IAM policy builders run unchanged.
-No network and no live stack: these are unit tests.
-"""
-
 from __future__ import annotations
 
 import json
@@ -31,8 +24,6 @@ AUDIENCE = "rag-bff"
 
 @dataclass
 class FakeJwksRepository:
-    """The repository boundary: no HTTP, just a deterministic signing key."""
-
     key: Any
     calls: int = 0
     requested_tokens: list[str] = field(default_factory=list)

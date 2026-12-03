@@ -1,5 +1,3 @@
-"""Queue DTOs, SQS message parsing, and trace-context message attributes."""
-
 from __future__ import annotations
 
 from pydantic.alias_generators import to_camel
