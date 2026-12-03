@@ -7,6 +7,8 @@
 - **Scope:** Cross-cutting
 - **Related:** ADR-0001, ADR-0004, FR-05, FR-06, NFR-06
 
+> Revised 2026-12 (v1 plan, item A12): claim verification uses an NLI model — `cross-encoder/nli-deberta-v3-xsmall` exported to ONNX and stored under `nli/` in `rag-classifier-models`; the repository contract stays `verify(claims, passages)`.
+
 ## Context
 
 Documents arrive from outside and questions arrive from people: both are untrusted input. A poisoned document or a crafted question must not steer the model away from grounded, cited answering — and must not leak data across tenants. The decision is **where guardrails sit in the question path and how they are layered**.
@@ -47,7 +49,7 @@ Three independent layers: an input classifier at query preparation (blocks or fl
 
 ### Option B — prompt-only defenses
 
-Instruction hierarchy alone. Pros: zero components. Cons: no input screening (a poisoned document reaches the model), no output enforcement, and effectiveness depends on the model tier — the cheap tier (ADR-0001) obeys instructions least (HR-1/HR-3/HR-5/HR-6 fail).
+Instruction hierarchy alone. Pros: zero components. Cons: no input screening (a poisoned document reaches the model), no output enforcement, and effectiveness depends on the model tier — the small tier (ADR-0001) obeys instructions least (HR-1/HR-3/HR-5/HR-6 fail).
 
 ### Option C — output-only filter
 
@@ -56,6 +58,10 @@ Only the output is checked. Pros: one component. Cons: injection has already inf
 ## Decision
 
 We will adopt **Option A — layered guardrails**: input classifier at query preparation, instruction hierarchy in the prompt template, output validator before streaming, insufficient-context as the documented degradation, and every decision audited. The layers are model-independent and versioned like the prompts. Reversal: a layer is removed only if the evaluation set shows it adds latency without blocking a single real attack — per layer, not wholesale.
+
+### Claim verification
+
+The output validator's claim-checking step uses an NLI cross-encoder: `cross-encoder/nli-deberta-v3-xsmall`, exported to ONNX and stored under `nli/` in the `rag-classifier-models` bucket, loaded with the other classifiers under `active.json` and its SHA-256. The repository contract stays `verify(claims, passages)`; the model is an implementation detail behind it, so the validator's callers and its audit records do not change.
 
 ### Exemplar flow (synthetic data)
 
@@ -98,7 +104,7 @@ flowchart TD
 
 ## Simplification check
 
-- Removed: model-side moderation endpoints, per-tenant prompt variants, retry-on-block logic.
+- Removed: model-side moderation endpoints, per-tenant prompt variants, retry-on-block logic, and the second LLM verification pass — replaced by `cross-encoder/nli-deberta-v3-xsmall` behind `verify(claims, passages)`.
 - Simplest viable option: Option B is simplest but model-dependent and unobservable (HR-1/HR-3/HR-5).
 
 ## Consequences
@@ -109,5 +115,5 @@ flowchart TD
 
 ## Neglected
 
-- A dedicated moderation model for output — the validator is rule-based plus grounding checks, cheaper and auditable.
+- A dedicated moderation model for output — the validator is rule-based plus grounding checks, less costly and auditable.
 - Per-tenant guardrail policies — one policy across tenants until a tenant asks.
