@@ -24,7 +24,7 @@ endif
 TF_ROOTS := network infrastructure
 TF_LOCAL_ENV := AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 AWS_EC2_METADATA_DISABLED=true TF_IN_AUTOMATION=1
 
-.PHONY: help bootstrap up down ps logs compose-check check-uv contracts lint test tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build
+.PHONY: help bootstrap up down ps logs compose-check check-uv contracts lint test tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png
 
 help: ## Show the available targets.
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -65,6 +65,9 @@ lint: check-uv ## Run backend lint and type checks (UI when it exists).
 test: check-uv ## Run backend unit tests (integration and UI excluded unless present).
 	cd backend && "$(UV)" run pytest -m "not integration"
 	@if [ -f ui/package.json ]; then cd ui && npm test -- --run; else echo "ui/package.json not present yet; skipping UI tests"; fi
+
+drawings-png: ## Re-export every architecture drawing to PNG at --scale 3.
+	./scripts/export-drawings.sh
 
 tf-check: ## Run terraform fmt/validate and tflint on both roots.
 	terraform fmt -check -recursive network infrastructure

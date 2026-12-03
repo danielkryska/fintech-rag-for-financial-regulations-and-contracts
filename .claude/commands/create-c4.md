@@ -99,9 +99,9 @@ Follow the XML skeleton below.
 - No line crossings, no edge through an unrelated box, no overlapping boxes, no orphan boxes.
 - Level 1 title block: only `C4 Level 1 - <system name>`. Level 2 and 3 title block: level, name, version, status, date, requirements covered, and ADRs referenced.
 - Write the file with the status `Draft` (in the title block at Level 2 and 3; Level 1 tracks status only in the index). Add or update its index row as `Draft`.
-- Do not create a PNG unless the draw.io CLI is available and the user asked for it. Never claim a render that does not exist.
+- Do not create a PNG unless the draw.io CLI is available. Never claim a render that does not exist.
 - Export at high resolution so text stays legible when zoomed: `--export --format png --scale 3`, or a long edge of at least 4000 px for Level 2 and 3. A blurry or downscaled render is a failed render — re-export it, do not commit it. When one PNG is re-exported, re-export every drawing in the folder at the same scale so the set stays consistent.
-- The 1600 px renders committed before this rule are re-exported at `--scale 3` in one folder-wide pass as soon as a draw.io CLI is available; until then, no new PNG is added at the old scale and no README claims a render that does not exist.
+- Every committed render is at `--scale 3`; re-export the whole folder with `make drawings-png` when a drawing changes. The exporter is the draw.io desktop CLI.
 
 ### File conventions
 
