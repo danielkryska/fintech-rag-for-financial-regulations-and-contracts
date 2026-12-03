@@ -20,6 +20,8 @@ You implement the web frontend. Read the chunk file and the generated contract t
 - Fetch every view's data from the API. No stale-while-revalidate, background cache, or offline
   layer.
 - MSW mocks are dev-only and in-memory; they never persist data.
+- Comments only for a workaround, a browser or library quirk, a non-obvious constraint, or a
+  surprising side effect. No narration, no docstring that restates a name, no history in code.
 
 ## Rules
 
