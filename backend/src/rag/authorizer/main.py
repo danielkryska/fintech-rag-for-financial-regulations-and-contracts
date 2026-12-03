@@ -27,12 +27,13 @@ from rag.authorizer.service import (
 from rag.commons.auth import AuthService
 from rag.commons.errors import AppError, ErrorCode
 from rag.commons.settings import Settings
-from rag.commons.telemetry import setup_logging
+from rag.commons.telemetry import bind_log_fields, document_log_fields, setup_logging
 
 logger = logging.getLogger(__name__)
 
 RESULT_CACHE_SECONDS = 60.0
 RESULT_CACHE_MAX_ENTRIES = 1024
+_DOCUMENT_ITEM_SEGMENTS = 2
 
 _service: AuthorizerService | None = None
 _service_lock = threading.Lock()
@@ -72,31 +73,55 @@ def lambda_handler(event: Any, context: Any) -> dict[str, Any]:
     started = time.monotonic()
     request_id = _request_id(event)
     method_arn = _method_arn(event)
-    try:
-        parsed = AuthorizerEvent.model_validate(event)
-    except ValidationError:
-        _log_decision("deny", "-", ErrorCode.VALIDATION_FAILED, request_id, started)
-        return build_deny(method_arn)
+    with bind_log_fields(**_authorizer_log_fields(event)):
+        try:
+            parsed = AuthorizerEvent.model_validate(event)
+        except ValidationError:
+            _log_decision("deny", "-", ErrorCode.VALIDATION_FAILED, request_id, started)
+            return build_deny(method_arn)
 
-    try:
-        decision = _get_service().authorize(parsed)
-    except AppError as exc:
-        _log_decision("deny", _route_label(parsed), exc.code, request_id, started)
-        return build_deny(parsed.method_arn)
-    except Exception:  # fail closed on any unexpected authorizer failure
-        _log_decision("deny", _route_label(parsed), ErrorCode.INTERNAL, request_id, started)
+        try:
+            decision = _get_service().authorize(parsed)
+        except AppError as exc:
+            _log_decision("deny", _route_label(parsed), exc.code, request_id, started)
+            return build_deny(parsed.method_arn)
+        except Exception:  # fail closed on any unexpected authorizer failure
+            _log_decision("deny", _route_label(parsed), ErrorCode.INTERNAL, request_id, started)
+            return build_deny(parsed.method_arn)
+
+        tenant = decision.caller.tenant if decision.caller is not None else None
+        with bind_log_fields(tenant=tenant):
+            _log_decision(
+                "allow" if decision.allowed else "deny",
+                _route_label(parsed),
+                decision.reason,
+                request_id,
+                started,
+            )
+        if decision.allowed and decision.caller is not None:
+            return build_allow(decision.caller, parsed.method_arn)
         return build_deny(parsed.method_arn)
 
-    _log_decision(
-        "allow" if decision.allowed else "deny",
-        _route_label(parsed),
-        decision.reason,
-        request_id,
-        started,
-    )
-    if decision.allowed and decision.caller is not None:
-        return build_allow(decision.caller, parsed.method_arn)
-    return build_deny(parsed.method_arn)
+
+def _authorizer_log_fields(event: Any) -> dict[str, Any]:
+    """Only the document id and stage are knowable before token verification."""
+    return document_log_fields(stage="authorizer", doc_id=_doc_id(event))
+
+
+def _doc_id(event: Any) -> str | None:
+    if not isinstance(event, Mapping):
+        return None
+    parameters = event.get("pathParameters")
+    if isinstance(parameters, Mapping):
+        value = parameters.get("docId")
+        if isinstance(value, str) and value:
+            return value
+    path = event.get("path")
+    if isinstance(path, str):
+        segments = [part for part in path.split("/") if part]
+        if len(segments) == _DOCUMENT_ITEM_SEGMENTS and segments[0] == "documents":
+            return segments[1]
+    return None
 
 
 def _method_arn(event: Any) -> str:

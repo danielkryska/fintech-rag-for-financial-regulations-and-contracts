@@ -634,5 +634,36 @@ def test_handler_emits_a_structured_json_log_line(
     assert payload["reason"] == "OK"
     assert payload["request_id"] == "req-1"
     assert isinstance(payload["latency_ms"], float)
+    assert payload["stage"] == "authorizer"
+    assert payload["tenant"] == "acme"
     assert token not in stream.getvalue()
     assert "authorization" not in {key.casefold() for key in payload}
+
+
+def test_handler_logs_the_document_id_at_the_authorizer_boundary(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service, _, _ = _authorizer()
+    event = _event_payload(_token(), method="GET", resource="/documents/{docId}")
+    event["pathParameters"] = {"docId": "doc-7"}
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(JsonFormatter())
+    add_deny_list_filter(handler)
+    logger = logging.getLogger(main_module.__name__)
+    previous_level = logger.level
+    previous_propagate = logger.propagate
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    logger.propagate = False
+    try:
+        _call_handler(monkeypatch, service, event)
+    finally:
+        logger.removeHandler(handler)
+        logger.setLevel(previous_level)
+        logger.propagate = previous_propagate
+
+    payload = json.loads(stream.getvalue().strip())
+    assert payload["stage"] == "authorizer"
+    assert payload["docId"] == "doc-7"
+    assert payload["tenant"] == "acme"
