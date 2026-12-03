@@ -333,6 +333,26 @@ rag-pdf.fifo
 FIFO
 orchestrator → pdf worker
 docId
+rag-ocr.fifo
+—
+FIFO
+orchestrator → ocr worker
+docId
+rag-docx.fifo
+—
+FIFO
+orchestrator → docx worker
+docId
+rag-html.fifo
+—
+FIFO
+orchestrator → html worker
+docId
+rag-text.fifo
+—
+FIFO
+orchestrator → text worker
+docId
 rag-pii.fifo
 pii.redact
 FIFO
@@ -393,6 +413,8 @@ eval.run.finished
 FIFO
 evaluation runner → report script
 runId
+
+The table lists base names. In the AWS drawings the names carry the environment suffix (for example `rag-pdf-prod.fifo`), and the two standard queues are `rag-file-reg-prod` and `rag-indexing-prod`.
 
 ### CI and test fixtures
 
