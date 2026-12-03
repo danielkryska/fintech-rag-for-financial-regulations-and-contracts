@@ -7,6 +7,8 @@
 - **Scope:** Cross-cutting
 - **Related:** ADR-0001, ADR-0006, FR-07, NFR-05
 
+> Revised 2026-12 (v1 plan, item A13): the insert-if-absent requirement is realised as an S3 conditional write — `PutObject` with `If-None-Match: *`; an HTTP 412 response means the record already exists and counts as success.
+
 ## Context
 
 A compliance officer must be able to reconstruct any answer afterwards: who asked, what the sources were, which model and prompt versions produced it, and what it cost. That is provenance, and it is a legal requirement, not a logging nicety. The decision is **what every answer records, where the records live, and how they leave the system**.
@@ -57,9 +59,17 @@ Log lines shipped occasionally. Pros: zero design. Cons: unstructured, rotatable
 
 We will adopt **Option A — WORM audit store with continuous SIEM export**: structured events at intake and at final audit, append-only with a data lock, role-gated reads, and continuous export to the SIEM. The provenance log feeds the transparency record (model card, notice) per NFR-05. Reversal: none — the WORM property is the point; scaling questions go to the data lifecycle ADR-0006, not to a softer store.
 
+### Write mechanism
+
+Every `AuditRepository` writes with an S3 conditional write: `PutObject` with `If-None-Match: *` on the key
+
+`audit/{tenant}/{yyyy}/{mm}/{dd}/{msgId or docId}/{stage}/{seq}.json`.
+
+The object key is the idempotency key. An HTTP 412 response means the record was already written and counts as success, so a retried message never duplicates an audit event and never overwrites one. The repository contract is the same for every writer.
+
 ### Exemplar flow (synthetic data)
 
-A Zürich adviser asks a question at 14:02. The BFF writes the intake event `audit.intake{query-id q-7712, user, tenant, entitlements, quota-remaining}`. The answer worker writes `audit.answer{query-id q-7712, model atlas-70b@v3, prompt ctx-v12, citations [c-101, c-208, c-314], tokens 812, cost $0.013}`. The exporter ships both to the SIEM within a second. Three months later, the compliance officer reconstructs the answer — sources, versions, cost — from the audit store alone.
+A Zürich adviser asks a question at 14:02. The BFF writes the intake event `audit.intake{query-id q-7712, user, tenant, entitlements, quota-remaining}`. The answer worker writes `audit.answer{query-id q-7712, model bedrock-claude-standard@v3, prompt ctx-v12, citations [c-101, c-208, c-314], tokens 812, cost $0.013}`. The exporter ships both to the SIEM within a second. Three months later, the compliance officer reconstructs the answer — sources, versions, cost — from the audit store alone.
 
 ## Diagram
 

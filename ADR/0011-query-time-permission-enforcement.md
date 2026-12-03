@@ -7,6 +7,8 @@
 - **Scope:** Cross-cutting
 - **Related:** ADR-0010, FR-04, NFR-06
 
+> Revised 2026-12 (v1 plan, item A6): the on-behalf-of token transport is recorded — the OBO token travels as the SQS message attribute `Authorization`, audience-bound to the next hop with a 15-minute lifetime; ingestion hops use the `rag-ingest` service identity with the uploader id in the message body; the evaluation runner uses `rag-eval` with role `ci-runner`.
+
 ## Context
 
 An adviser in Geneva must never receive Zürich private-banking documents — not through retrieval, not through the model, not through an error message. Permissions therefore cannot be a UI concern or a model instruction; they must be enforced by the retrieval system itself. The decision is **where and how entitlements are resolved and enforced for every query**.
@@ -56,9 +58,17 @@ Filter the answer after the model has seen the passages. Pros: trivial. Cons: th
 
 We will adopt **Option A — query-time entitlement filtering, fail-closed**: server-side resolution at query time, mandatory ACL filters in every retrieval path before reranking, ACL metadata written with every chunk at ingestion, and empty results on any resolution failure. Reversal: none expected — this is the core of FR-04; refinements (finer attribute resolution) extend it without replacing it.
 
+### On-behalf-of token transport
+
+The permission model needs one identity decision at every hop, recorded here for the Level 3 drawings:
+
+- **On-behalf-of calls.** The OBO token travels as the SQS message attribute `Authorization`. It is audience-bound to the next hop and has a 15-minute lifetime; every consumer validates it before doing work.
+- **Ingestion.** Ingestion hops do not carry a user token. They use the `rag-ingest` service identity (client credentials), and the uploader id travels in the message body so every write keeps its provenance.
+- **Evaluation.** The evaluation runner uses the `rag-eval` service identity with role `ci-runner` (client credentials).
+
 ### Exemplar flow (synthetic data)
 
-A Geneva adviser submits a question. The BFF resolves her entitlements: `tenant: geneva-pb`, `scope: discretionary-mandates`. The hybrid retrieval applies `tenant = geneva-pb` to both indexes before fusion; a Zürich clause never enters the candidate set. A directory hiccup on the next query: resolution fails → the query returns "permissions unavailable" and nothing else — no unfiltered fallback.
+A Geneva adviser submits a question. The BFF resolves her entitlements: `tenant: geneva-pb`, `scope: discretionary-mandates`. The hybrid retrieval applies `tenant = geneva-pb` to both queries before fusion; a Zürich clause never enters the candidate set. A directory hiccup on the next query: resolution fails → the query returns "permissions unavailable" and nothing else — no unfiltered fallback.
 
 ## Diagram
 
@@ -74,13 +84,12 @@ flowchart TD
         DIR["Identity provider / directory"]
     end
     subgraph REPOS["Repositories"]
-        VEC["Vector DB<br/>ACL metadata"]
-        KW["Keyword index<br/>ACL metadata"]
+        OS["OpenSearch index<br/>text (BM25) + vectors (k-NN)<br/>ACL metadata"]
     end
     BFF -->|"[https] resolve entitlements"| DIR
     BFF -->|"[http] query + entitlement set"| HYB
-    HYB -->|"[vector] filtered search"| VEC
-    HYB -->|"[sql] filtered search"| KW
+    HYB -->|"[https] filtered BM25 query"| OS
+    HYB -->|"[https] filtered k-NN query"| OS
     DIR -.->|"failure"| BFF
     BFF -.->|"fail-closed: empty result"| HYB
 ```

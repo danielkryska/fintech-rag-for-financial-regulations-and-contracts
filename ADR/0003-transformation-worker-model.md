@@ -7,6 +7,8 @@
 - **Scope:** Cross-cutting
 - **Related:** ADR-0002, ADR-0004, FR-01, NFR-03
 
+> Revised 2026-12 (v1 plan, item A11): the pipeline order follows the Level 2 and Level 3 drawings — the extractor extracts and chunks, PII redaction runs on the chunks, and the redacted chunks go to the processed store.
+
 ## Context
 
 Uploaded documents come in several formats — PDF, DOCX, HTML, plain text, and scans without a text layer. Each format needs different extraction logic, scans need OCR, and everything must pass through PII redaction before embedding. The decision is **how the transformation stage is shaped**: one worker per format on a shared queue, versus one universal parser, versus outsourced SaaS parsing.
@@ -43,7 +45,7 @@ It is decided now because the worker shape determines how the pipeline scales, h
 
 ### Option A — worker per format on a shared queue
 
-One stateless container per format (pdf, docx, html, text, ocr), all consuming the same queue with a DLQ; a dedicated redaction stage sits between extraction and chunking; malformed documents go to a quarantine store with an audit event. Pros: per-format scaling, isolated blast radius, redaction and quarantine are pipeline stages with their own SLAs. Cons: more deployables to operate. Failure mode: one worker misbehaves — its queue backs up while the others keep processing.
+One stateless container per format (pdf, docx, html, text, ocr), all consuming the same queue with a DLQ; each extractor extracts and chunks, and a dedicated redaction stage runs on the chunks before the processed store; malformed documents go to a quarantine store with an audit event. Pros: per-format scaling, isolated blast radius, redaction and quarantine are pipeline stages with their own SLAs. Cons: more deployables to operate. Failure mode: one worker misbehaves — its queue backs up while the others keep processing.
 
 ### Option B — one universal parser
 
@@ -59,7 +61,7 @@ We will adopt **Option A — worker per format on a shared queue** with a dedica
 
 ### Exemplar flow (synthetic data)
 
-`policy-2026-11.pdf` (ID `f-8841`) is picked up by the pdf worker. The text layer exists — no OCR. Extraction yields 41 pages of text, which pass to the redaction stage: two client names and one phone number are replaced with tokens. The redacted text proceeds to chunking. A second file, `scan-0033.pdf`, has no text layer: the ocr worker processes it at 260 DPI. A third file, `malformed-001.docx`, fails validation and lands in the quarantine store with the audit event `document.quarantined{reason: malformed}`.
+`policy-2026-11.pdf` (ID `f-8841`) is picked up by the pdf worker. The text layer exists — no OCR. The extractor yields 41 pages of text and chunks it by document structure into 63 chunks; the chunks pass to the redaction stage, where two client names and one phone number are replaced with tokens. The redacted chunks proceed to the processed store. A second file, `scan-0033.pdf`, has no text layer: the ocr worker processes it at 260 DPI and chunks the result. A third file, `malformed-001.docx`, fails validation and lands in the quarantine store with the audit event `document.quarantined{reason: malformed}`.
 
 ## Diagram
 
@@ -69,9 +71,9 @@ The transformation segment of the step-1 flow:
 flowchart TD
     subgraph BE["Backend"]
         WF["Workflow engine<br/>[orchestrator]"]
-        PDF["pdf worker<br/>[worker]"]
-        DOCX["docx worker<br/>[worker]"]
-        OCR["ocr worker<br/>[worker]<br/>fallback only"]
+        PDF["pdf extractor + chunker<br/>[worker]"]
+        DOCX["docx extractor + chunker<br/>[worker]"]
+        OCR["ocr extractor + chunker<br/>[worker]<br/>fallback only"]
         RED["PII redaction stage<br/>[service]"]
     end
     subgraph REPOS["Repositories"]
@@ -86,10 +88,10 @@ flowchart TD
     PDF -->|"[http] fetch by id"| RAW
     DOCX -->|"[http] fetch by id"| RAW
     OCR -->|"[http] fetch by id"| RAW
-    PDF -->|"[http] extracted text"| RED
-    DOCX -->|"[http] extracted text"| RED
-    OCR -->|"[http] extracted text"| RED
-    RED -->|"[http] redacted text"| PROC
+    PDF -->|"[http] chunks[]"| RED
+    DOCX -->|"[http] chunks[]"| RED
+    OCR -->|"[http] chunks[]"| RED
+    RED -->|"[http] redacted chunks[]"| PROC
     PDF -.->|"[event] document.quarantined{reason}"| QUAR
     QUAR -.->|"[event] audit event"| AUDIT
 ```
