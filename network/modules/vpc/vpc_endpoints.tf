@@ -88,10 +88,9 @@ locals {
 
     monitoring = [
       {
-        actions = ["cloudwatch:PutMetricData"]
-        resources = [
-          "arn:aws:cloudwatch:${var.region}:${data.aws_caller_identity.current.account_id}:*",
-        ]
+        # cloudwatch:PutMetricData does not support resource-level permissions.
+        actions   = ["cloudwatch:PutMetricData"]
+        resources = ["*"]
       },
     ]
 
