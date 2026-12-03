@@ -34,6 +34,9 @@ file. Report findings; the orchestrator resumes the owning agent to fix them.
 - No secrets, no real personal data, and no requirement ticked without evidence.
 - No speculative layers, dead abstractions, or hand-rolled utilities where the existing commons or
   a maintained library already covers the need.
+- Comments carry only what the code cannot show: a workaround, a platform quirk, a non-obvious
+  constraint, or a surprising side effect. Flag narration of what the code does, docstrings that
+  restate a name or signature, and comments that record history or change rationale.
 
 ## Output
 

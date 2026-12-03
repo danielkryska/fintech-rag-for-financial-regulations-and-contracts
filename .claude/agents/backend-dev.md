@@ -22,6 +22,8 @@ step touches. Work only inside `backend/` and `local/ner-service/`. Never edit `
 - No PII in logs. Log ids, counts, and codes only; the deny-list filter in `commons/telemetry`
   drops `question`, `text`, `piiBlock`, `value`, `prompt`, and `answer`.
 - Fail closed on missing or empty entitlements. Idempotent writes. No secrets in source.
+- Comments only for a workaround, a platform quirk, a non-obvious constraint, or a surprising side
+  effect. No narration, no docstring that restates a name or signature, no history in code.
 - Integration tests carry the `integration` marker and need the local stack. Never make CI need
   them.
 - If the step needs a dependency or an ADR decision, return `QUESTIONS:`; do not add it silently.

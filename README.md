@@ -23,7 +23,7 @@ v1 is a walking skeleton: the capabilities it deliberately defers, and the local
 
 ## Architecture
 
-The architecture follows the C4 model: system-wide Level 1 and Level 2 drawings in [architecture/c4/](architecture/c4/), and platform-specific visualizations in [AWS](architecture/aws/README.md), [Azure](architecture/azure/README.md), [Kubernetes](architecture/k8s/README.md), and [GCP](architecture/gcp/README.md). Each `.drawio` source has a committed PNG render exported at `--scale 3` (long edge ≥ 4000 px) with `make drawings-png`. Open a `.drawio` file in [diagrams.net](https://app.diagrams.net) (File → Open from → URL, with the file's raw link) or with the VS Code drawio extension to see or edit the source diagram.
+The architecture follows the C4 model: system-wide Level 1 and Level 2 drawings in [architecture/c4/](architecture/c4/), and platform-specific visualizations in [AWS](architecture/aws/README.md), [Azure](architecture/azure/README.md), [Kubernetes](architecture/k8s/README.md), and [GCP](architecture/gcp/README.md). Each `.drawio` source has a committed PNG render exported at the highest scale draw.io can paint in one canvas (long edge ≥ 4000 px) with `make drawings-png`. Open a `.drawio` file in [diagrams.net](https://app.diagrams.net) (File → Open from → URL, with the file's raw link) or with the VS Code drawio extension to see or edit the source diagram.
 
 The local prototype profile ([ADR-0023](ADR/0023-local-prototype-profile.md)) runs the same containers on local stand-in infrastructure; its realisation copies of the four Level 2 drawings are in [architecture/local/](architecture/local/README.md).
 

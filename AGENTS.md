@@ -54,8 +54,9 @@ for `/implement`.
   types in `[]` at all levels, queues/streams/brokers on lines instead of boxes, generic
   technology categories only at Level 2, specific technologies and complete infrastructure at
   Level 3. Drawings live in `architecture/` as draw.io XML; never use another format. A committed
-  PNG render is exported at high resolution (`--scale 3`, long edge ≥ 4000 px) so its text stays
-  legible when zoomed; a blurry or downscaled render is a failed render and is never committed.
+  PNG render is exported at the highest scale draw.io can paint in one canvas (at most 2^25 px)
+  with a long edge ≥ 4000 px, so its text stays legible when zoomed; a blurry, downscaled, or
+  half-blank render is a failed render and is never committed.
   Every drawing has a render at that scale; re-export the whole folder with `make drawings-png`
   when a drawing changes (the exporter is the draw.io desktop CLI).
 - **Contracts:** `backend/src/rag/contracts/` is the only source of message and API shapes. A
@@ -68,6 +69,11 @@ for `/implement`.
 - **Code follows the Level 3 drawings:** three layers (representation → business logic → data
   access), one regular service per worker, repositories own every external call, a unit of work
   per message. No mediator, CQRS, or ports in Python workers.
+- **Comments are the exception, not the default.** Write one only where the code cannot show the
+  reason: a workaround, an emulator or platform quirk, a non-obvious constraint, or a surprising
+  side effect. Never narrate what the code does, never restate a name or a signature in a
+  docstring, and never record history or change rationale in code — that belongs in the commit,
+  the ADR, or `DECISIONS.md`. A reviewer flags a redundant comment as a finding.
 - **Never commit secrets.** Synthetic data only; no real credentials or personal data. The
   MiniStack `access_key = "test"` / `secret_key = "test"` values are local emulator placeholders,
   not credentials.
