@@ -228,6 +228,14 @@ Retry transition
 The orchestrator owns every pipeline transition
 `POST /documents/{docId}/retry` conditionally resets the processing record and re-enqueues the failed step directly; this is the recorded deliberate exception
 A records-admin recovery action; recorded as the deliberate exception to orchestrator-owned transitions
+Ingestion audit marker key
+ADR-0016 records one key template for every audit writer: `audit/{tenant}/{yyyy}/{mm}/{dd}/{msgId or docId}/{stage}/{seq}.json`, written with `If-None-Match: *`
+The ingestion promotion marker uses the deterministic flat one-shot key `audit/<tenant>/promotion/<docId>-v<version>.json`, written with `If-None-Match: *`; the object's presence is the replay marker
+Same one-shot append-only semantics as ADR-0016; the key is deterministic per document version, so a redelivered promotion cannot duplicate the marker
+File routes and registration
+The Level 2 drawings show the file-route BFF and registration as separate services
+File routes and registration are consolidated into `rag-file-service-prod`; `rag-bff-prod` remains the step-3 query BFF
+Deliberate v1 consolidation, consistent with the note in `architecture/c4/step1_lvl3_v1_file-service.drawio`
 
 ## Open alignment (A1)
 
