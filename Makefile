@@ -24,7 +24,7 @@ TF_ENV ?= envs/$(ENV)
 TF_ROOTS := network/$(TF_ENV) infrastructure/$(TF_ENV)
 TF_LOCAL_ENV := AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 AWS_EC2_METADATA_DISABLED=true TF_IN_AUTOMATION=1
 
-.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts lint test tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png
+.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png
 
 help: ## Show the available targets.
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -55,6 +55,9 @@ check-poetry:
 
 contracts: check-poetry ## Regenerate contract DTOs and the TypeScript types.
 	cd backend && "$(POETRY)" run python -m rag.contracts.codegen
+
+fixtures: check-poetry ## Regenerate the synthetic manual-upload fixtures.
+	cd backend && "$(POETRY)" run python scripts/fixtures/generate_all.py
 
 lint: check-poetry ## Run backend lint and type checks (UI when it exists).
 	cd backend && "$(POETRY)" run ruff check .
