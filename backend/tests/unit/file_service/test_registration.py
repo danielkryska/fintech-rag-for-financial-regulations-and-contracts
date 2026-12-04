@@ -115,7 +115,7 @@ def test_valid_pdf_registers_and_emits_a_success_step_done() -> None:
     message = unit_of_work.outgoing_messages[0]
     assert message.queue == ORCHESTRATOR_QUEUE
     assert message.group_id == "doc-1"
-    assert message.dedup_id == "doc-1:v1:REGISTER"
+    assert message.dedup_id == f"doc-1:v1:REGISTER:sha:{PDF_DIGEST[:16]}"
     assert message.attributes["Authorization"] == "Bearer rag-ingest-token"
     event = _step_done(unit_of_work)
     assert event.step is ProcessingStep.REGISTER

@@ -57,8 +57,8 @@ PASSWORD_ENV = {
     "rita": "RAG_RITA_PASSWORD",
 }
 MANUAL_FIXTURE_DIR = REPO_ROOT / "backend" / "tests" / "fixtures" / "manual" / "pdfs"
-# A committed, parseable PDF: the upload tests now exercise the C2 pipeline, and a
-# hand-written ``%PDF-`` stub would be quarantined as unreadable at extraction.
+# A parseable PDF is required: a hand-written ``%PDF-`` stub is quarantined as
+# unreadable at extraction.
 SYNTHETIC_PDF = (MANUAL_FIXTURE_DIR / "m6-pii-synthetic.pdf").read_bytes()
 
 

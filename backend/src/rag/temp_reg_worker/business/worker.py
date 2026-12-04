@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Literal
 
 from rag.commons.errors import ErrorCode, PermanentError
+from rag.commons.iso_time import to_iso
 from rag.commons.messaging import IncomingMessage, OutgoingMessage, message_attributes
 from rag.commons.uow import AuditEntry
 from rag.contracts.dtos import (
@@ -39,10 +40,6 @@ UnitOfWorkFactory = Callable[[], TempRegistrationUnitOfWork]
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
-
-
-def _to_iso(value: datetime) -> str:
-    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 class TempRegistrationWorker:
@@ -133,7 +130,7 @@ class TempRegistrationWorker:
                 tenant=document.tenant,
                 manifestKey=manifest_key,
                 chunkCount=chunk_document.chunk_count,
-                processedAt=_to_iso(now),
+                processedAt=to_iso(now),
             )
         )
         self._emit(job, "succeeded", None, manifest_key, message, unit_of_work)
@@ -167,7 +164,10 @@ class TempRegistrationWorker:
                     outputKey=output_key,
                 ),
                 group_id=job.docId,
-                dedup_id=f"{job.docId}:v{job.version}:{ProcessingStep.PROMOTE.value}",
+                dedup_id=(
+                    f"{job.docId}:v{job.version}:{ProcessingStep.PROMOTE.value}"
+                    f":attempt:{job.attempt}"
+                ),
                 attributes=message_attributes(message.bearer_token),
             )
         )

@@ -36,8 +36,8 @@ scripts live in `backend/scripts/fixtures/` and write to `backend/tests/fixtures
 1. Open **Upload** (`/upload`).
 2. Choose the fixture file, keep the ACL group defaulted to `/acme/geneva`, pick a document class,
    and submit.
-3. Return to **Files**. The card shows the status badge, the current step, the attempt count, and,
-   for a quarantine, the reason. Refresh is not needed; the poll updates the card.
+3. Return to **Files**. The card shows the status badge, the current step, and, for a quarantine,
+   the reason. Refresh is not needed; the poll updates the card.
 4. For a quarantined card, press **Retry** and record what happens.
 
 The API also accepts the same upload with `POST /documents`, a presigned `PUT`, then

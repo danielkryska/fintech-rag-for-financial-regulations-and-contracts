@@ -51,7 +51,7 @@ def test_success_copies_the_artifact_and_emits_step_done() -> None:
     outgoing = queue.messages[0]
     assert outgoing.queue == ORCHESTRATOR_QUEUE
     assert outgoing.group_id == "doc-1"
-    assert outgoing.dedup_id == "doc-1:v1:REDACT"
+    assert outgoing.dedup_id == "doc-1:v1:REDACT:attempt:1"
     assert outgoing.attributes["Authorization"] == "Bearer ingest-token"
     event = _step_done(queue)
     assert event.step is ProcessingStep.REDACT
@@ -148,6 +148,20 @@ def test_a_permanent_source_failure_that_is_not_missing_propagates() -> None:
 
     assert caught.value.code is ErrorCode.VALIDATION_FAILED
     assert queue.messages == []
+
+
+def test_step_done_dedup_id_changes_with_the_attempt() -> None:
+    store = FakeArtifactStore({SOURCE_KEY: chunk_artifact(), OUTPUT_KEY: b"already"})
+    queue = FakeQueue()
+    worker = _worker(store, queue)
+
+    asyncio.run(worker.handle_message(message(job_body(attempt=1))))
+    asyncio.run(worker.handle_message(message(job_body(attempt=2))))
+
+    assert [sent.dedup_id for sent in queue.messages] == [
+        "doc-1:v1:REDACT:attempt:1",
+        "doc-1:v1:REDACT:attempt:2",
+    ]
 
 
 def test_pii_object_key_follows_the_pipeline_convention() -> None:

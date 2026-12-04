@@ -16,8 +16,8 @@ from botocore.exceptions import ClientError
 
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.errors import ErrorCode, TransientError
+from rag.commons.iso_time import to_iso
 from rag.orchestrator.models import DocumentInfo
-from rag.orchestrator.repositories.iso_time import to_iso
 
 _NOT_FOUND_CODES = frozenset({"404", "NoSuchKey", "NotFound"})
 _REASON_FILE = "reason.json"

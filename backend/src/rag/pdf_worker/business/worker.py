@@ -99,7 +99,10 @@ class PdfWorker:
                     outputKey=output_key,
                 ),
                 group_id=job.docId,
-                dedup_id=f"{job.docId}:v{job.version}:{ProcessingStep.EXTRACT.value}",
+                dedup_id=(
+                    f"{job.docId}:v{job.version}:{ProcessingStep.EXTRACT.value}"
+                    f":attempt:{job.attempt}"
+                ),
                 attributes=message_attributes(message.bearer_token),
             )
         )

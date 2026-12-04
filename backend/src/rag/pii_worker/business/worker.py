@@ -61,9 +61,7 @@ class PiiPassThroughWorker:
                 self._emit(job, "failed", OBJECT_MISSING, None, message, unit_of_work)
                 return
             raise
-        # The pass-through stage is the C2 shim for C3: it copies the extracted
-        # artifact byte for byte, so no chunk id, link, page, or section field is
-        # recomputed and only the redaction stage may later rewrite text.
+        # Copy byte for byte: a later stage may rewrite only the chunk text.
         unit_of_work.stage_artifact(Artifact(key=output_key, body=data))
         self._emit(job, "succeeded", None, output_key, message, unit_of_work)
 
@@ -88,7 +86,10 @@ class PiiPassThroughWorker:
                     outputKey=output_key,
                 ),
                 group_id=job.docId,
-                dedup_id=f"{job.docId}:v{job.version}:{ProcessingStep.REDACT.value}",
+                dedup_id=(
+                    f"{job.docId}:v{job.version}:{ProcessingStep.REDACT.value}"
+                    f":attempt:{job.attempt}"
+                ),
                 attributes=message_attributes(message.bearer_token),
             )
         )

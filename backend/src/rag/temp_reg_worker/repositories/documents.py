@@ -15,9 +15,9 @@ from botocore.exceptions import ClientError
 
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.errors import ErrorCode, TransientError
+from rag.commons.iso_time import to_iso
 from rag.contracts.dtos import DocumentStatus
 from rag.temp_reg_worker.models import DocumentInfo
-from rag.temp_reg_worker.repositories.iso_time import to_iso
 
 TABLE_PK = "PK"
 TABLE_SK = "SK"

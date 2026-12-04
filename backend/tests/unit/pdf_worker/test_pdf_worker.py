@@ -91,7 +91,7 @@ def test_success_writes_chunks_and_emits_step_done(monkeypatch: pytest.MonkeyPat
     outgoing = queue.messages[0]
     assert outgoing.queue == ORCHESTRATOR_QUEUE
     assert outgoing.group_id == "doc-1"
-    assert outgoing.dedup_id == "doc-1:v1:EXTRACT"
+    assert outgoing.dedup_id == "doc-1:v1:EXTRACT:attempt:1"
     assert outgoing.attributes["Authorization"] == "Bearer ingest-token"
     event = _step_done(queue)
     assert event.step is ProcessingStep.EXTRACT
@@ -206,6 +206,20 @@ def test_a_non_extract_job_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
         asyncio.run(worker.handle_message(message(job_body(step="REGISTER"))))
 
     assert caught.value.code is ErrorCode.VALIDATION_FAILED
+
+
+def test_step_done_dedup_id_changes_with_the_attempt(monkeypatch: pytest.MonkeyPatch) -> None:
+    store = FakeExtractStore(existing=[OUTPUT_KEY])
+    queue = FakeQueue()
+    worker = _worker(monkeypatch, FakeRawDocuments(b"%PDF-1.4"), store, queue)
+
+    asyncio.run(worker.handle_message(message(job_body(attempt=1))))
+    asyncio.run(worker.handle_message(message(job_body(attempt=2))))
+
+    assert [sent.dedup_id for sent in queue.messages] == [
+        "doc-1:v1:EXTRACT:attempt:1",
+        "doc-1:v1:EXTRACT:attempt:2",
+    ]
 
 
 def test_output_key_follows_the_pipeline_convention() -> None:

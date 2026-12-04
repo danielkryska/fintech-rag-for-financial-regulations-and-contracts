@@ -41,9 +41,11 @@ class TempRegistrationUnitOfWork(UnitOfWork):
     async def _commit(self) -> None:
         for artifact in self._staged:
             await self._artifacts.put_processed(artifact.key, artifact.body)
+        # Publish before the one-shot audit marker: if the bus call fails, no
+        # marker exists, so redelivery republishes instead of reporting success.
+        if self._event is not None:
+            await self._events.publish(self._event)
         for entry in self.audit_entries:
             await self._audit.write(entry)
         for message in self.outgoing_messages:
             await self._queue.send(message)
-        if self._event is not None:
-            await self._events.publish(self._event)

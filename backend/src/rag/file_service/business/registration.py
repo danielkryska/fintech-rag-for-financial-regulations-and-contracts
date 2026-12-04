@@ -177,10 +177,17 @@ class RegistrationConsumer:
                     reasonCode=reason_code,
                 ),
                 group_id=record.doc_id,
-                dedup_id=f"{record.doc_id}:v{record.version}:{ProcessingStep.REGISTER.value}",
+                dedup_id=_register_dedup_id(record),
                 attributes=message_attributes(token),
             )
         )
+
+
+def _register_dedup_id(record: DocumentRecord) -> str:
+    # Registration has no processing attempt; the declared content hash keeps a
+    # redelivered notice stable and distinct from a new upload of the same version.
+    token = f"{record.doc_id}:v{record.version}:{ProcessingStep.REGISTER.value}"
+    return f"{token}:sha:{record.sha256[:16]}"
 
 
 async def _stream_sha256(stream: AsyncGenerator[bytes, None]) -> tuple[str, bool]:

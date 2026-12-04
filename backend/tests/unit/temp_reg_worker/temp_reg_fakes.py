@@ -5,7 +5,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
-from rag.commons.errors import ErrorCode, PermanentError
+from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.commons.messaging import IncomingMessage
 from rag.contracts.dtos import DocumentStatus
 from rag.temp_reg_worker.models import DocumentInfo
@@ -88,13 +88,14 @@ def chunks_payload(
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def job_body(
+def job_body(  # noqa: PLR0913 - a test body builder
     *,
     doc_id: str = "doc-1",
     version: int = 1,
     tenant: str = "acme",
     step: str = "PROMOTE",
     source_key: str = SOURCE_KEY,
+    attempt: int = 1,
 ) -> str:
     return json.dumps(
         {
@@ -103,6 +104,7 @@ def job_body(
             "tenant": tenant,
             "step": step,
             "sourceKey": source_key,
+            "attempt": attempt,
         }
     )
 
@@ -195,11 +197,18 @@ class FakeAudit(PromotionAuditRepository):
 
 
 class FakeEvents(ProcessedEventRepository):
-    def __init__(self, *, publish_error: Exception | None = None) -> None:
+    def __init__(self, *, publish_error: Exception | None = None, fail_times: int = 0) -> None:
         self.events: list[Any] = []
         self.publish_error = publish_error
+        self.fail_times = fail_times
 
     async def publish(self, event: Any) -> None:
+        if self.fail_times > 0:
+            self.fail_times -= 1
+            raise self.publish_error or TransientError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "bus",
+            )
         if self.publish_error is not None:
             raise self.publish_error
         self.events.append(event)

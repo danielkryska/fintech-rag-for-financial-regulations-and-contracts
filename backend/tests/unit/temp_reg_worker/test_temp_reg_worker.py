@@ -118,7 +118,7 @@ def test_success_promotes_the_version() -> None:
     message = queue.messages[0]
     assert message.queue == ORCHESTRATOR_QUEUE
     assert message.group_id == "doc-1"
-    assert message.dedup_id == "doc-1:v1:PROMOTE"
+    assert message.dedup_id == "doc-1:v1:PROMOTE:attempt:1"
     assert message.attributes["Authorization"] == "Bearer ingest-token"
     done = _step_done(queue)
     assert done.step is ProcessingStep.PROMOTE
@@ -295,7 +295,23 @@ def test_redelivery_does_not_duplicate_the_audit_or_event() -> None:
     assert documents.marked == [("doc-1", 1)]
     assert set(artifacts.puts) == {CHUNKS_KEY, MANIFEST_KEY}
     assert len(queue.messages) == 2
-    assert queue.messages[1].dedup_id == "doc-1:v1:PROMOTE"
+    assert queue.messages[1].dedup_id == "doc-1:v1:PROMOTE:attempt:1"
+
+
+def test_step_done_dedup_id_changes_with_the_attempt() -> None:
+    data = chunks_payload()
+    documents = FakeDocuments([make_document()])
+    audit = FakeAudit(existing=(("acme", "doc-1", 1),))
+    queue = FakeQueue()
+    worker = _worker(documents, FakeArtifacts({SOURCE_KEY: data}), audit, FakeEvents(), queue)
+
+    asyncio.run(worker.handle_message(message(job_body(attempt=1))))
+    asyncio.run(worker.handle_message(message(job_body(attempt=2))))
+
+    assert [sent.dedup_id for sent in queue.messages] == [
+        "doc-1:v1:PROMOTE:attempt:1",
+        "doc-1:v1:PROMOTE:attempt:2",
+    ]
 
 
 def test_recovery_after_the_status_write_without_an_audit_still_publishes() -> None:
@@ -381,7 +397,7 @@ def test_transient_processed_store_failure_propagates() -> None:
     assert queue.messages == []
 
 
-def test_transient_audit_failure_propagates_before_messages() -> None:
+def test_transient_audit_failure_propagates_after_the_event_is_published() -> None:
     audit = FakeAudit()
     audit.write_error = TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "s3")
     events = FakeEvents()
@@ -398,10 +414,10 @@ def test_transient_audit_failure_propagates_before_messages() -> None:
         asyncio.run(worker.handle_message(message(job_body())))
 
     assert queue.messages == []
-    assert events.events == []
+    assert len(events.events) == 1
 
 
-def test_transient_queue_failure_propagates_before_the_event() -> None:
+def test_transient_queue_failure_propagates_after_the_event_is_published() -> None:
     events = FakeEvents()
     queue = FakeQueue(send_error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "sqs"))
     worker = _worker(
@@ -415,21 +431,47 @@ def test_transient_queue_failure_propagates_before_the_event() -> None:
     with pytest.raises(TransientError):
         asyncio.run(worker.handle_message(message(job_body())))
 
-    assert events.events == []
+    assert len(events.events) == 1
 
 
-def test_transient_event_failure_propagates() -> None:
+def test_transient_event_failure_propagates_before_the_audit_and_message() -> None:
     events = FakeEvents(publish_error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "bus"))
+    audit = FakeAudit()
+    queue = FakeQueue()
     worker = _worker(
         FakeDocuments([make_document()]),
         FakeArtifacts({SOURCE_KEY: chunks_payload()}),
-        FakeAudit(),
+        audit,
         events,
-        FakeQueue(),
+        queue,
     )
 
     with pytest.raises(TransientError):
         asyncio.run(worker.handle_message(message(job_body())))
+
+    assert audit.entries == []
+    assert queue.messages == []
+
+
+def test_redelivery_after_a_transient_event_failure_still_publishes() -> None:
+    data = chunks_payload()
+    documents = FakeDocuments([make_document()])
+    events = FakeEvents(fail_times=1)
+    audit = FakeAudit()
+    queue = FakeQueue()
+    worker = _worker(documents, FakeArtifacts({SOURCE_KEY: data}), audit, events, queue)
+
+    with pytest.raises(TransientError):
+        asyncio.run(worker.handle_message(message(job_body())))
+
+    assert audit.entries == []
+    assert queue.messages == []
+
+    asyncio.run(worker.handle_message(message(job_body())))
+
+    assert len(events.events) == 1
+    assert len(audit.entries) == 1
+    assert _step_done(queue).outcome == "succeeded"
 
 
 def test_processed_keys_follow_the_documented_layout() -> None:

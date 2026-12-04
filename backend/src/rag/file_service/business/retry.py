@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 
 from rag.commons.auth import Entitlements
 from rag.commons.errors import ErrorCode, PermanentError
+from rag.commons.iso_time import to_iso
 from rag.commons.messaging import OutgoingMessage, message_attributes
 from rag.commons.uow import AuditEntry, UnitOfWork
 from rag.contracts.dtos import (
@@ -25,7 +26,7 @@ from rag.contracts.dtos import (
     RetryResponse,
 )
 from rag.file_service.models import RECORDS_ADMIN_ROLE, DocumentRecord, ProcessingRecord
-from rag.file_service.repositories.documents import DocumentsRepository, to_iso
+from rag.file_service.repositories.documents import DocumentsRepository
 from rag.file_service.repositories.processing import ProcessingRepository
 from rag.file_service.repositories.queue import PDF_QUEUE, PII_QUEUE, TEMP_REG_QUEUE
 
@@ -127,7 +128,7 @@ class RetryService:
         unit_of_work.add_message(
             OutgoingMessage(
                 queue=_QUEUE_FOR_STEP[step],
-                body=self._job(step, document),
+                body=self._job(step, document, attempts),
                 group_id=document.doc_id,
                 dedup_id=_retry_dedup_id(document, step, now),
                 attributes=message_attributes(token),
@@ -201,13 +202,14 @@ class RetryService:
         return record
 
     @staticmethod
-    def _job(step: ProcessingStep, document: DocumentRecord) -> ProcessingJob:
+    def _job(step: ProcessingStep, document: DocumentRecord, attempt: int) -> ProcessingJob:
         return ProcessingJob(
             docId=document.doc_id,
             version=document.version,
             tenant=document.tenant,
             step=step,
             sourceKey=_source_key(step, document),
+            attempt=attempt,
         )
 
 

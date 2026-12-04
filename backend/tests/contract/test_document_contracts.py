@@ -268,6 +268,20 @@ def test_processing_job_points_at_the_source_artifact() -> None:
     assert job.step is dtos.ProcessingStep.EXTRACT
     assert job.sourceKey.startswith("raw/")
     assert job.tenant == "acme"
+    assert job.attempt == example["attempt"]
+
+
+def test_processing_job_carries_the_attempt() -> None:
+    schema = SCHEMAS["processing-job"]
+
+    assert "attempt" in schema["properties"]
+    assert "attempt" in schema["required"]
+    assert "attempt" in dtos.ProcessingJob.model_fields
+
+    example = dict(schema["examples"][0])
+    example["attempt"] = 3
+
+    assert dtos.ProcessingJob.model_validate(example).attempt == 3
 
 
 def test_generated_artifacts_are_current(tmp_path: Path) -> None:

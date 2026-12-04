@@ -8,7 +8,7 @@ a flag (ADR-0006). All writes are idempotent or conditional.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
@@ -16,6 +16,7 @@ from botocore.exceptions import ClientError
 
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
+from rag.commons.iso_time import parse_iso, to_iso
 from rag.contracts.dtos import DocumentStatus, ProcessingStep
 from rag.file_service.models import DocumentRecord
 
@@ -31,14 +32,6 @@ _MAX_QUERY_PAGES = 10
 
 def _sk(version: int) -> str:
     return f"v{version}"
-
-
-def to_iso(value: datetime) -> str:
-    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
-
-
-def parse_iso(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 def raw_item(record: DocumentRecord) -> dict[str, Any]:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from rag.commons.iso_time import to_iso
 from rag.contracts.dtos import (
     DocumentCreateResponse,
     DocumentGet,
@@ -7,7 +8,6 @@ from rag.contracts.dtos import (
     DocumentStatus,
 )
 from rag.file_service.models import DocumentRecord
-from rag.file_service.repositories.documents import to_iso
 
 
 def to_document_get(record: DocumentRecord) -> DocumentGet:

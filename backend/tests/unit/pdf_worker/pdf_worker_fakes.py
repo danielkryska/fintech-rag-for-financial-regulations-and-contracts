@@ -80,13 +80,14 @@ class FakeQueue(OrchestratorQueueRepository):
         self.messages.append(message)
 
 
-def job_body(
+def job_body(  # noqa: PLR0913 - a test body builder
     *,
     doc_id: str = "doc-1",
     version: int = 1,
     tenant: str = "acme",
     step: str = "EXTRACT",
     source_key: str = "raw/acme/doc-1/1/policy.pdf",
+    attempt: int = 1,
 ) -> str:
     return json.dumps(
         {
@@ -95,6 +96,7 @@ def job_body(
             "tenant": tenant,
             "step": step,
             "sourceKey": source_key,
+            "attempt": attempt,
         }
     )
 

@@ -88,9 +88,10 @@ def test_registration_success_creates_the_record_and_starts_extraction() -> None
     message = unit.outgoing_messages[0]
     assert message.queue == PDF_QUEUE
     assert message.group_id == "doc-1"
-    assert message.dedup_id == "doc-1:v1:EXTRACT"
+    assert message.dedup_id == "doc-1:v1:EXTRACT:attempt:1"
     job = _job(unit)
     assert job.step is ProcessingStep.EXTRACT
+    assert job.attempt == 1
     assert job.sourceKey == "raw/acme/doc-1/1/policy.pdf"
 
 
@@ -106,7 +107,7 @@ def test_redelivered_registration_keeps_one_record_and_resends_the_same_job() ->
     assert processing.create_calls == 2
     assert len(processing.created) == 1
     assert {update.status for update in documents.updates} == {FileStatus.EXTRACTING}
-    assert second.outgoing_messages[0].dedup_id == "doc-1:v1:EXTRACT"
+    assert second.outgoing_messages[0].dedup_id == "doc-1:v1:EXTRACT:attempt:1"
     assert second.audit_entries == ()
 
 
@@ -125,7 +126,7 @@ def test_extract_success_advances_to_redaction() -> None:
 
     message = unit.outgoing_messages[0]
     assert message.queue == PII_QUEUE
-    assert message.dedup_id == "doc-1:v1:REDACT"
+    assert message.dedup_id == "doc-1:v1:REDACT:attempt:1"
     assert _job(unit).sourceKey == "extract/doc-1/1/chunks.json"
 
 
@@ -149,7 +150,7 @@ def test_redact_success_advances_to_promotion() -> None:
 
     message = unit.outgoing_messages[0]
     assert message.queue == TEMP_REG_QUEUE
-    assert message.dedup_id == "doc-1:v1:PROMOTE"
+    assert message.dedup_id == "doc-1:v1:PROMOTE:attempt:1"
     assert _job(unit).sourceKey == "pii/doc-1/1/chunks.json"
 
 
@@ -218,7 +219,20 @@ def test_crash_after_advance_redelivers_the_next_job_with_the_same_dedup_id() ->
     assert processing.records["doc-1#1"] == record
     assert documents.updates[-1].status is FileStatus.REDACTING
     assert documents.updates[-1].current_step is ProcessingStep.REDACT
-    assert unit.outgoing_messages[0].dedup_id == "doc-1:v1:REDACT"
+    assert unit.outgoing_messages[0].dedup_id == "doc-1:v1:REDACT:attempt:1"
+
+
+def test_redelivered_registration_carries_the_record_attempt() -> None:
+    record = make_record(current_step=ProcessingStep.EXTRACT, attempts=3)
+    documents = FakeDocuments([make_document()])
+    processing = FakeProcessing([record])
+    service, unit = _service(documents, processing)
+
+    _run(service, unit, step_done_body(step="REGISTER"))
+
+    message = unit.outgoing_messages[0]
+    assert message.dedup_id == "doc-1:v1:EXTRACT:attempt:3"
+    assert _job(unit).attempt == 3
 
 
 def test_redelivered_step_that_is_already_past_is_a_no_op() -> None:

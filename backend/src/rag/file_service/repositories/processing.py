@@ -16,9 +16,9 @@ from botocore.exceptions import ClientError
 
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.errors import ErrorCode, TransientError
+from rag.commons.iso_time import parse_iso, to_iso
 from rag.contracts.dtos import FileStatus, ProcessingStep
 from rag.file_service.models import ProcessingRecord
-from rag.file_service.repositories.documents import parse_iso, to_iso
 
 TABLE_PK = "PK"
 _CONDITIONAL_CHECK_FAILED = "ConditionalCheckFailedException"

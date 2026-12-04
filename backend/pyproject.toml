@@ -21,6 +21,7 @@ dev = [
     "hypothesis>=6.122,<7",
     "jsonschema>=4.23,<5",
     "mypy>=1.13,<2",
+    "Pillow>=13.0.0,<14",
     "pypdf>=5,<6",
     "pytest>=8.3,<9",
     "pytest-cov>=6,<7",

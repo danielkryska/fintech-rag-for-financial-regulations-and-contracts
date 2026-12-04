@@ -114,7 +114,7 @@ class OrchestratorService:
                 at=now,
             )
             unit_of_work.add_audit(_progress_audit(document, "started", now))
-            self._enqueue(ProcessingStep.EXTRACT, document, message, unit_of_work)
+            self._enqueue(ProcessingStep.EXTRACT, document, message, unit_of_work, attempt=1)
             return
         existing = await self._processing.get(document.doc_id, document.version)
         if existing is not None and existing.current_step is ProcessingStep.EXTRACT:
@@ -126,7 +126,13 @@ class OrchestratorService:
                 started_at=existing.started_at,
                 at=existing.updated_at,
             )
-            self._enqueue(ProcessingStep.EXTRACT, document, message, unit_of_work)
+            self._enqueue(
+                ProcessingStep.EXTRACT,
+                document,
+                message,
+                unit_of_work,
+                attempt=existing.attempts,
+            )
 
     async def _advance(
         self,
@@ -160,7 +166,7 @@ class OrchestratorService:
                     at=now,
                 )
                 unit_of_work.add_audit(_progress_audit(document, "advanced", now))
-                self._enqueue(next_step, document, message, unit_of_work)
+                self._enqueue(next_step, document, message, unit_of_work, attempt=1)
                 return
         latest = await self._processing.get(document.doc_id, document.version)
         if latest is not None and latest.current_step is next_step:
@@ -172,7 +178,7 @@ class OrchestratorService:
                 started_at=latest.started_at,
                 at=latest.updated_at,
             )
-            self._enqueue(next_step, document, message, unit_of_work)
+            self._enqueue(next_step, document, message, unit_of_work, attempt=latest.attempts)
 
     async def _complete(
         self,
@@ -263,25 +269,28 @@ class OrchestratorService:
         document: DocumentInfo,
         message: IncomingMessage,
         unit_of_work: UnitOfWork,
+        *,
+        attempt: int,
     ) -> None:
         unit_of_work.add_message(
             OutgoingMessage(
                 queue=_QUEUE_FOR_STEP[step],
-                body=self._job(step, document),
+                body=self._job(step, document, attempt),
                 group_id=document.doc_id,
-                dedup_id=_dedup_id(document, step),
+                dedup_id=_dedup_id(document, step, attempt),
                 attributes=message_attributes(message.bearer_token),
             )
         )
 
     @staticmethod
-    def _job(step: ProcessingStep, document: DocumentInfo) -> ProcessingJob:
+    def _job(step: ProcessingStep, document: DocumentInfo, attempt: int) -> ProcessingJob:
         return ProcessingJob(
             docId=document.doc_id,
             version=document.version,
             tenant=document.tenant,
             step=step,
             sourceKey=source_key(step, document),
+            attempt=attempt,
         )
 
 
@@ -295,8 +304,8 @@ def source_key(step: ProcessingStep, document: DocumentInfo) -> str:
     raise PermanentError(ErrorCode.INTERNAL, "the registration step has no job")
 
 
-def _dedup_id(document: DocumentInfo, step: ProcessingStep) -> str:
-    return f"{document.doc_id}:v{document.version}:{step.value}"
+def _dedup_id(document: DocumentInfo, step: ProcessingStep, attempt: int) -> str:
+    return f"{document.doc_id}:v{document.version}:{step.value}:attempt:{attempt}"
 
 
 def _progress_audit(document: DocumentInfo, count: str, at: datetime) -> AuditEntry:

@@ -19,3 +19,4 @@ class ProcessingJob(BaseModel):
     tenant: str = Field(pattern="^[a-z0-9][a-z0-9-]{0,62}$")
     step: ProcessingStep
     sourceKey: str = Field(min_length=1, max_length=1024)
+    attempt: int = Field(ge=1)

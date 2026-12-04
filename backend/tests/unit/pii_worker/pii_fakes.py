@@ -94,13 +94,14 @@ def chunk_artifact() -> bytes:
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def job_body(
+def job_body(  # noqa: PLR0913 - a test body builder
     *,
     doc_id: str = "doc-1",
     version: int = 1,
     tenant: str = "acme",
     step: str = "REDACT",
     source_key: str = "extract/doc-1/1/chunks.json",
+    attempt: int = 1,
 ) -> str:
     return json.dumps(
         {
@@ -109,6 +110,7 @@ def job_body(
             "tenant": tenant,
             "step": step,
             "sourceKey": source_key,
+            "attempt": attempt,
         }
     )
 

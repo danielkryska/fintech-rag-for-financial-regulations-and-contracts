@@ -90,6 +90,7 @@ export interface ProcessingJob {
   tenant: string;
   step: ProcessingStep;
   sourceKey: string;
+  attempt: number;
 }
 
 export type ProcessingStep =

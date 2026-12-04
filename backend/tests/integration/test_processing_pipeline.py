@@ -25,6 +25,7 @@ from rag.file_service.models import ProcessingRecord
 pytestmark = pytest.mark.integration
 
 FIXTURE_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "manual" / "pdfs"
+M3_FIXTURE = FIXTURE_DIR / "m3-scanned-no-text.pdf"
 M5_FIXTURE = FIXTURE_DIR / "m5-docx-renamed.pdf"
 M6_FIXTURE = FIXTURE_DIR / "m6-pii-synthetic.pdf"
 GENEVA = "/acme/geneva"
@@ -129,6 +130,38 @@ def test_retrying_a_registration_failure_is_a_conflict(stack: Stack) -> None:
 
         assert response.status_code == 409, response.text
         assert response.json()["errorCode"] == "CONFLICT"
+    finally:
+        if doc_id is not None:
+            _archive(stack, doc_id)
+
+
+def test_retrying_the_same_scanned_document_requarantines_at_the_next_attempt(
+    stack: Stack,
+) -> None:
+    marker = uuid4().hex[:12]
+    doc_id: str | None = None
+    try:
+        doc_id, _, _ = _upload(stack, M3_FIXTURE, f"m3-{marker}.pdf")
+        first = _wait(stack, doc_id, "QUARANTINED", timeout=QUARANTINE_TIMEOUT_SECONDS)
+        assert first["reasonCode"] == "OCR_REQUIRED_V1"
+        first_attempts = first["attempts"]
+
+        response = stack.request("POST", f"/documents/{doc_id}/retry", user="rita")
+
+        assert response.status_code == 200, response.text
+        payload = response.json()
+        assert payload["status"] == "EXTRACTING"
+        assert payload["attempts"] == first_attempts + 1
+
+        second = _wait(stack, doc_id, "QUARANTINED", timeout=QUARANTINE_TIMEOUT_SECONDS)
+        assert second["reasonCode"] == "OCR_REQUIRED_V1"
+        assert second["currentStep"] is None
+        assert second["attempts"] == first_attempts + 1
+        print(
+            f"\nsame-doc-retry attempt {first_attempts} -> {second['attempts']} "
+            f"status={second['status']} reason={second['reasonCode']}",
+            flush=True,
+        )
     finally:
         if doc_id is not None:
             _archive(stack, doc_id)

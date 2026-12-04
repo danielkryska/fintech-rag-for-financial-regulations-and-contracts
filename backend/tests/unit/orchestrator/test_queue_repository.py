@@ -29,6 +29,7 @@ def _message() -> OutgoingMessage:
         tenant="acme",
         step=ProcessingStep.EXTRACT,
         sourceKey="raw/acme/doc-1/1/policy.pdf",
+        attempt=1,
     )
     return OutgoingMessage(
         queue=PDF_QUEUE,

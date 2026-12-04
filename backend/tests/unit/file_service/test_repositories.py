@@ -556,6 +556,7 @@ def test_routing_queue_sends_to_the_named_queue() -> None:
                     tenant="acme",
                     step=ProcessingStep.EXTRACT,
                     sourceKey="raw/acme/doc-1/1/policy.pdf",
+                    attempt=1,
                 ),
                 group_id="doc-1",
                 dedup_id="doc-1:v1:EXTRACT:retry:1",
@@ -583,6 +584,7 @@ def test_routing_queue_requires_a_configured_url() -> None:
                         tenant="acme",
                         step=ProcessingStep.EXTRACT,
                         sourceKey="raw/acme/doc-1/1/policy.pdf",
+                        attempt=1,
                     ),
                 )
             )
