@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from rag.commons.auth import Entitlements
+from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.uow import UnitOfWork
 from rag.contracts.dtos import DocumentStatus
 from rag.file_service.models import DocumentRecord, RawObjectInfo
@@ -156,8 +158,10 @@ class FakeRaw(RawDocumentsRepository):
         objects: dict[str, RawObjectInfo] | None = None,
         *,
         max_bytes: int = 52_428_800,
+        contents: dict[str, bytes] | None = None,
     ) -> None:
         self.objects = dict(objects or {})
+        self.contents = dict(contents or {})
         self._max_bytes = max_bytes
         self.presign_calls: list[dict[str, Any]] = []
 
@@ -181,6 +185,13 @@ class FakeRaw(RawDocumentsRepository):
 
     async def head(self, object_key: str) -> RawObjectInfo | None:
         return self.objects.get(object_key)
+
+    async def stream(self, object_key: str) -> AsyncGenerator[bytes, None]:
+        content = self.contents.get(object_key)
+        if content is None:
+            raise PermanentError(ErrorCode.NOT_FOUND, "the raw object does not exist")
+        for offset in range(0, len(content), 4):
+            yield content[offset : offset + 4]
 
     @property
     def max_upload_bytes(self) -> int:
@@ -259,6 +270,14 @@ class RecordingUnitOfWork(UnitOfWork):
     async def rollback(self) -> None:
         self.rollbacks += 1
         await super().rollback()
+
+
+class FakeQueue:
+    def __init__(self) -> None:
+        self.messages: list[Any] = []
+
+    async def send(self, message: Any) -> None:
+        self.messages.append(message)
 
 
 class FakeMonotonic:

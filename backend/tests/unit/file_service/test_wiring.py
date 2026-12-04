@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import asyncio
 
-from fakes import NOW
+from fakes import NOW, FakeQueue
 
+from rag.commons.messaging import OutgoingMessage
 from rag.commons.settings import Settings
 from rag.commons.uow import AuditEntry
+from rag.contracts.dtos import ProcessingStep, StepDone
 from rag.file_service.app import build_application
 from rag.file_service.repositories.audit import AuditRepository
+from rag.file_service.repositories.queue import ORCHESTRATOR_QUEUE
 from rag.file_service.uow import FileServiceUnitOfWork
 
 
@@ -62,3 +65,28 @@ def test_unit_of_work_rollback_writes_nothing() -> None:
     asyncio.run(unit_of_work.rollback())
 
     assert audit.entries == []
+
+
+def test_unit_of_work_sends_queued_messages_once() -> None:
+    audit = RecordingAudit()
+    queue = FakeQueue()
+    unit_of_work = FileServiceUnitOfWork(audit, queue)
+    unit_of_work.add_message(
+        OutgoingMessage(
+            queue=ORCHESTRATOR_QUEUE,
+            body=StepDone(
+                docId="doc-1",
+                version=1,
+                step=ProcessingStep.REGISTER,
+                outcome="succeeded",
+            ),
+            group_id="doc-1",
+            dedup_id="doc-1:v1:REGISTER",
+        )
+    )
+
+    asyncio.run(unit_of_work.commit())
+    asyncio.run(unit_of_work.commit())
+
+    assert len(queue.messages) == 1
+    assert queue.messages[0].dedup_id == "doc-1:v1:REGISTER"

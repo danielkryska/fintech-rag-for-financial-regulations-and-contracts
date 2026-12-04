@@ -182,6 +182,14 @@ def test_orchestrator_settings_read_env_and_cap_the_ttl() -> None:
     assert settings.temp_meta_ttl_days == 30
 
 
+def test_registration_settings_read_the_orchestrator_queue_url() -> None:
+    settings = Settings.from_env(
+        {"ORCHESTRATOR_QUEUE_URL": "http://localhost:4566/000000000000/rag-orchestrator.fifo"}
+    )
+
+    assert settings.orchestrator_queue_url.endswith("rag-orchestrator.fifo")
+
+
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     reset_settings_cache()
     monkeypatch.setenv("OTEL_SERVICE_NAME", "worker-a")

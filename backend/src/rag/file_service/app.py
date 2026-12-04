@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from rag.commons.auth import AuthService
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.settings import Settings
 from rag.commons.uow import UnitOfWork
@@ -10,13 +11,14 @@ from rag.file_service.business.archive import ArchiveService
 from rag.file_service.business.dispatch import RequestDispatcher
 from rag.file_service.business.documents import DocumentService
 from rag.file_service.business.entitlement import EntitlementResolver
-from rag.file_service.business.registration import RegistrationConsumer
+from rag.file_service.business.registration import INGEST_AUDIENCE, RegistrationConsumer
 from rag.file_service.business.upload import UploadService
 from rag.file_service.cache import EntitlementCache
 from rag.file_service.repositories.audit import AuditRepository
 from rag.file_service.repositories.directory import DirectoryRepository
 from rag.file_service.repositories.documents import DocumentsRepository
 from rag.file_service.repositories.file_index import FileIndexRepository
+from rag.file_service.repositories.queue import OrchestratorQueueRepository
 from rag.file_service.repositories.raw_documents import RawDocumentsRepository
 from rag.file_service.uow import FileServiceUnitOfWork
 
@@ -40,14 +42,19 @@ def build_application(settings: Settings) -> Application:
     )
     file_index = FileIndexRepository(settings)
     audit = AuditRepository(session, settings.audit_bucket)
+    queue = OrchestratorQueueRepository(session, settings.orchestrator_queue_url)
     directory = DirectoryRepository(settings)
     entitlements = EntitlementResolver(
         directory,
         cache=EntitlementCache(ttl_seconds=settings.entitlement_cache_seconds),
     )
+    auth = AuthService(settings)
+
+    async def service_token() -> str:
+        return await auth.service_token(audience=INGEST_AUDIENCE)
 
     def unit_of_work() -> UnitOfWork:
-        return FileServiceUnitOfWork(audit)
+        return FileServiceUnitOfWork(audit, queue)
 
     dispatcher = RequestDispatcher(
         uploads=UploadService(
@@ -67,6 +74,7 @@ def build_application(settings: Settings) -> Application:
         raw_documents,
         unit_of_work,
         file_index=file_index,
+        service_token=service_token,
     )
     return Application(
         dispatcher=dispatcher,

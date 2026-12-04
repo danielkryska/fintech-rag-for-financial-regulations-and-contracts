@@ -1,37 +1,39 @@
 from __future__ import annotations
 
-from collections.abc import Callable
+import hashlib
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, datetime
+from typing import Literal
 
 from rag.commons.errors import ErrorCode, PermanentError
-from rag.commons.messaging import IncomingMessage
+from rag.commons.messaging import IncomingMessage, OutgoingMessage, message_attributes
 from rag.commons.uow import AuditEntry, UnitOfWork
-from rag.contracts.dtos import DocumentStatus
+from rag.contracts.dtos import DocumentStatus, ProcessingStep, StepDone
 from rag.file_service.business.indexing import index_best_effort
 from rag.file_service.business.presign import parse_object_key
 from rag.file_service.events import RegistrationEvent
-from rag.file_service.models import CONTENT_TYPE_PDF, DocumentRecord, RawObjectInfo
+from rag.file_service.models import (
+    CONTENT_TYPE_PDF,
+    DocumentRecord,
+    RawObjectInfo,
+    RegistrationTarget,
+)
 from rag.file_service.repositories.documents import DocumentsRepository
 from rag.file_service.repositories.file_index import FileIndexRepository
+from rag.file_service.repositories.queue import ORCHESTRATOR_QUEUE
 from rag.file_service.repositories.raw_documents import RawDocumentsRepository
 
 Clock = Callable[[], datetime]
 UnitOfWorkFactory = Callable[[], UnitOfWork]
-
-TERMINAL_STATUSES: frozenset[DocumentStatus] = frozenset(
-    {
-        DocumentStatus.REGISTERED,
-        DocumentStatus.EXTRACTING,
-        DocumentStatus.REDACTING,
-        DocumentStatus.PROCESSED,
-        DocumentStatus.INDEXING,
-        DocumentStatus.INDEXED,
-    }
-)
+ServiceTokenProvider = Callable[[], Awaitable[str]]
+StepOutcome = Literal["succeeded", "failed"]
 
 OBJECT_MISSING = "OBJECT_MISSING"
 REGISTRATION_MISMATCH = "REGISTRATION_MISMATCH"
+UNSUPPORTED_FORMAT_V1 = "UNSUPPORTED_FORMAT_V1"
+INGEST_AUDIENCE = "rag-ingest"
+PDF_MAGIC = b"%PDF-"
 
 
 def _utcnow() -> datetime:
@@ -39,19 +41,21 @@ def _utcnow() -> datetime:
 
 
 class RegistrationConsumer:
-    def __init__(
+    def __init__(  # noqa: PLR0913 - the service's explicit dependencies
         self,
         documents: DocumentsRepository,
         raw_documents: RawDocumentsRepository,
         unit_of_work_factory: UnitOfWorkFactory,
         *,
         file_index: FileIndexRepository,
+        service_token: ServiceTokenProvider,
         clock: Clock = _utcnow,
     ) -> None:
         self._documents = documents
         self._raw = raw_documents
         self._unit_of_work_factory = unit_of_work_factory
         self._file_index = file_index
+        self._service_token = service_token
         self._clock = clock
 
     async def handle_message(self, message: IncomingMessage) -> None:
@@ -70,7 +74,7 @@ class RegistrationConsumer:
             )
         unit_of_work = self._unit_of_work_factory()
         try:
-            await self._register(target.doc_id, target.tenant, target.version, unit_of_work)
+            await self._register(target, unit_of_work)
             await unit_of_work.commit()
         except BaseException:
             await unit_of_work.rollback()
@@ -78,40 +82,67 @@ class RegistrationConsumer:
 
     async def _register(
         self,
-        doc_id: str,
-        tenant: str,
-        version: int,
+        target: RegistrationTarget,
         unit_of_work: UnitOfWork,
     ) -> None:
-        record = await self._documents.get_latest(doc_id)
+        record = await self._load(target)
+        if record is None:
+            return
+        if record.status == DocumentStatus.REGISTERED:
+            await self._emit(record, "succeeded", None, unit_of_work)
+            return
+        if record.status != DocumentStatus.UPLOADING:
+            return
+        reason = await self._inspection_failure(record)
+        if reason is not None:
+            await self._emit(record, "failed", reason, unit_of_work)
+            return
+        await self._mark_registered(record, unit_of_work)
+
+    async def _load(self, target: RegistrationTarget) -> DocumentRecord | None:
+        record = await self._documents.get_latest(target.doc_id)
         if record is None:
             raise PermanentError(ErrorCode.NOT_FOUND, "the document record does not exist")
-        if record.tenant != tenant or record.version != version:
+        if record.tenant != target.tenant or record.version != target.version:
             raise PermanentError(
                 ErrorCode.VALIDATION_FAILED,
                 "the object does not match the document record",
             )
         if record.archived or record.status == DocumentStatus.QUARANTINED:
-            return
-        if record.status != DocumentStatus.UPLOADING:
-            return
+            return None
+        return record
 
+    async def _inspection_failure(self, record: DocumentRecord) -> str | None:
         head = await self._raw.head(record.object_key)
         if head is None:
-            await self._quarantine(record, OBJECT_MISSING, unit_of_work)
-            return
-        reason = _mismatch_reason(record, head, self._raw.max_upload_bytes)
-        if reason is not None:
-            await self._quarantine(record, reason, unit_of_work)
-            return
+            return OBJECT_MISSING
+        mismatch = _mismatch_reason(record, head, self._raw.max_upload_bytes)
+        if mismatch is not None:
+            return mismatch
+        try:
+            digest, is_pdf = await _stream_sha256(self._raw.stream(record.object_key))
+        except PermanentError as exc:
+            if exc.code is ErrorCode.NOT_FOUND:
+                return OBJECT_MISSING
+            raise
+        if not is_pdf:
+            return UNSUPPORTED_FORMAT_V1
+        if digest != record.sha256:
+            return REGISTRATION_MISMATCH
+        return None
 
+    async def _mark_registered(
+        self,
+        record: DocumentRecord,
+        unit_of_work: UnitOfWork,
+    ) -> None:
         now = self._clock()
         registered = await self._documents.mark_registered(record, registered_at=now)
         if not registered:
             latest = await self._documents.get_latest(record.doc_id)
             if latest is not None and latest.status == DocumentStatus.REGISTERED:
-                return
-            raise PermanentError(ErrorCode.CONFLICT, "the document changed concurrently")
+                await self._emit(latest, "succeeded", None, unit_of_work)
+            return
         await index_best_effort(
             self._file_index,
             replace(record, status=DocumentStatus.REGISTERED, updated_at=now),
@@ -125,40 +156,48 @@ class RegistrationConsumer:
                 counts={"verified": 1},
             )
         )
+        await self._emit(record, "succeeded", None, unit_of_work)
 
-    async def _quarantine(
+    async def _emit(
         self,
         record: DocumentRecord,
-        reason: str,
+        outcome: StepOutcome,
+        reason_code: str | None,
         unit_of_work: UnitOfWork,
     ) -> None:
-        now = self._clock()
-        quarantined = await self._documents.mark_quarantined(
-            record,
-            reason_code=reason,
-            quarantined_at=now,
-        )
-        if not quarantined:
-            return
-        await index_best_effort(
-            self._file_index,
-            replace(
-                record,
-                status=DocumentStatus.QUARANTINED,
-                reason_code=reason,
-                updated_at=now,
-            ),
-        )
-        unit_of_work.add_audit(
-            AuditEntry(
-                tenant=record.tenant,
-                stage="registration",
-                outcome="failed",
-                doc_id=record.doc_id,
-                reason_code=reason,
-                counts={"rejected": 1},
+        token = await self._service_token()
+        unit_of_work.add_message(
+            OutgoingMessage(
+                queue=ORCHESTRATOR_QUEUE,
+                body=StepDone(
+                    docId=record.doc_id,
+                    version=record.version,
+                    step=ProcessingStep.REGISTER,
+                    outcome=outcome,
+                    reasonCode=reason_code,
+                ),
+                group_id=record.doc_id,
+                dedup_id=f"{record.doc_id}:v{record.version}:{ProcessingStep.REGISTER.value}",
+                attributes=message_attributes(token),
             )
         )
+
+
+async def _stream_sha256(stream: AsyncGenerator[bytes, None]) -> tuple[str, bool]:
+    hasher = hashlib.sha256()
+    prefix = b""
+    try:
+        async for chunk in stream:
+            if len(prefix) < len(PDF_MAGIC):
+                prefix += chunk[: len(PDF_MAGIC) - len(prefix)]
+                if not PDF_MAGIC.startswith(prefix):
+                    return "", False
+            hasher.update(chunk)
+    finally:
+        await stream.aclose()
+    if prefix != PDF_MAGIC:
+        return "", False
+    return hasher.hexdigest(), True
 
 
 def _mismatch_reason(

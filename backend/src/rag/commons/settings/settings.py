@@ -81,6 +81,7 @@ class Settings(BaseModel):
     pdf_queue_url: str = ""
     pii_queue_url: str = ""
     temp_reg_queue_url: str = ""
+    orchestrator_queue_url: str = ""
     temp_meta_ttl_days: int = DEFAULT_TEMP_META_TTL_DAYS
 
     otlp_endpoint: str | None = None
@@ -204,6 +205,7 @@ class Settings(BaseModel):
         put("pdf_queue_url", "PDF_QUEUE_URL")
         put("pii_queue_url", "PII_QUEUE_URL")
         put("temp_reg_queue_url", "TEMP_REG_QUEUE_URL")
+        put("orchestrator_queue_url", "ORCHESTRATOR_QUEUE_URL")
         put("temp_meta_ttl_days", "TEMP_META_TTL_DAYS")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
