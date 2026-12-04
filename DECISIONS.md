@@ -236,6 +236,10 @@ File routes and registration
 The Level 2 drawings show the file-route BFF and registration as separate services
 File routes and registration are consolidated into `rag-file-service-prod`; `rag-bff-prod` remains the step-3 query BFF
 Deliberate v1 consolidation, consistent with the note in `architecture/c4/step1_lvl3_v1_file-service.drawio`
+Orchestrator audit key variants
+ADR-0016's single key template for every audit writer, written with `If-None-Match: *`
+The orchestrator's quarantine entry uses the deterministic key `audit/<tenant>/quarantine/<docId>-v<version>.json` with `If-None-Match: *`, and progress entries use a timestamped key `audit/<tenant>/<stage>/<timestamp>-<docId>[-v<version>].json`
+Same append-only contract as ADR-0016; the deterministic quarantine key stops a redelivered quarantine from duplicating the entry, while the timestamped progress key keeps successive progress records distinct
 
 ## Open alignment (A1)
 
