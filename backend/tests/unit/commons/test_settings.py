@@ -166,6 +166,7 @@ def test_orchestrator_settings_read_env_and_cap_the_ttl() -> None:
     settings = Settings.from_env(
         {
             "TEMP_META_TABLE": "rag-temp-meta-local",
+            "TEMP_CHUNKS_BUCKET": "rag-temp-chunks-local",
             "QUARANTINE_BUCKET": "rag-quarantine-local",
             "PDF_QUEUE_URL": "http://localhost:4566/000000000000/rag-pdf.fifo",
             "PII_QUEUE_URL": "http://localhost:4566/000000000000/rag-pii.fifo",
@@ -175,6 +176,7 @@ def test_orchestrator_settings_read_env_and_cap_the_ttl() -> None:
     )
 
     assert settings.temp_meta_table == "rag-temp-meta-local"
+    assert settings.temp_chunks_bucket == "rag-temp-chunks-local"
     assert settings.quarantine_bucket == "rag-quarantine-local"
     assert settings.pdf_queue_url.endswith("rag-pdf.fifo")
     assert settings.pii_queue_url.endswith("rag-pii.fifo")

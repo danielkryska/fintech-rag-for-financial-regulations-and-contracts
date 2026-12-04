@@ -77,6 +77,7 @@ class Settings(BaseModel):
     max_upload_bytes: int = MAX_UPLOAD_BYTES
 
     temp_meta_table: str = "rag-temp-meta"
+    temp_chunks_bucket: str = "rag-temp-chunks"
     quarantine_bucket: str = "rag-quarantine"
     pdf_queue_url: str = ""
     pii_queue_url: str = ""
@@ -201,6 +202,7 @@ class Settings(BaseModel):
         put("upload_url_ttl_seconds", "UPLOAD_URL_TTL_SECONDS")
         put("max_upload_bytes", "MAX_UPLOAD_BYTES")
         put("temp_meta_table", "TEMP_META_TABLE")
+        put("temp_chunks_bucket", "TEMP_CHUNKS_BUCKET")
         put("quarantine_bucket", "QUARANTINE_BUCKET")
         put("pdf_queue_url", "PDF_QUEUE_URL")
         put("pii_queue_url", "PII_QUEUE_URL")

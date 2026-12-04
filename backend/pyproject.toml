@@ -12,6 +12,8 @@ dependencies = [
     "opentelemetry-sdk>=1.29,<2",
     "pydantic>=2.10,<3",
     "pyjwt[crypto]>=2.10,<3",
+    "pdfplumber>=0.11,<0.12",
+    "tiktoken>=0.8,<0.9",
 ]
 
 [dependency-groups]
