@@ -81,6 +81,9 @@ for `/implement`.
 - **Gates:** `make lint test`, `make tf-check`, and the chunk's **Done when** checks. Integration
   tests carry the `integration` marker and never run in GitHub Actions.
 - **Never commit on `master`.** One branch per chunk: `feat/c<N>-<slug>`.
+- **One commit per chunk step, never a squash on merge.** Each green step is its own conventional
+  commit on the chunk branch. Merge the pull request with a merge commit or a rebase so the step
+  commits reach `master` and the release notes keep one entry per step.
 - **The local plan stays local.** `PLAN.md` and `docs/plans/` are gitignored working files. Do not
   commit, track, or link them from tracked Markdown; the committed reference is `ARCHITECTURE.md`,
   `SECURITY.md`, and `DECISIONS.md`.
@@ -95,10 +98,10 @@ is one reviewable outcome; never mix unrelated steps.
 
 - Format: `<type>(<scope>): <outcome>`, Conventional Commits.
 - `type` is `feat`, `fix`, `docs`, `refactor`, `test`, `perf`, `build`, `ci`, or `chore`.
-- `scope` is the product area — `architecture`, `drawings`, `ingest`, `retrieval`, `answer-api`,
-  `contracts`, `ui`, `infra`, `evaluation`, `security`. `contributing`, `process`, `scope`, and
-  `release` cover repository-process, documentation-reconciliation, v1-scope, and
-  release-automation commits. Never the chunk id.
+- `scope` is the product area — `architecture`, `drawings`, `files`, `contracts`, `backend`,
+  `ingest`, `retrieval`, `answer-api`, `ui`, `infra`, `evaluation`, `security`. `contributing`,
+  `process`, `scope`, and `release` cover repository-process, documentation-reconciliation,
+  v1-scope, and release-automation commits. Never the chunk id.
 - The subject is imperative, at most 72 characters, and states the outcome in business terms. No
   item codes (`A7`), file names, version numbers (`v16`), `C0`, or `C1` in the subject.
 - The body carries the technical detail: what changed, why, and the recorded item or ADR ids. Wrap
@@ -115,8 +118,8 @@ plans, or diffs itself; it routes, asks the user, commits, and updates the flow.
 1. For each step, the orchestrator calls the step's agent with the chunk file, the step, the
    previous step's `HANDOFF`, and the relevant ADR/C4 paths.
 2. A step agent returns `DONE` (changed files + real gate output) or `QUESTIONS` /
-   `PLAN_MISMATCH`. The orchestrator commits each green step and records the handoff in the
-   chunk's `Flow` table.
+   `PLAN_MISMATCH`. The orchestrator commits each green step as its own commit and records the
+   handoff in the chunk's `Flow` table. The branch is merged without squashing.
 3. `reviewer` checks the chunk against its **Done when**, the ADRs, the drawings, and the gates.
    Fix all findings, re-review; maximum three rounds.
 4. Push the branch. The user opens the pull request and reports the merge; mark the chunk `done`.

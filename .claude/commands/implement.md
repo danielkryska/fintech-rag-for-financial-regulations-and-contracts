@@ -104,8 +104,8 @@ the next wave:
    env vars and secrets → functions, UI → API base URL, queues and topics → producers and
    consumers. It changes only wiring files and contract-free glue.
 3. It runs `make lint test` and `make tf-check` and returns `DONE` with the real output. Commit the
-   wiring as `<type>(C<N>): wire <wave subject>`, or fold it into the chunk's numbered wiring step
-   when that step follows immediately.
+   wiring as `<type>(<scope>): wire <wave subject>` with a product scope, never the chunk id, or
+   fold it into the chunk's numbered wiring step when that step follows immediately.
 4. Record in the next step's `HANDOFF` which wave it came from and what the wiring pass connected.
    The wiring pass gets no `Routing` row and never replaces the chunk's numbered wiring or test
    steps.
@@ -133,7 +133,9 @@ The reviewer passes only when:
 
 1. Set the chunk's roadmap status to `in-review`.
 2. Push the branch: `git push -u origin HEAD`.
-3. Ask the user for the pull-request link; record it in the roadmap.
+3. Ask the user for the pull-request link; record it in the roadmap. Tell the user to merge with a
+   merge commit or a rebase, never a squash: the branch already carries one commit per step and
+   the release notes read from that history.
 4. When the user reports the pull request merged or approved: set the status to `done`, pull
    `master`, and tell the user to start a new conversation with `/implement <next-chunk>`.
 5. Run `/update-docs` in fix mode to reconcile decisions, then `/documentation` for the mechanical
