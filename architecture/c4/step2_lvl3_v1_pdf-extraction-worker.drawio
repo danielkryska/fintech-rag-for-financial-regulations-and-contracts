@@ -1,203 +1,220 @@
 <mxfile host="app.diagrams.net">
   <diagram id="step2-lvl3-v1-pdf-extraction-worker" name="L3 PDF extraction worker (AWS)">
-    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2800" pageHeight="1800" math="0" shadow="0">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2150" pageHeight="2080" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
         <mxCell id="title" value="&lt;b style=&quot;font-size:18px&quot;&gt;C4 Level 3 - PDF extraction worker (step 2, aws, v1, Draft)&lt;/b&gt;&lt;br&gt;Date: 2026-12-04 · Status: Draft · Realises the &quot;PDF extractor worker&quot; container of step1_lvl2_v10_document-ingestion (architecture/c4/); v1 ingests PDFs with a text layer only (DECISIONS.md)&lt;br&gt;Requirements: FR-01, FR-02, FR-05, NFR-03, NFR-06, NFR-10 · ADRs: 0002 orchestration, 0003 worker model, 0005 chunking, 0007 encryption, 0017 observability, 0020 residency, 0023 local profile&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Three bands: Representation (SQS handler, composition root, domain models, commons) → Business logic (one PdfWorker, pure extraction/section/table/chunk helpers, unit of work) → Repository (S3 raw read, S3 extract write, SQS StepDone). The worker never advances the pipeline or writes audit; the orchestrator owns every state change. Queues and DLQs appear on edges only.&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Naming: these AWS-specific drawings follow the repository's step&amp;lt;K&amp;gt;_lvl3_v&amp;lt;N&amp;gt;_&amp;lt;container&amp;gt; convention (exception to the command's lvl3_v&amp;lt;K&amp;gt;_aws_* spelling).&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
-          <mxGeometry x="40" y="10" width="2560" height="110" as="geometry" />
+          <mxGeometry x="40" y="10" width="1630" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="band-representation" value="&lt;b&gt;Representation (SQS handler, composition root, domain models, commons)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="40" y="280" width="2280" height="300" as="geometry" />
+        <mxCell id="band-representation" value="&lt;b&gt;Representation (SQS handler,&lt;br&gt;composition root, domain models, commons)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="310" width="1630" height="400" as="geometry" />
         </mxCell>
-        <mxCell id="band-business" value="&lt;b&gt;Business logic (one worker, pure extraction/chunk helpers, unit of work)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="40" y="620" width="2280" height="420" as="geometry" />
+        <mxCell id="band-business" value="&lt;b&gt;Business logic (one worker,&lt;br&gt;pure extraction/chunk helpers, unit of work)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="840" width="1630" height="480" as="geometry" />
         </mxCell>
-        <mxCell id="band-repository" value="&lt;b&gt;Repository (S3 raw read, S3 extract write, SQS StepDone)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="40" y="1080" width="2280" height="420" as="geometry" />
+        <mxCell id="band-repository" value="&lt;b&gt;Repository (S3 raw read,&lt;br&gt;S3 extract write, SQS StepDone)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=bottom;align=left;spacingLeft=10;spacingBottom=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1470" width="1630" height="370" as="geometry" />
         </mxCell>
         <mxCell id="x-trigger" value="&lt;b&gt;Processing orchestrator&lt;/b&gt;&lt;br&gt;[Upstream · out of slice]&lt;br&gt;• publishes ProcessingJob{EXTRACT} after REGISTER" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
-          <mxGeometry x="40" y="140" width="260" height="90" as="geometry" />
+          <mxGeometry x="70" y="140" width="330" height="60" as="geometry" />
         </mxCell>
         <mxCell id="r-lambda" value="&lt;b&gt;rag-pdf-worker-prod&lt;/b&gt;&lt;br&gt;[AWS Lambda function]&lt;br&gt;• handler rag.pdf_worker.main.lambda_handler&lt;br&gt;• timeout 60 s, 1024 MB, python3.12&lt;br&gt;• SQS event source rag-pdf.fifo, batch_size=1, ReportBatchItemFailures&lt;br&gt;• VPC app subnets in prod" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="40" y="60" width="220" height="110" as="geometry" />
+          <mxGeometry x="30" y="80" width="250" height="110" as="geometry" />
         </mxCell>
         <mxCell id="r-main" value="&lt;b&gt;main.py&lt;/b&gt;&lt;br&gt;[Python 3.12 handler]&lt;br&gt;• consumes the rag-pdf.fifo batch&lt;br&gt;• transient error → batchItemFailures; permanent error → ack&lt;br&gt;• logs doc_id/tenant/stage only, never chunk text" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="300" y="60" width="220" height="100" as="geometry" />
+          <mxGeometry x="390" y="80" width="260" height="90" as="geometry" />
         </mxCell>
         <mxCell id="r-app" value="&lt;b&gt;app.py&lt;/b&gt;&lt;br&gt;[Python · composition root]&lt;br&gt;• builds repositories, the PdfWorker and the tiktoken counter&lt;br&gt;• one lazy singleton per warm Lambda" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="560" y="60" width="220" height="100" as="geometry" />
+          <mxGeometry x="810" y="80" width="260" height="80" as="geometry" />
         </mxCell>
         <mxCell id="r-commons" value="&lt;b&gt;commons&lt;/b&gt;&lt;br&gt;[Python shared package]&lt;br&gt;• settings, messaging (ProcessingJob, StepDone, OutgoingMessage)&lt;br&gt;• uow (UnitOfWork), auth, telemetry&lt;br&gt;• no payload or PII in logs" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="820" y="60" width="260" height="100" as="geometry" />
+          <mxGeometry x="1250" y="80" width="320" height="90" as="geometry" />
         </mxCell>
         <mxCell id="r-models" value="&lt;b&gt;models.py&lt;/b&gt;&lt;br&gt;[Python frozen dataclasses]&lt;br&gt;• ParsedDocument, PageLayout, TextBlock, TableBlock&lt;br&gt;• Section, SectionSegment, Chunk&lt;br&gt;• shared by every business helper" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5F2A5;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="300" y="190" width="260" height="90" as="geometry" />
+          <mxGeometry x="30" y="280" width="330" height="80" as="geometry" />
         </mxCell>
         <mxCell id="b-worker" value="&lt;b&gt;business/worker.py · PdfWorker&lt;/b&gt;&lt;br&gt;[Python · one regular service]&lt;br&gt;• parses ProcessingJob; only the EXTRACT step is accepted&lt;br&gt;• idempotent: if extract/&amp;lt;docId&amp;gt;/&amp;lt;version&amp;gt;/chunks.json exists, emit StepDone and stop&lt;br&gt;• reads the raw PDF, extracts pages, builds sections, chunks, writes the artifact&lt;br&gt;• failure reason codes: OBJECT_MISSING, PDF_ENCRYPTED, OCR_REQUIRED_V1, PDF_UNREADABLE_V1&lt;br&gt;• commits the artifact, then emits StepDone{EXTRACT, succeeded|failed}" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="40" y="60" width="300" height="180" as="geometry" />
+          <mxGeometry x="30" y="80" width="330" height="150" as="geometry" />
         </mxCell>
         <mxCell id="b-extraction" value="&lt;b&gt;extraction.py&lt;/b&gt;&lt;br&gt;[Python · pdfplumber on pdfminer.six]&lt;br&gt;• opens the PDF, rejects encryption&lt;br&gt;• orders text lines, captures tables, measures body size/bold&lt;br&gt;• no text layer on most pages → OCR_REQUIRED_V1 (v1 quarantines)&lt;br&gt;• unreadable → PDF_UNREADABLE_V1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="360" y="60" width="240" height="110" as="geometry" />
+          <mxGeometry x="500" y="80" width="250" height="120" as="geometry" />
         </mxCell>
         <mxCell id="b-sections" value="&lt;b&gt;sections.py&lt;/b&gt;&lt;br&gt;[Python · pure]&lt;br&gt;• heading detection by body median size and numbered bold text&lt;br&gt;• builds the section path hierarchy and page spans&lt;br&gt;• no structure → Preamble / fixed split (documented)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="620" y="60" width="230" height="110" as="geometry" />
+          <mxGeometry x="880" y="80" width="240" height="120" as="geometry" />
         </mxCell>
         <mxCell id="b-tables" value="&lt;b&gt;tables.py&lt;/b&gt;&lt;br&gt;[Python · pure]&lt;br&gt;• table rows → Markdown preserving column order" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="870" y="60" width="190" height="100" as="geometry" />
+          <mxGeometry x="1270" y="80" width="220" height="70" as="geometry" />
         </mxCell>
         <mxCell id="b-chunking" value="&lt;b&gt;chunking.py&lt;/b&gt;&lt;br&gt;[Python · tiktoken cl100k_base]&lt;br&gt;• child max 1,024 tokens, 102-token overlap, parent max 4,096&lt;br&gt;• content-addressed chunk id, part/partCount, prev/next links&lt;br&gt;• page range per chunk; deterministic for a given version" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="360" y="220" width="240" height="120" as="geometry" />
+          <mxGeometry x="500" y="320" width="250" height="120" as="geometry" />
         </mxCell>
         <mxCell id="b-chunkfile" value="&lt;b&gt;chunk_file.py&lt;/b&gt;&lt;br&gt;[Python · pure]&lt;br&gt;• serialises docId, version, tenant, chunkCount, chunks[]&lt;br&gt;• UTF-8 JSON, compact separators" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="620" y="220" width="230" height="100" as="geometry" />
+          <mxGeometry x="880" y="320" width="240" height="80" as="geometry" />
         </mxCell>
         <mxCell id="b-uow" value="&lt;b&gt;uow.py · PdfWorkerUnitOfWork&lt;/b&gt;&lt;br&gt;[Python · one unit of work]&lt;br&gt;• stages the extract artifact and the StepDone message&lt;br&gt;• commit writes the artifact, then sends StepDone to rag-orchestrator.fifo&lt;br&gt;• rollback writes nothing; SQS redelivers" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="1120" y="60" width="280" height="110" as="geometry" />
+          <mxGeometry x="1270" y="320" width="300" height="90" as="geometry" />
         </mxCell>
         <mxCell id="d-raw" value="&lt;b&gt;repositories/raw_documents.py · RawDocumentsRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• GetObject on rag-raw-docs-prod, streamed read and close&lt;br&gt;• NOT_FOUND is permanent; other errors transient" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
-          <mxGeometry x="40" y="60" width="260" height="110" as="geometry" />
+          <mxGeometry x="30" y="40" width="290" height="80" as="geometry" />
         </mxCell>
         <mxCell id="d-extract" value="&lt;b&gt;repositories/extract_store.py · ExtractStoreRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• HeadObject exists check on rag-temp-chunks&lt;br&gt;• PutObject extract/&amp;lt;docId&amp;gt;/&amp;lt;version&amp;gt;/chunks.json&lt;br&gt;• same bytes on retry → no-op" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
-          <mxGeometry x="380" y="60" width="280" height="110" as="geometry" />
+          <mxGeometry x="400" y="40" width="290" height="80" as="geometry" />
         </mxCell>
         <mxCell id="d-queue" value="&lt;b&gt;repositories/queue.py · OrchestratorQueueRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• send StepDone to rag-orchestrator.fifo&lt;br&gt;• group id docId; dedup id docId:v#:EXTRACT&lt;br&gt;• trace context on message attributes" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
-          <mxGeometry x="720" y="60" width="280" height="110" as="geometry" />
+          <mxGeometry x="1270" y="40" width="290" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="d-raw-store" value="&lt;b&gt;rag-raw-docs-prod&lt;/b&gt;&lt;br&gt;[Amazon S3]&lt;br&gt;• private, versioned, SSE-KMS, BPA&lt;br&gt;• raw/&lt;tenant&gt;/&lt;docId&gt;/&lt;version&gt;/&lt;filename&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
-          <mxGeometry x="40" y="240" width="300" height="120" as="geometry" />
+        <mxCell id="d-raw-store" value="&lt;b&gt;rag-raw-docs-prod&lt;/b&gt;&lt;br&gt;[Amazon S3]&lt;br&gt;• private, versioned, SSE-KMS, BPA&lt;br&gt;• raw/&amp;lt;tenant&amp;gt;/&amp;lt;docId&amp;gt;/&amp;lt;version&amp;gt;/&amp;lt;filename&amp;gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="30" y="230" width="290" height="70" as="geometry" />
         </mxCell>
         <mxCell id="d-temp-chunks" value="&lt;b&gt;rag-temp-chunks&lt;/b&gt;&lt;br&gt;[Amazon S3]&lt;br&gt;• private, versioned, SSE-KMS, 1-day lifecycle&lt;br&gt;• extract/ prefix written here; pii/ written by the next stage" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
-          <mxGeometry x="400" y="240" width="320" height="120" as="geometry" />
+          <mxGeometry x="400" y="230" width="320" height="70" as="geometry" />
         </mxCell>
         <mxCell id="x-orchestrator" value="&lt;b&gt;Processing orchestrator&lt;/b&gt;&lt;br&gt;[Out-of-slice boundary]&lt;br&gt;• consumes StepDone and owns the next transition&lt;br&gt;• see step2_lvl3_v1_processing-orchestrator" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
-          <mxGeometry x="860" y="1540" width="340" height="140" as="geometry" />
+          <mxGeometry x="1310" y="1970" width="340" height="70" as="geometry" />
         </mxCell>
         <mxCell id="p-region" value="&lt;b&gt;AWS Region eu-central-1&lt;/b&gt;&lt;br&gt;[Region · ADR-0020]&lt;br&gt;• 3 AZs in prod, 1 AZ locally&lt;br&gt;• one pinned region; passive copy is target-state" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="280" width="380" height="90" as="geometry" />
+          <mxGeometry x="1730" y="310" width="380" height="60" as="geometry" />
         </mxCell>
         <mxCell id="p-vpc" value="&lt;b&gt;VPC 10.40.0.0/16&lt;/b&gt;&lt;br&gt;[Amazon VPC]&lt;br&gt;• DNS support and hostnames on&lt;br&gt;• no IGW, no NAT; worker egress only through endpoints" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="390" width="380" height="100" as="geometry" />
+          <mxGeometry x="1730" y="390" width="380" height="60" as="geometry" />
         </mxCell>
         <mxCell id="p-subnets" value="&lt;b&gt;Private subnets, 3 AZs&lt;/b&gt;&lt;br&gt;[Subnets]&lt;br&gt;• app 10.40.0.0/20, 10.40.16.0/20, 10.40.32.0/20&lt;br&gt;• data 10.40.64.0/22, 10.40.68.0/22, 10.40.72.0/22&lt;br&gt;• endpoints 10.40.80.0/24, 10.40.81.0/24, 10.40.82.0/24&lt;br&gt;• public and isolated subnets: N/A" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="510" width="380" height="120" as="geometry" />
+          <mxGeometry x="1730" y="470" width="380" height="90" as="geometry" />
         </mxCell>
         <mxCell id="p-endpoints" value="&lt;b&gt;VPC endpoints&lt;/b&gt;&lt;br&gt;[Gateway + Interface]&lt;br&gt;• s3, dynamodb (gateway)&lt;br&gt;• sqs, kms, sts, logs, monitoring, lambda, secretsmanager (interface, private DNS)&lt;br&gt;• endpoint SG ingress 443 from the worker SG only" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="650" width="380" height="110" as="geometry" />
+          <mxGeometry x="1730" y="580" width="380" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="p-sg" value="&lt;b&gt;Security group and IAM&lt;/b&gt;&lt;br&gt;[SG · IAM]&lt;br&gt;• rag-ingestion-worker SG egress 443 to the endpoint SG only&lt;br&gt;• role rag-pdf-worker-&lt;env&gt; + permission boundary&lt;br&gt;• sqs receive rag-pdf.fifo, send rag-orchestrator.fifo&lt;br&gt;• s3 get raw/*, get/put temp-chunks extract/*; kms; logs&lt;br&gt;• no custom NACLs" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="780" width="380" height="110" as="geometry" />
+        <mxCell id="p-sg" value="&lt;b&gt;Security group and IAM&lt;/b&gt;&lt;br&gt;[SG · IAM]&lt;br&gt;• rag-ingestion-worker SG egress 443 to the endpoint SG only&lt;br&gt;• role rag-pdf-worker-&amp;lt;env&amp;gt; + permission boundary&lt;br&gt;• sqs receive rag-pdf.fifo, send rag-orchestrator.fifo&lt;br&gt;• s3 get raw/*, get/put temp-chunks extract/*; kms; logs&lt;br&gt;• no custom NACLs" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1730" y="670" width="380" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="p-kms" value="&lt;b&gt;AWS KMS alias/rag-&lt;env&gt;&lt;/b&gt;&lt;br&gt;[Multi-Region key in prod]&lt;br&gt;• SSE-KMS on S3, SQS, log groups&lt;br&gt;• rotation on; TLS 1.2+ on every hop (ADR-0007)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="910" width="380" height="90" as="geometry" />
+        <mxCell id="p-kms" value="&lt;b&gt;AWS KMS alias/rag-&amp;lt;env&amp;gt;&lt;/b&gt;&lt;br&gt;[Multi-Region key in prod]&lt;br&gt;• SSE-KMS on S3, SQS, log groups&lt;br&gt;• rotation on; TLS 1.2+ on every hop (ADR-0007)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1730" y="790" width="380" height="60" as="geometry" />
         </mxCell>
         <mxCell id="p-runtime" value="&lt;b&gt;Lambda layer and libraries&lt;/b&gt;&lt;br&gt;[Runtime · no egress]&lt;br&gt;• pdfplumber (MIT) on pdfminer.six (MIT)&lt;br&gt;• tiktoken cl100k_base (MIT)&lt;br&gt;• prod layer pre-seeds /opt/tiktoken-cache, so the worker never downloads the encoding; locally MiniStack extracts outside /opt and the first load fills the cache" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="1020" width="380" height="120" as="geometry" />
+          <mxGeometry x="1730" y="870" width="380" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="p-obs" value="&lt;b&gt;CloudWatch + OpenTelemetry&lt;/b&gt;&lt;br&gt;[Observability · ADR-0017]&lt;br&gt;• /aws/lambda/rag-pdf-worker-&lt;env&gt;, 90-day retention, KMS&lt;br&gt;• JSON logs with doc_id/tenant/stage; no chunk text&lt;br&gt;• metrics: documents, pages, extraction failures, OCR fallback rate, latency&lt;br&gt;• OTLP export to CloudWatch / the collector" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="1160" width="380" height="110" as="geometry" />
+        <mxCell id="p-obs" value="&lt;b&gt;CloudWatch + OpenTelemetry&lt;/b&gt;&lt;br&gt;[Observability · ADR-0017]&lt;br&gt;• /aws/lambda/rag-pdf-worker-&amp;lt;env&amp;gt;, 90-day retention, KMS&lt;br&gt;• JSON logs with doc_id/tenant/stage; no chunk text&lt;br&gt;• metrics: documents, pages, extraction failures, OCR fallback rate, latency&lt;br&gt;• OTLP export to CloudWatch / the collector" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1730" y="980" width="380" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="p-queues" value="&lt;b&gt;SQS topology&lt;/b&gt;&lt;br&gt;[SQS FIFO · SSE-KMS]&lt;br&gt;• consume rag-pdf.fifo: visibility 360 s, retention 4 d, batch 1, group id docId; DLQ rag-pdf-&lt;env&gt;-dlq.fifo, maxReceiveCount 3, retention 14 d&lt;br&gt;• produce rag-orchestrator.fifo: visibility 180 s; DLQ after 3&lt;br&gt;• redrive-allow policy on every DLQ; alert on DLQ depth &gt; 0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="1290" width="380" height="150" as="geometry" />
+        <mxCell id="p-queues" value="&lt;b&gt;SQS topology&lt;/b&gt;&lt;br&gt;[SQS FIFO · SSE-KMS]&lt;br&gt;• consume rag-pdf.fifo: visibility 360 s, retention 4 d, batch 1, group id docId; DLQ rag-pdf-&amp;lt;env&amp;gt;-dlq.fifo, maxReceiveCount 3, retention 14 d&lt;br&gt;• produce rag-orchestrator.fifo: visibility 180 s; DLQ after 3&lt;br&gt;• redrive-allow policy on every DLQ; alert on DLQ depth &gt; 0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1730" y="1090" width="380" height="90" as="geometry" />
         </mxCell>
         <mxCell id="p-na" value="&lt;b&gt;Mapping, legend and N/A&lt;/b&gt;&lt;br&gt;&lt;b&gt;L2→L3:&lt;/b&gt; PDF extractor worker → rag-pdf-worker-prod; raw store → rag-raw-docs-prod; temp artifact storage (extract prefix) → rag-temp-chunks; workflow engine boundary → StepDone on rag-orchestrator.fifo; PDF extractor worker quarantines via the orchestrator, not in this slice.&lt;br&gt;&lt;b&gt;Legend:&lt;/b&gt; solid = synchronous/in-process call; dashed = event/queue; right panel = platform annotation.&lt;br&gt;&lt;b&gt;N/A:&lt;/b&gt; no OCR (v1 quarantines OCR_REQUIRED_V1); no DOCX/HTML/text workers in v1; no model endpoint; no cache; no API Gateway/WAF; no DynamoDB or audit write (the orchestrator owns state and audit); no OpenSearch.&lt;br&gt;&lt;b&gt;N/A:&lt;/b&gt; v1 writes only chunks.json; the L2 Markdown artefact is not produced in v1 (recorded scope cut).&lt;br&gt;&lt;b&gt;Open:&lt;/b&gt; OCR fallback is deferred with the other format workers per ADR-0003." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="1460" width="380" height="270" as="geometry" />
+          <mxGeometry x="1730" y="1200" width="380" height="160" as="geometry" />
         </mxCell>
-        <mxCell id="e-trigger" value="deliver ProcessingJob{EXTRACT}&#10;(rag-pdf.fifo)&#10;[SQS FIFO]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="x-trigger" target="r-lambda">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e-trigger" value="deliver ProcessingJob{EXTRACT}&#10;(rag-pdf.fifo)&#10;[SQS FIFO]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=1;dashPattern=6 4;exitX=0.3939;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5200;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="x-trigger" target="r-lambda">
+          <mxGeometry x="-0.40000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-lambda-main" value="invoke handler&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="r-lambda" target="r-main">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e-lambda-main" value="invoke handler&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.4545;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5556;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-lambda" target="r-main">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-main-app" value="lazily build the application&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="r-main" target="r-app">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e-main-app" value="lazily build the application&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.4444;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-main" target="r-app">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-app-commons" value="settings, telemetry, messaging&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="r-app" target="r-commons">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e-app-commons" value="settings, telemetry, messaging&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.4444;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-app" target="r-commons">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-app-worker" value="construct the worker and counter&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="r-app" target="b-worker">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="e-app-worker" value="construct the worker and counter&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.0769;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.9394;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-app" target="b-worker">
+          <mxGeometry x="0.20638" y="0" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="710" y="455" />
-              <mxPoint x="230" y="455" />
+              <mxPoint x="870" y="890" />
+              <mxPoint x="380" y="890" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-worker-models" value="domain records and chunks&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.87;exitY=0;entryX=0.615;entryY=1;" edge="1" parent="1" source="b-worker" target="r-models">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="e-worker-models" value="domain records and chunks&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5152;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5152;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="r-models">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-worker-extraction" value="extract pages&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.4000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="b-extraction">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-extraction-sections" value="parsed pages&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-extraction" target="b-sections">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-sections-tables" value="table blocks → Markdown&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.3333;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5714;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-sections" target="b-tables">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-worker-chunking" value="sections → budgeted chunks&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8182;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0800;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="b-chunking">
+          <mxGeometry x="0.09677" y="0" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="340" y="570" />
-              <mxPoint x="500" y="570" />
+              <mxPoint x="340" y="1130" />
+              <mxPoint x="560" y="1130" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-worker-extraction" value="extract pages&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;entryX=0;entryY=0.5;" edge="1" parent="1" source="b-worker" target="b-extraction">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e-extraction-sections" value="parsed pages&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="b-extraction" target="b-sections">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e-sections-tables" value="table blocks → Markdown&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="b-sections" target="b-tables">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e-worker-chunking" value="sections → budgeted chunks&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=1;entryX=0;entryY=0.333;" edge="1" parent="1" source="b-worker" target="b-chunking">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="e-worker-chunkfile" value="chunks → JSON bytes&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8788;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0833;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="b-chunkfile">
+          <mxGeometry x="-0.01493" y="0" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="380" y="880" />
-              <mxPoint x="400" y="880" />
+              <mxPoint x="360" y="1110" />
+              <mxPoint x="940" y="1110" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-worker-chunkfile" value="chunks → JSON bytes&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.8;exitY=1;entryX=0.5;entryY=1;" edge="1" parent="1" source="b-worker" target="b-chunkfile">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="e-worker-uow" value="stage artifact + StepDone, commit&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.9394;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0667;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="b-uow">
+          <mxGeometry x="-0.04808" y="0" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="300" y="1000" />
-              <mxPoint x="785" y="1000" />
+              <mxPoint x="380" y="1090" />
+              <mxPoint x="1330" y="1090" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-worker-uow" value="stage artifact + StepDone, commit&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.75;entryX=0.5;entryY=1;" edge="1" parent="1" source="b-worker" target="b-uow">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="e-worker-raw" value="read the raw PDF&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.4545;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5172;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="d-raw">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-worker-extract" value="exists? write artifact&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.7576;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0690;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="d-extract">
+          <mxGeometry x="-0.01034" y="0" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1300" y="815" />
+              <mxPoint x="320" y="1480" />
+              <mxPoint x="460" y="1480" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-worker-raw" value="read the raw PDF&#10;[AWS SDK]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.3;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="b-worker" target="d-raw">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e-worker-extract" value="exists? write artifact&#10;[AWS SDK]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.62;exitY=1;entryX=0.45;entryY=0;" edge="1" parent="1" source="b-worker" target="d-extract">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="e-uow-extract" value="PutObject extract/&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.0667;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.9310;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-uow" target="d-extract">
+          <mxGeometry x="-0.05455" y="19" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="266" y="1055" />
-              <mxPoint x="526" y="1055" />
+              <mxPoint x="1330" y="1480" />
+              <mxPoint x="710" y="1480" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-uow-extract" value="PutObject extract/&#10;[AWS SDK]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5714;exitY=1;entryX=0.75;entryY=0;" edge="1" parent="1" source="b-uow" target="d-extract">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1320" y="1060" />
-              <mxPoint x="610" y="1060" />
-            </Array>
+        <mxCell id="e-uow-queue" value="send StepDone&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5172;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-uow" target="d-queue">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-uow-queue" value="send StepDone&#10;[AWS SDK]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.8;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="b-uow" target="d-queue">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="1384" y="1075" />
-              <mxPoint x="880" y="1075" />
-            </Array>
+        <mxCell id="e-raw-store" value="GetObject (streamed)&#10;[S3]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5172;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5172;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-raw" target="d-raw-store">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-raw-store" value="GetObject (streamed)&#10;[S3]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="d-raw" target="d-raw-store">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e-extract-store" value="HeadObject + PutObject extract/&#10;[S3]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.4828;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.4375;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-extract" target="d-temp-chunks">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-extract-store" value="HeadObject + PutObject extract/&#10;[S3]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="d-extract" target="d-temp-chunks">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e-queue-orchestrator" value="send StepDone (rag-orchestrator.fifo, DLQ after 3)&#10;[SQS FIFO]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="d-queue" target="x-orchestrator">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e-queue-orchestrator" value="send StepDone (rag-orchestrator.fifo, DLQ after 3)&#10;[SQS FIFO]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=1;dashPattern=6 4;exitX=0.5172;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.4412;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-queue" target="x-orchestrator">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
       </root>
     </mxGraphModel>
