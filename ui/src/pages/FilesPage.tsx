@@ -4,14 +4,23 @@ import type {
   DocumentGet,
   DocumentList,
   DocumentUpdateRequest,
+  RetryResponse,
 } from "../api/types";
 import { ApiError, apiRequest } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { isRecordsAdmin } from "../auth/claims";
 import { Dialog } from "../components/Dialog";
 import { StatusBadge } from "../components/StatusBadge";
+import {
+  describeReason,
+  isFinalStatus,
+  sortDocuments,
+  statusMeaning,
+  stepLabel,
+} from "../files/processing";
 
 const SEARCH_DEBOUNCE_MS = 250;
+const POLL_INTERVAL_MS = 10_000;
 
 function describeError(cause: unknown): string {
   if (cause instanceof ApiError) {
@@ -51,6 +60,8 @@ export function FilesPage() {
   const [renameError, setRenameError] = useState<string | null>(null);
   const [archiving, setArchiving] = useState<DocumentGet | null>(null);
   const [archiveError, setArchiveError] = useState<string | null>(null);
+  const [retryingDocId, setRetryingDocId] = useState<string | null>(null);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const [isMutating, setIsMutating] = useState(false);
 
   useEffect(() => {
@@ -78,7 +89,7 @@ export function FilesPage() {
     })
       .then((list) => {
         if (!controller.signal.aborted) {
-          setDocuments(list.items);
+          setDocuments(sortDocuments(list.items));
         }
       })
       .catch((cause: unknown) => {
@@ -98,6 +109,49 @@ export function FilesPage() {
 
     return () => controller.abort();
   }, [debouncedQuery, refreshKey, token]);
+
+  const hasNonFinal = documents.some(
+    (document) => !isFinalStatus(document.status),
+  );
+
+  useEffect(() => {
+    if (!hasNonFinal) {
+      return;
+    }
+    const controller = new AbortController();
+    const params = new URLSearchParams();
+    if (debouncedQuery) {
+      params.set("q", debouncedQuery);
+    }
+    const suffix = params.toString() ? `?${params.toString()}` : "";
+
+    const interval = window.setInterval(() => {
+      apiRequest<DocumentList>(`/documents${suffix}`, {
+        token,
+        signal: controller.signal,
+      })
+        .then((list) => {
+          if (!controller.signal.aborted) {
+            setDocuments(sortDocuments(list.items));
+            setError(null);
+          }
+        })
+        .catch((cause: unknown) => {
+          if (controller.signal.aborted) {
+            return;
+          }
+          if (cause instanceof DOMException && cause.name === "AbortError") {
+            return;
+          }
+          setError(describeError(cause));
+        });
+    }, POLL_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(interval);
+      controller.abort();
+    };
+  }, [hasNonFinal, debouncedQuery, token]);
 
   const openRename = (document: DocumentGet) => {
     setRenaming(document);
@@ -152,6 +206,22 @@ export function FilesPage() {
     }
   };
 
+  const submitRetry = async (document: DocumentGet) => {
+    setRetryingDocId(document.docId);
+    setRetryError(null);
+    try {
+      await apiRequest<RetryResponse>(
+        `/documents/${encodeURIComponent(document.docId)}/retry`,
+        { method: "POST", token },
+      );
+      setRefreshKey((key) => key + 1);
+    } catch (cause: unknown) {
+      setRetryError(describeError(cause));
+    } finally {
+      setRetryingDocId(null);
+    }
+  };
+
   return (
     <section className="panel" aria-labelledby="files-title">
       <header className="page-header">
@@ -186,6 +256,12 @@ export function FilesPage() {
         />
       </form>
 
+      {retryError ? (
+        <div className="state state--error" role="alert">
+          Could not retry the file: {retryError}
+        </div>
+      ) : null}
+
       {error ? (
         <div className="state state--error" role="alert">
           <p>Could not load files: {error}</p>
@@ -214,6 +290,8 @@ export function FilesPage() {
               <tr>
                 <th scope="col">Name</th>
                 <th scope="col">Status</th>
+                <th scope="col">Step</th>
+                <th scope="col">Issue</th>
                 <th scope="col">Doc class</th>
                 <th scope="col">ACL group</th>
                 <th scope="col">Updated</th>
@@ -225,40 +303,64 @@ export function FilesPage() {
               </tr>
             </thead>
             <tbody>
-              {documents.map((document) => (
-                <tr key={document.docId}>
-                  <td className="file-name">{document.filename}</td>
-                  <td>
-                    <StatusBadge status={document.status} />
-                  </td>
-                  <td>{document.docClass}</td>
-                  <td>{document.aclGroups.join(", ")}</td>
-                  <td>{formatUpdatedAt(document.updatedAt)}</td>
-                  {admin ? (
-                    <td className="actions-column">
-                      <button
-                        type="button"
-                        className="link-button"
-                        aria-label={`Rename ${document.filename}`}
-                        onClick={() => openRename(document)}
-                      >
-                        Rename
-                      </button>
-                      <button
-                        type="button"
-                        className="link-button danger"
-                        aria-label={`Archive ${document.filename}`}
-                        onClick={() => {
-                          setArchiving(document);
-                          setArchiveError(null);
-                        }}
-                      >
-                        Archive
-                      </button>
+              {documents.map((document) => {
+                const meaning = statusMeaning(document.status);
+                const reason = describeReason(document.reasonCode);
+                return (
+                  <tr key={document.docId}>
+                    <td className="file-name">{document.filename}</td>
+                    <td>
+                      <StatusBadge status={document.status} />
+                      {meaning ? (
+                        <span className="status-meaning">{meaning}</span>
+                      ) : null}
                     </td>
-                  ) : null}
-                </tr>
-              ))}
+                    <td className="processing-step">
+                      {stepLabel(document.currentStep)}
+                    </td>
+                    <td className="issue-reason">{reason ?? "—"}</td>
+                    <td>{document.docClass}</td>
+                    <td>{document.aclGroups.join(", ")}</td>
+                    <td>{formatUpdatedAt(document.updatedAt)}</td>
+                    {admin ? (
+                      <td className="actions-column">
+                        {document.status === "QUARANTINED" ? (
+                          <button
+                            type="button"
+                            className="link-button"
+                            aria-label={`Retry ${document.filename}`}
+                            onClick={() => void submitRetry(document)}
+                            disabled={retryingDocId !== null}
+                          >
+                            {retryingDocId === document.docId
+                              ? "Retrying..."
+                              : "Retry"}
+                          </button>
+                        ) : null}
+                        <button
+                          type="button"
+                          className="link-button"
+                          aria-label={`Rename ${document.filename}`}
+                          onClick={() => openRename(document)}
+                        >
+                          Rename
+                        </button>
+                        <button
+                          type="button"
+                          className="link-button danger"
+                          aria-label={`Archive ${document.filename}`}
+                          onClick={() => {
+                            setArchiving(document);
+                            setArchiveError(null);
+                          }}
+                        >
+                          Archive
+                        </button>
+                      </td>
+                    ) : null}
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

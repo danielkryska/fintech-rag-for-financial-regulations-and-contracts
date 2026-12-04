@@ -15,6 +15,7 @@ import {
   isDocumentUpdateRequest,
   listVisibleDocuments,
   registerMockUpload,
+  retryMockDocument,
   updateMockDocument,
   type MockClaims,
 } from "./state";
@@ -163,6 +164,31 @@ export const handlers = [
       ? HttpResponse.json(archived, { status: 200 })
       : notFound();
   }),
+
+  http.post(
+    `${API_BASE_URL}/documents/:docId/retry`,
+    ({ request, params }) => {
+      const claims = authorize(request);
+      if (!claims) {
+        return unauthorized();
+      }
+      const docId = String(params.docId);
+      if (!getVisibleDocument(claims, docId)) {
+        return notFound();
+      }
+      if (!isAdmin(claims)) {
+        return forbidden();
+      }
+      const result = retryMockDocument(docId);
+      if (!result) {
+        return HttpResponse.json(
+          { message: "Document is not retryable." },
+          { status: 409 },
+        );
+      }
+      return HttpResponse.json(result);
+    },
+  ),
 
   // The presigned PUT target. Registration is emulated by checking the signed
   // x-amz-meta-sha256 against the declared hash, then flipping the record from
