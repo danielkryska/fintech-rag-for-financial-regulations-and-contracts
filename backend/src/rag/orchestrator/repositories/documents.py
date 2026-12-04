@@ -99,6 +99,7 @@ class ProcessingDocumentsRepository:
                 "#reasonCode": "reasonCode",
                 "#updatedAt": "updatedAt",
                 "#archived": "archived",
+                "#version": "version",
             },
             condition=(
                 "attribute_exists(PK) AND #version = :version "
@@ -133,6 +134,7 @@ class ProcessingDocumentsRepository:
                 "#current": "currentStep",
                 "#updatedAt": "updatedAt",
                 "#archived": "archived",
+                "#version": "version",
             },
             condition=(
                 "attribute_exists(PK) AND #version = :version "

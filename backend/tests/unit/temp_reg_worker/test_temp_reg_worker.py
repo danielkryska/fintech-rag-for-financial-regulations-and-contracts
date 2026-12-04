@@ -327,6 +327,44 @@ def test_transient_source_failure_propagates() -> None:
     assert queue.messages == []
 
 
+def test_a_permanent_source_failure_that_is_not_missing_propagates() -> None:
+    artifacts = FakeArtifacts(get_error=PermanentError(ErrorCode.VALIDATION_FAILED, "unexpected"))
+    queue = FakeQueue()
+    worker = _worker(FakeDocuments([make_document()]), artifacts, FakeAudit(), FakeEvents(), queue)
+
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(worker.handle_message(message(job_body())))
+
+    assert caught.value.code is ErrorCode.VALIDATION_FAILED
+    assert queue.messages == []
+
+
+def test_a_concurrent_archive_aborts_promotion_without_writing() -> None:
+    documents = FakeDocuments([make_document()])
+    documents.conditional_fails = True
+    original_get = documents.get
+    reads: list[tuple[str, int]] = []
+
+    async def get_archived_on_second_read(doc_id: str, version: int):
+        reads.append((doc_id, version))
+        if len(reads) == 1:
+            return await original_get(doc_id, version)
+        return make_document(archived=True)
+
+    documents.get = get_archived_on_second_read  # type: ignore[method-assign]
+    artifacts = FakeArtifacts({SOURCE_KEY: chunks_payload()})
+    audit = FakeAudit()
+    events = FakeEvents()
+    queue = FakeQueue()
+
+    _run(documents, artifacts, audit, events, queue)
+
+    assert artifacts.processed == {}
+    assert audit.entries == []
+    assert events.events == []
+    assert queue.messages == []
+
+
 def test_transient_processed_store_failure_propagates() -> None:
     artifacts = FakeArtifacts(
         {SOURCE_KEY: chunks_payload()},

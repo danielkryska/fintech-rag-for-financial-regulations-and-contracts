@@ -258,6 +258,17 @@ def test_a_concurrent_reset_returns_the_winner_status_without_enqueuing() -> Non
     assert unit_of_work.audit_entries == ()
 
 
+def test_retry_without_a_processing_record_is_a_conflict() -> None:
+    documents = FakeDocuments([_quarantined_document()])
+    processing = FakeProcessing()
+
+    with pytest.raises(PermanentError) as caught:
+        _retry(_service(documents, processing))
+
+    assert caught.value.code is ErrorCode.CONFLICT
+    assert processing.reset_calls == []
+
+
 def test_retry_of_another_tenants_document_is_not_found() -> None:
     documents = FakeDocuments([_quarantined_document(tenant="other")])
     processing = FakeProcessing([make_processing_record(tenant="other")])

@@ -35,6 +35,7 @@ DOCUMENT_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("GET", "/documents/{docId}"),
         ("PATCH", "/documents/{docId}"),
         ("DELETE", "/documents/{docId}"),
+        ("POST", "/documents/{docId}/retry"),
     }
 )
 

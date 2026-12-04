@@ -185,6 +185,20 @@ def test_transient_source_failure_propagates(monkeypatch: pytest.MonkeyPatch) ->
         asyncio.run(worker.handle_message(message(job_body())))
 
 
+def test_a_permanent_source_failure_that_is_not_missing_propagates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    raw = FakeRawDocuments(error=PermanentError(ErrorCode.VALIDATION_FAILED, "unexpected"))
+    queue = FakeQueue()
+    worker = _worker(monkeypatch, raw, FakeExtractStore(), queue)
+
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(worker.handle_message(message(job_body())))
+
+    assert caught.value.code is ErrorCode.VALIDATION_FAILED
+    assert queue.messages == []
+
+
 def test_a_non_extract_job_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     worker = _worker(monkeypatch, FakeRawDocuments(b"x"), FakeExtractStore(), FakeQueue())
 

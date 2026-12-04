@@ -397,6 +397,26 @@ def test_route_is_parsed_from_the_method_arn_when_fields_are_absent() -> None:
     assert decision.allowed is True
 
 
+def test_retry_route_is_allowed() -> None:
+    service, _, _ = _authorizer()
+
+    decision = service.authorize(
+        _event(_token(), method="POST", resource="/documents/{docId}/retry")
+    )
+    from_arn = service.authorize(
+        main_module.AuthorizerEvent.model_validate(
+            {
+                "type": "REQUEST",
+                "methodArn": _method_arn("POST", "/documents/{docId}/retry"),
+                "headers": {"Authorization": f"Bearer {_token()}"},
+            }
+        )
+    )
+
+    assert decision.allowed is True
+    assert from_arn.allowed is True
+
+
 def test_lowercase_authorization_header_is_accepted() -> None:
     service, _, _ = _authorizer()
 

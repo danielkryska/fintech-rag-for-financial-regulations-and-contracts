@@ -21,6 +21,8 @@ pytestmark = pytest.mark.integration
 
 GENEVA = "/acme/geneva"
 ZURICH = "/acme/zurich"
+# Registration is a transient state now that C2 advances the version through the pipeline.
+POST_REGISTRATION = frozenset({"REGISTERED", "EXTRACTING", "REDACTING", "PROCESSED"})
 
 
 def _create_body(  # noqa: PLR0913 - one contract body's fields
@@ -169,7 +171,7 @@ def test_presigned_upload_moves_uploading_to_registered(stack: Stack) -> None:
         assert before_upload.json()["status"] == "UPLOADING"
 
         _upload(payload["uploadUrl"])
-        registered = stack.wait_for_document(doc_id, "rita", "REGISTERED")
+        registered = stack.wait_for_document_in(doc_id, "rita", POST_REGISTRATION)
 
         assert registered["tenant"] == "acme"
         assert registered["aclGroups"] == [GENEVA]
@@ -202,7 +204,7 @@ def test_upload_list_search_rename_archive_flow(stack: Stack) -> None:
 
     try:
         _upload(created.json()["uploadUrl"])
-        stack.wait_for_document(doc_id, "rita", "REGISTERED")
+        stack.wait_for_document_in(doc_id, "rita", POST_REGISTRATION)
 
         listed = stack.request("GET", "/documents", user="rita", params={"q": marker})
         assert listed.status_code == 200

@@ -347,6 +347,16 @@ def test_missing_document_is_a_permanent_error_and_rolls_back() -> None:
     assert unit.rollbacks == 1
 
 
+def test_a_non_registration_step_without_a_processing_record_is_rejected() -> None:
+    service, unit = _service(FakeDocuments([make_document()]), FakeProcessing())
+
+    with pytest.raises(PermanentError) as caught:
+        _run(service, unit, step_done_body(step="EXTRACT"))
+
+    assert caught.value.code is ErrorCode.VALIDATION_FAILED
+    assert unit.rollbacks == 1
+
+
 def test_archived_document_is_a_no_op() -> None:
     documents = FakeDocuments([make_document(archived=True)])
     processing = FakeProcessing([make_record()])

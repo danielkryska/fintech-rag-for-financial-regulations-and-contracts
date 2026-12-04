@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 
 import pytest
 from orchestrator_fakes import NOW, FakeClient, FakeSession, client_error, make_document
@@ -10,6 +11,12 @@ from rag.contracts.dtos import DocumentStatus, FileStatus, ProcessingStep
 from rag.orchestrator.repositories.documents import ProcessingDocumentsRepository
 
 TABLE = "rag-documents"
+
+
+def _assert_every_expression_name_is_defined(kwargs: dict) -> None:
+    expressions = f"{kwargs['UpdateExpression']} {kwargs['ConditionExpression']}"
+    used = set(re.findall(r"#[A-Za-z0-9_]+", expressions))
+    assert used <= set(kwargs["ExpressionAttributeNames"])
 
 
 def _repository(client: FakeClient) -> ProcessingDocumentsRepository:
@@ -71,6 +78,7 @@ def test_apply_processing_mirrors_status_step_and_attempts() -> None:
     assert "#startedAt = :startedAt" in kwargs["UpdateExpression"]
     assert "attribute_not_exists(#archived)" in kwargs["ConditionExpression"]
     assert kwargs["Key"] == {"PK": {"S": "doc-1"}, "SK": {"S": "v1"}}
+    _assert_every_expression_name_is_defined(kwargs)
 
 
 def test_mark_quarantined_writes_the_reason() -> None:
@@ -90,6 +98,7 @@ def test_mark_quarantined_writes_the_reason() -> None:
     assert values[":status"] == {"S": "QUARANTINED"}
     assert values[":reason"] == {"S": "PDF_ENCRYPTED"}
     assert values[":none"] == {"NULL": True}
+    _assert_every_expression_name_is_defined(kwargs)
 
 
 def test_conditional_update_failure_returns_false() -> None:

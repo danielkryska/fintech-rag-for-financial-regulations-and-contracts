@@ -139,5 +139,16 @@ def test_transient_source_failure_propagates() -> None:
         asyncio.run(_worker(store, FakeQueue()).handle_message(message(job_body())))
 
 
+def test_a_permanent_source_failure_that_is_not_missing_propagates() -> None:
+    store = FakeArtifactStore(get_error=PermanentError(ErrorCode.VALIDATION_FAILED, "unexpected"))
+    queue = FakeQueue()
+
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(_worker(store, queue).handle_message(message(job_body())))
+
+    assert caught.value.code is ErrorCode.VALIDATION_FAILED
+    assert queue.messages == []
+
+
 def test_pii_object_key_follows_the_pipeline_convention() -> None:
     assert pii_object_key("doc-42", 3) == "pii/doc-42/3/chunks.json"
