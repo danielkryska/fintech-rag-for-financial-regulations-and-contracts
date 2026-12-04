@@ -84,6 +84,14 @@ export type FileStatus =
   | "INDEXED"
   | "QUARANTINED";
 
+export interface ProcessingJob {
+  docId: string;
+  version: number;
+  tenant: string;
+  step: ProcessingStep;
+  sourceKey: string;
+}
+
 export type ProcessingStep =
   | "REGISTER"
   | "EXTRACT"
@@ -99,4 +107,13 @@ export interface RetryResponse {
   currentStep?: ProcessingStep | null;
   attempts: number;
   updatedAt: string;
+}
+
+export interface StepDone {
+  docId: string;
+  version: number;
+  step: ProcessingStep;
+  outcome: "succeeded" | "failed";
+  reasonCode?: string | null;
+  outputKey?: string | null;
 }

@@ -162,6 +162,26 @@ def test_file_service_settings_read_env_and_are_capped() -> None:
     assert settings.cors_allow_origin == "http://localhost:5173"
 
 
+def test_orchestrator_settings_read_env_and_cap_the_ttl() -> None:
+    settings = Settings.from_env(
+        {
+            "TEMP_META_TABLE": "rag-temp-meta-local",
+            "QUARANTINE_BUCKET": "rag-quarantine-local",
+            "PDF_QUEUE_URL": "http://localhost:4566/000000000000/rag-pdf.fifo",
+            "PII_QUEUE_URL": "http://localhost:4566/000000000000/rag-pii.fifo",
+            "TEMP_REG_QUEUE_URL": "http://localhost:4566/000000000000/rag-temp-reg.fifo",
+            "TEMP_META_TTL_DAYS": "90",
+        }
+    )
+
+    assert settings.temp_meta_table == "rag-temp-meta-local"
+    assert settings.quarantine_bucket == "rag-quarantine-local"
+    assert settings.pdf_queue_url.endswith("rag-pdf.fifo")
+    assert settings.pii_queue_url.endswith("rag-pii.fifo")
+    assert settings.temp_reg_queue_url.endswith("rag-temp-reg.fifo")
+    assert settings.temp_meta_ttl_days == 30
+
+
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     reset_settings_cache()
     monkeypatch.setenv("OTEL_SERVICE_NAME", "worker-a")

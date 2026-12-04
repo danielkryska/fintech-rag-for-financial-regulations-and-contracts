@@ -23,6 +23,8 @@ MAX_CLOCK_SKEW_SECONDS = 60
 MAX_ENTITLEMENT_CACHE_SECONDS = 60
 MAX_UPLOAD_URL_TTL_SECONDS = 900
 MAX_UPLOAD_BYTES = 52_428_800
+DEFAULT_TEMP_META_TTL_DAYS = 7
+MAX_TEMP_META_TTL_DAYS = 30
 
 
 def _env(
@@ -74,6 +76,13 @@ class Settings(BaseModel):
     upload_url_ttl_seconds: int = MAX_UPLOAD_URL_TTL_SECONDS
     max_upload_bytes: int = MAX_UPLOAD_BYTES
 
+    temp_meta_table: str = "rag-temp-meta"
+    quarantine_bucket: str = "rag-quarantine"
+    pdf_queue_url: str = ""
+    pii_queue_url: str = ""
+    temp_reg_queue_url: str = ""
+    temp_meta_ttl_days: int = DEFAULT_TEMP_META_TTL_DAYS
+
     otlp_endpoint: str | None = None
     otlp_protocol: Literal["grpc", "http"] = "grpc"
     otlp_insecure: bool = True
@@ -121,6 +130,11 @@ class Settings(BaseModel):
     @classmethod
     def _cap_max_upload_bytes(cls, value: int) -> int:
         return min(max(value, 1), MAX_UPLOAD_BYTES)
+
+    @field_validator("temp_meta_ttl_days")
+    @classmethod
+    def _cap_temp_meta_ttl(cls, value: int) -> int:
+        return min(max(value, 1), MAX_TEMP_META_TTL_DAYS)
 
     @field_validator("otlp_protocol", mode="before")
     @classmethod
@@ -185,6 +199,12 @@ class Settings(BaseModel):
         put("file_index_name", "FILE_INDEX_NAME")
         put("upload_url_ttl_seconds", "UPLOAD_URL_TTL_SECONDS")
         put("max_upload_bytes", "MAX_UPLOAD_BYTES")
+        put("temp_meta_table", "TEMP_META_TABLE")
+        put("quarantine_bucket", "QUARANTINE_BUCKET")
+        put("pdf_queue_url", "PDF_QUEUE_URL")
+        put("pii_queue_url", "PII_QUEUE_URL")
+        put("temp_reg_queue_url", "TEMP_REG_QUEUE_URL")
+        put("temp_meta_ttl_days", "TEMP_META_TTL_DAYS")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
         put("otlp_insecure", "OTEL_EXPORTER_OTLP_INSECURE")

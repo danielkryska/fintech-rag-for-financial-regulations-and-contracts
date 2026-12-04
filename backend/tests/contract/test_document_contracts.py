@@ -43,9 +43,11 @@ CONTRACT_SCHEMA_KEYS = frozenset(
         "document-update-request",
         "file-processed-event",
         "file-status",
+        "processing-job",
         "processing-step",
         "retry-request",
         "retry-response",
+        "step-done",
     }
 )
 
@@ -242,6 +244,30 @@ def test_retry_response_reports_the_new_status() -> None:
     assert parsed.status is dtos.FileStatus.EXTRACTING
     assert parsed.currentStep is dtos.ProcessingStep.EXTRACT
     assert parsed.attempts == example["attempts"]
+
+
+def test_step_done_carries_a_step_outcome_and_reason() -> None:
+    succeeded = SCHEMAS["step-done"]["examples"][0]
+    failed = SCHEMAS["step-done"]["examples"][1]
+
+    success = dtos.StepDone.model_validate(succeeded)
+    failure = dtos.StepDone.model_validate(failed)
+
+    assert success.step is dtos.ProcessingStep.EXTRACT
+    assert success.outcome == "succeeded"
+    assert success.reasonCode is None
+    assert failure.outcome == "failed"
+    assert failure.reasonCode == "PDF_ENCRYPTED"
+
+
+def test_processing_job_points_at_the_source_artifact() -> None:
+    example = SCHEMAS["processing-job"]["examples"][0]
+
+    job = dtos.ProcessingJob.model_validate(example)
+
+    assert job.step is dtos.ProcessingStep.EXTRACT
+    assert job.sourceKey.startswith("raw/")
+    assert job.tenant == "acme"
 
 
 def test_generated_artifacts_are_current(tmp_path: Path) -> None:

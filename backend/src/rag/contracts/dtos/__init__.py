@@ -10,9 +10,11 @@ from rag.contracts.dtos.document_status import DocumentStatus
 from rag.contracts.dtos.document_update_request import DocumentUpdateRequest
 from rag.contracts.dtos.file_processed_event import FileProcessedEvent
 from rag.contracts.dtos.file_status import FileStatus
+from rag.contracts.dtos.processing_job import ProcessingJob
 from rag.contracts.dtos.processing_step import ProcessingStep
 from rag.contracts.dtos.retry_request import RetryRequest
 from rag.contracts.dtos.retry_response import RetryResponse
+from rag.contracts.dtos.step_done import StepDone
 
 __all__ = [
     "DocumentArchiveRequest",
@@ -25,7 +27,9 @@ __all__ = [
     "DocumentUpdateRequest",
     "FileProcessedEvent",
     "FileStatus",
+    "ProcessingJob",
     "ProcessingStep",
     "RetryRequest",
     "RetryResponse",
+    "StepDone",
 ]

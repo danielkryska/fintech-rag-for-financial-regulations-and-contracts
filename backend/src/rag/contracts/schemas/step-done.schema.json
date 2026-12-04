@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/step-done.schema.json",
+  "title": "StepDone",
+  "description": "Completion or failure notice a processing worker sends to the orchestrator when one pipeline step ends. The body carries ids and codes only; artifacts are fetched by pointer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "docId",
+    "version",
+    "step",
+    "outcome"
+  ],
+  "properties": {
+    "docId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Stable document identifier."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Document version the step processed."
+    },
+    "step": {
+      "$ref": "processing-step.schema.json",
+      "description": "Pipeline step that ended."
+    },
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "succeeded",
+        "failed"
+      ],
+      "description": "Whether the step completed or failed; a failed outcome carries a reason code."
+    },
+    "reasonCode": {
+      "description": "Machine-readable failure code (for example PDF_ENCRYPTED or OCR_REQUIRED_V1); null on success.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "maxLength": 64
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outputKey": {
+      "description": "Object key of the artifact the step wrote, or null when the step writes nothing (for example REGISTER).",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "failed"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reasonCode"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "docId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "version": 1,
+      "step": "EXTRACT",
+      "outcome": "succeeded",
+      "reasonCode": null,
+      "outputKey": "extract/0192f3a4-5b6c-7d8e-9f00-112233445566/1/chunks.json"
+    },
+    {
+      "docId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "version": 1,
+      "step": "EXTRACT",
+      "outcome": "failed",
+      "reasonCode": "PDF_ENCRYPTED",
+      "outputKey": null
+    }
+  ]
+}
