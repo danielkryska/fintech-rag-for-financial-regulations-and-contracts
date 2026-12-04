@@ -285,25 +285,6 @@ resource "aws_s3_bucket_public_access_block" "quarantine" {
   restrict_public_buckets = true
 }
 
-resource "aws_s3_bucket_lifecycle_configuration" "quarantine" {
-  bucket = aws_s3_bucket.quarantine.id
-
-  rule {
-    id     = "expire-after-one-day"
-    status = "Enabled"
-
-    filter {}
-
-    expiration {
-      days = 1
-    }
-
-    abort_incomplete_multipart_upload {
-      days_after_initiation = 1
-    }
-  }
-}
-
 data "aws_iam_policy_document" "quarantine" {
   statement {
     sid    = "DenyInsecureTransport"
