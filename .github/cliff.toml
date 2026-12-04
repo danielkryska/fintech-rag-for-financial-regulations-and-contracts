@@ -1,15 +1,18 @@
 [changelog]
 header = ""
 body = """
+{% for scope, scope_commits in commits | group_by(attribute="scope") %}
+### {{ scope }}
 {% for group in ["Features", "Fixes", "Documentation"] %}\
-{% set group_commits = commits | filter(attribute="group", value=group) %}\
+{% set group_commits = scope_commits | filter(attribute="group", value=group) %}\
 {% if group_commits | length > 0 %}
-### {{ group }}
+#### {{ group }}
 {% for commit in group_commits %}
 - {{ commit.message | upper_first }}
 {% endfor %}
 
 {% endif %}\
+{% endfor %}
 {% endfor %}\
 """
 footer = ""
