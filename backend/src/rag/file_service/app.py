@@ -12,13 +12,21 @@ from rag.file_service.business.dispatch import RequestDispatcher
 from rag.file_service.business.documents import DocumentService
 from rag.file_service.business.entitlement import EntitlementResolver
 from rag.file_service.business.registration import INGEST_AUDIENCE, RegistrationConsumer
+from rag.file_service.business.retry import RetryService
 from rag.file_service.business.upload import UploadService
 from rag.file_service.cache import EntitlementCache
 from rag.file_service.repositories.audit import AuditRepository
 from rag.file_service.repositories.directory import DirectoryRepository
 from rag.file_service.repositories.documents import DocumentsRepository
 from rag.file_service.repositories.file_index import FileIndexRepository
-from rag.file_service.repositories.queue import OrchestratorQueueRepository
+from rag.file_service.repositories.processing import ProcessingRepository
+from rag.file_service.repositories.queue import (
+    ORCHESTRATOR_QUEUE,
+    PDF_QUEUE,
+    PII_QUEUE,
+    TEMP_REG_QUEUE,
+    RoutingQueueRepository,
+)
 from rag.file_service.repositories.raw_documents import RawDocumentsRepository
 from rag.file_service.uow import FileServiceUnitOfWork
 
@@ -42,7 +50,20 @@ def build_application(settings: Settings) -> Application:
     )
     file_index = FileIndexRepository(settings)
     audit = AuditRepository(session, settings.audit_bucket)
-    queue = OrchestratorQueueRepository(session, settings.orchestrator_queue_url)
+    processing = ProcessingRepository(
+        session,
+        settings.temp_meta_table,
+        ttl_days=settings.temp_meta_ttl_days,
+    )
+    queue = RoutingQueueRepository(
+        session,
+        {
+            ORCHESTRATOR_QUEUE: settings.orchestrator_queue_url,
+            PDF_QUEUE: settings.pdf_queue_url,
+            PII_QUEUE: settings.pii_queue_url,
+            TEMP_REG_QUEUE: settings.temp_reg_queue_url,
+        },
+    )
     directory = DirectoryRepository(settings)
     entitlements = EntitlementResolver(
         directory,
@@ -66,6 +87,11 @@ def build_application(settings: Settings) -> Application:
         ),
         documents=DocumentService(documents, file_index),
         archive=ArchiveService(documents, file_index=file_index),
+        retries=RetryService(
+            documents,
+            processing,
+            service_token=service_token,
+        ),
         entitlements=entitlements,
         unit_of_work_factory=unit_of_work,
     )

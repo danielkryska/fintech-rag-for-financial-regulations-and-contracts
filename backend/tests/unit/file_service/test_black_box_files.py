@@ -10,6 +10,7 @@ from fakes import (
     FakeDirectory,
     FakeDocuments,
     FakeFileIndex,
+    FakeProcessing,
     FakeRaw,
     FixedDateTime,
     RecordingUnitOfWork,
@@ -21,6 +22,7 @@ from rag.file_service.business.archive import ArchiveService
 from rag.file_service.business.dispatch import RequestDispatcher
 from rag.file_service.business.documents import DocumentService
 from rag.file_service.business.entitlement import EntitlementResolver
+from rag.file_service.business.retry import RetryService
 from rag.file_service.business.upload import UploadService
 from rag.file_service.cache import EntitlementCache
 from rag.file_service.repositories.directory import DirectoryUser
@@ -44,6 +46,10 @@ USERS = {
 }
 
 
+async def _service_token() -> str:
+    return "rag-ingest-token"
+
+
 class TrackingFactory:
     def __init__(self) -> None:
         self.units: list[RecordingUnitOfWork] = []
@@ -62,6 +68,7 @@ class BlackBox:
         index: FakeFileIndex | None = None,
     ) -> None:
         self.documents = FakeDocuments(records or [])
+        self.processing = FakeProcessing()
         self.raw = FakeRaw()
         self.index = index or FakeFileIndex()
         self.directory = FakeDirectory(USERS)
@@ -84,6 +91,12 @@ class BlackBox:
             archive=ArchiveService(
                 self.documents,
                 file_index=self.index,
+                clock=FixedDateTime(NOW),
+            ),
+            retries=RetryService(
+                self.documents,
+                self.processing,
+                service_token=_service_token,
                 clock=FixedDateTime(NOW),
             ),
             entitlements=EntitlementResolver(

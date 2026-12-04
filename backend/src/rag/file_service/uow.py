@@ -1,15 +1,21 @@
 from __future__ import annotations
 
+from typing import Protocol
+
+from rag.commons.messaging import OutgoingMessage
 from rag.commons.uow import UnitOfWork
 from rag.file_service.repositories.audit import AuditRepository
-from rag.file_service.repositories.queue import OrchestratorQueueRepository
+
+
+class QueueSender(Protocol):
+    async def send(self, message: OutgoingMessage) -> None: ...
 
 
 class FileServiceUnitOfWork(UnitOfWork):
     def __init__(
         self,
         audit: AuditRepository,
-        queue: OrchestratorQueueRepository | None = None,
+        queue: QueueSender | None = None,
     ) -> None:
         super().__init__()
         self._audit = audit

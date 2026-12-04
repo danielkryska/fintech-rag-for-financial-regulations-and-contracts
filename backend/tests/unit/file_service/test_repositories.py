@@ -6,17 +6,26 @@ from typing import Any
 
 import pytest
 from botocore.exceptions import ClientError
-from fakes import NOW, SHA, make_record
+from fakes import NOW, SHA, make_processing_record, make_record
 
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.commons.messaging import OutgoingMessage
 from rag.commons.uow import AuditEntry
-from rag.contracts.dtos import DocumentStatus, ProcessingStep, StepDone
+from rag.contracts.dtos import (
+    DocumentStatus,
+    FileStatus,
+    ProcessingJob,
+    ProcessingStep,
+    StepDone,
+)
 from rag.file_service.repositories.audit import AuditRepository
 from rag.file_service.repositories.documents import DocumentsRepository
+from rag.file_service.repositories.processing import ProcessingRepository
 from rag.file_service.repositories.queue import (
     ORCHESTRATOR_QUEUE,
+    PDF_QUEUE,
     OrchestratorQueueRepository,
+    RoutingQueueRepository,
 )
 from rag.file_service.repositories.raw_documents import RawDocumentsRepository
 
@@ -424,3 +433,144 @@ def test_audit_write_failure_is_transient() -> None:
 
 def test_archived_status_is_not_a_document_status() -> None:
     assert "ARCHIVED" not in DocumentStatus.__members__
+
+
+def _processing(client: FakeClient) -> ProcessingRepository:
+    return ProcessingRepository(
+        FakeSession(client),  # type: ignore[arg-type]
+        "rag-temp-meta",
+        ttl_days=7,
+    )
+
+
+def test_processing_item_round_trips_and_uses_the_doc_version_key() -> None:
+    record = make_processing_record(
+        completed_steps=(ProcessingStep.REGISTER,),
+        status=FileStatus.QUARANTINED,
+    )
+    repository = _processing(FakeClient())
+
+    item = repository.to_item(record)
+    parsed = repository.from_item(item)
+
+    assert item["PK"] == {"S": "doc-1#1"}
+    assert item["status"] == {"S": "QUARANTINED"}
+    assert item["currentStep"] == {"NULL": True}
+    assert parsed == record
+
+
+def test_reset_for_retry_is_conditional_on_quarantine() -> None:
+    client = FakeClient()
+    record = make_processing_record(completed_steps=(ProcessingStep.REGISTER,))
+
+    written = asyncio.run(
+        _processing(client).reset_for_retry(
+            record,
+            step=ProcessingStep.EXTRACT,
+            status=FileStatus.EXTRACTING,
+            attempts=2,
+            started_at=NOW,
+            at=NOW,
+        )
+    )
+
+    assert written is True
+    _, kwargs = client.calls[0]
+    assert kwargs["ConditionExpression"] == "attribute_exists(PK) AND #status = :quarantined"
+    assert kwargs["ExpressionAttributeValues"][":quarantined"] == {"S": "QUARANTINED"}
+    assert kwargs["ExpressionAttributeValues"][":status"] == {"S": "EXTRACTING"}
+    assert kwargs["ExpressionAttributeValues"][":current"] == {"S": "EXTRACT"}
+    assert kwargs["ExpressionAttributeValues"][":attempts"] == {"N": "2"}
+    assert "REMOVE #reasonCode, #completedAt" in kwargs["UpdateExpression"]
+
+
+def test_reset_for_retry_conditional_failure_returns_false() -> None:
+    client = FakeClient(update_error=_client_error("ConditionalCheckFailedException", 400))
+
+    written = asyncio.run(
+        _processing(client).reset_for_retry(
+            make_processing_record(),
+            step=ProcessingStep.EXTRACT,
+            status=FileStatus.EXTRACTING,
+            attempts=2,
+            started_at=NOW,
+            at=NOW,
+        )
+    )
+
+    assert written is False
+
+
+def test_document_reset_is_conditional_on_quarantine() -> None:
+    client = FakeClient()
+    record = make_record(status=DocumentStatus.QUARANTINED, reason_code="PDF_ENCRYPTED")
+
+    written = asyncio.run(
+        _documents(client).reset_processing(
+            record,
+            status=DocumentStatus.EXTRACTING,
+            current_step=ProcessingStep.EXTRACT,
+            attempts=2,
+            started_at=NOW,
+            at=NOW,
+        )
+    )
+
+    assert written is True
+    _, kwargs = client.calls[0]
+    assert "#status = :quarantined" in kwargs["ConditionExpression"]
+    assert kwargs["ExpressionAttributeValues"][":status"] == {"S": "EXTRACTING"}
+    assert kwargs["ExpressionAttributeValues"][":current"] == {"S": "EXTRACT"}
+    assert kwargs["ExpressionAttributeValues"][":none"] == {"NULL": True}
+
+
+def test_routing_queue_sends_to_the_named_queue() -> None:
+    client = FakeClient()
+    queue = RoutingQueueRepository(
+        FakeSession(client),  # type: ignore[arg-type]
+        {PDF_QUEUE: "http://sqs.test/pdf"},
+    )
+
+    asyncio.run(
+        queue.send(
+            OutgoingMessage(
+                queue=PDF_QUEUE,
+                body=ProcessingJob(
+                    docId="doc-1",
+                    version=1,
+                    tenant="acme",
+                    step=ProcessingStep.EXTRACT,
+                    sourceKey="raw/acme/doc-1/1/policy.pdf",
+                ),
+                group_id="doc-1",
+                dedup_id="doc-1:v1:EXTRACT:retry:1",
+            )
+        )
+    )
+
+    _, kwargs = client.calls[0]
+    assert kwargs["QueueUrl"] == "http://sqs.test/pdf"
+    assert kwargs["MessageGroupId"] == "doc-1"
+    assert json.loads(kwargs["MessageBody"])["step"] == "EXTRACT"
+
+
+def test_routing_queue_requires_a_configured_url() -> None:
+    queue = RoutingQueueRepository(FakeSession(FakeClient()), {})  # type: ignore[arg-type]
+
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(
+            queue.send(
+                OutgoingMessage(
+                    queue=PDF_QUEUE,
+                    body=ProcessingJob(
+                        docId="doc-1",
+                        version=1,
+                        tenant="acme",
+                        step=ProcessingStep.EXTRACT,
+                        sourceKey="raw/acme/doc-1/1/policy.pdf",
+                    ),
+                )
+            )
+        )
+
+    assert caught.value.code == ErrorCode.CONFIGURATION

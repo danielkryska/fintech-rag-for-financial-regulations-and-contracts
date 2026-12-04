@@ -11,17 +11,21 @@ from fakes import (
     FakeDirectory,
     FakeDocuments,
     FakeFileIndex,
+    FakeProcessing,
     FakeRaw,
     FixedDateTime,
     RecordingUnitOfWork,
+    make_processing_record,
     make_record,
 )
 
 from rag.commons.errors import ErrorCode, TransientError
+from rag.contracts.dtos import DocumentStatus, FileStatus, ProcessingStep
 from rag.file_service.business.archive import ArchiveService
 from rag.file_service.business.dispatch import RequestDispatcher
 from rag.file_service.business.documents import DocumentService
 from rag.file_service.business.entitlement import EntitlementResolver
+from rag.file_service.business.retry import RetryService
 from rag.file_service.business.upload import UploadService
 from rag.file_service.cache import EntitlementCache
 from rag.file_service.repositories.directory import DirectoryUser
@@ -38,15 +42,21 @@ ZURICH_USER = DirectoryUser(user_id="u-bob", groups=("/acme/zurich",), roles=("u
 NO_GROUP = DirectoryUser(user_id="u-bot", groups=(), roles=("ci-runner",))
 
 
-def _build(
+async def _service_token() -> str:
+    return "rag-ingest-token"
+
+
+def _build(  # noqa: PLR0913 - a test wiring helper
     records=None,
     *,
     users=None,
     index=None,
     raw=None,
     directory_error=None,
+    processing=None,
 ):
     documents = FakeDocuments(records or [])
+    processing = processing or FakeProcessing()
     raw = raw or FakeRaw()
     file_index = index or FakeFileIndex()
     directory = FakeDirectory(
@@ -78,6 +88,12 @@ def _build(
         archive=ArchiveService(
             documents,
             file_index=file_index,
+            clock=FixedDateTime(NOW),
+        ),
+        retries=RetryService(
+            documents,
+            processing,
+            service_token=_service_token,
             clock=FixedDateTime(NOW),
         ),
         entitlements=EntitlementResolver(
@@ -394,3 +410,105 @@ def test_empty_directory_groups_fail_closed() -> None:
 
     assert status == 403
     assert body["errorCode"] == "ENTITLEMENT_MISSING"
+
+
+def _retrying_processing() -> FakeProcessing:
+    return FakeProcessing([make_processing_record(completed_steps=(ProcessingStep.REGISTER,))])
+
+
+def test_retry_returns_the_new_status_for_a_records_admin() -> None:
+    records = [make_record(status=DocumentStatus.QUARANTINED, reason_code="PDF_ENCRYPTED")]
+    dispatcher, documents, _ = _build(records, processing=_retrying_processing())
+
+    status, body = _call(
+        _event("POST", "/documents/{docId}/retry", doc_id="doc-1"),
+        dispatcher,
+    )
+
+    assert status == 200
+    assert body == {
+        "docId": "doc-1",
+        "version": 1,
+        "status": "EXTRACTING",
+        "currentStep": "EXTRACT",
+        "attempts": 2,
+        "updatedAt": "2026-12-02T10:00:00Z",
+    }
+    assert documents.records["doc-1"].status is DocumentStatus.EXTRACTING
+
+
+def test_retry_requires_records_admin() -> None:
+    records = [make_record(status=DocumentStatus.QUARANTINED)]
+    dispatcher, _, _ = _build(records, processing=_retrying_processing())
+
+    status, body = _call(
+        _event(
+            "POST",
+            "/documents/{docId}/retry",
+            doc_id="doc-1",
+            user_id="u-alice",
+        ),
+        dispatcher,
+    )
+
+    assert status == 403
+    assert body["errorCode"] == "FORBIDDEN"
+
+
+def test_retry_rejects_a_processed_document() -> None:
+    records = [make_record(status=DocumentStatus.PROCESSED)]
+    processing = FakeProcessing(
+        [
+            make_processing_record(
+                status=FileStatus.PROCESSED,
+                current_step=None,
+                completed_steps=(
+                    ProcessingStep.REGISTER,
+                    ProcessingStep.EXTRACT,
+                    ProcessingStep.REDACT,
+                    ProcessingStep.PROMOTE,
+                ),
+            )
+        ]
+    )
+    dispatcher, _, _ = _build(records, processing=processing)
+
+    status, body = _call(
+        _event("POST", "/documents/{docId}/retry", doc_id="doc-1"),
+        dispatcher,
+    )
+
+    assert status == 409
+    assert body["errorCode"] == "CONFLICT"
+
+
+def test_retry_route_can_be_derived_from_the_path() -> None:
+    records = [make_record(status=DocumentStatus.QUARANTINED)]
+    dispatcher, _, _ = _build(records, processing=_retrying_processing())
+    event = _event("POST", "/documents/{docId}/retry", doc_id="doc-1")
+    event["resource"] = None
+    event["path"] = "/documents/doc-1/retry"
+    event["pathParameters"] = None
+
+    status, body = _call(event, dispatcher)
+
+    assert status == 200
+    assert body["currentStep"] == "EXTRACT"
+
+
+def test_retry_rejects_an_unknown_body_field() -> None:
+    records = [make_record(status=DocumentStatus.QUARANTINED)]
+    dispatcher, _, _ = _build(records, processing=_retrying_processing())
+
+    status, body = _call(
+        _event(
+            "POST",
+            "/documents/{docId}/retry",
+            doc_id="doc-1",
+            body={"step": "EXTRACT"},
+        ),
+        dispatcher,
+    )
+
+    assert status == 400
+    assert body["errorCode"] == "VALIDATION_FAILED"

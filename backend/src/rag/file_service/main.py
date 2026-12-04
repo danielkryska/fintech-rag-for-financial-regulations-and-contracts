@@ -39,6 +39,7 @@ logger = logging.getLogger(__name__)
 _LOG_LABEL = re.compile(r"[^A-Za-z0-9/{}._-]+")
 _MAX_LOG_LABEL = 120
 _DOCUMENT_ITEM_SEGMENTS = 2
+_RETRY_SEGMENTS = 3
 
 _application: Application | None = None
 _application_lock = threading.Lock()
@@ -184,18 +185,26 @@ def _http_log_fields(event: Mapping[str, Any]) -> dict[str, Any]:
     method = _log_label(_field(event, "httpMethod")).upper()
     doc_id = _doc_id(event)
     fields = document_log_fields(
-        stage=_http_stage(method, doc_id),
+        stage=_http_stage(method, doc_id, _is_retry(event)),
         doc_id=doc_id,
         tenant=_tenant(event),
     )
-    if method == "POST":
+    if method == "POST" and not _is_retry(event):
         fields.update(_upload_log_fields(event))
     return fields
 
 
-def _http_stage(method: str, doc_id: str | None) -> str:
+def _is_retry(event: Mapping[str, Any]) -> bool:
+    resource = _field(event, "resource")
+    if resource.endswith("/retry"):
+        return True
+    path = _field(event, "path")
+    return path.rstrip("/").endswith("/retry")
+
+
+def _http_stage(method: str, doc_id: str | None, is_retry: bool) -> str:
     if method == "POST":
-        return "upload"
+        return "retry" if is_retry else "upload"
     if method == "GET":
         return "get" if doc_id else "list"
     if method == "PATCH":
@@ -215,6 +224,12 @@ def _doc_id(event: Mapping[str, Any]) -> str | None:
     if isinstance(path, str):
         segments = [part for part in path.split("/") if part]
         if len(segments) == _DOCUMENT_ITEM_SEGMENTS and segments[0] == "documents":
+            return segments[1]
+        if (
+            len(segments) == _RETRY_SEGMENTS
+            and segments[0] == "documents"
+            and segments[2] == "retry"
+        ):
             return segments[1]
     return None
 

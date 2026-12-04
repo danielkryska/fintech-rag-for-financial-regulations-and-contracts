@@ -270,6 +270,53 @@ class DocumentsRepository:
             },
         )
 
+    async def reset_processing(  # noqa: PLR0913 - one conditional reset
+        self,
+        record: DocumentRecord,
+        *,
+        status: DocumentStatus,
+        current_step: ProcessingStep,
+        attempts: int,
+        started_at: datetime,
+        at: datetime,
+    ) -> bool:
+        values = {
+            ":status": self._serializer.serialize(str(status)),
+            ":current": self._serializer.serialize(str(current_step)),
+            ":attempts": self._serializer.serialize(attempts),
+            ":startedAt": self._serializer.serialize(to_iso(started_at)),
+            ":none": self._serializer.serialize(None),
+            ":updatedAt": self._serializer.serialize(to_iso(at)),
+            ":gsi1sk": self._serializer.serialize(to_iso(at)),
+            ":version": self._serializer.serialize(record.version),
+            ":quarantined": self._serializer.serialize(str(DocumentStatus.QUARANTINED)),
+            ":false": self._serializer.serialize(False),
+        }
+        return await self._update(
+            doc_id=record.doc_id,
+            version=record.version,
+            update_expression=(
+                "SET #status = :status, #current = :current, #attempts = :attempts, "
+                "#startedAt = :startedAt, #reasonCode = :none, #updatedAt = :updatedAt, "
+                "GSI1SK = :gsi1sk"
+            ),
+            condition_expression=(
+                "attribute_exists(PK) AND #version = :version AND #status = :quarantined "
+                "AND (attribute_not_exists(#archived) OR #archived = :false)"
+            ),
+            values=values,
+            names={
+                "#status": "status",
+                "#current": "currentStep",
+                "#attempts": "attempts",
+                "#startedAt": "startedAt",
+                "#reasonCode": "reasonCode",
+                "#updatedAt": "updatedAt",
+                "#version": "version",
+                "#archived": "archived",
+            },
+        )
+
     async def _transition(
         self,
         record: DocumentRecord,

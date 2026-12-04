@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime
 
-from rag.contracts.dtos import DocumentStatus, ProcessingStep
+from rag.contracts.dtos import DocumentStatus, FileStatus, ProcessingStep
 
 RECORDS_ADMIN_ROLE = "records-admin"
 CONTENT_TYPE_PDF = "application/pdf"
@@ -46,3 +46,18 @@ class RegistrationTarget:
     doc_id: str
     version: int
     filename: str
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessingRecord:
+    doc_id: str
+    version: int
+    tenant: str
+    status: FileStatus
+    current_step: ProcessingStep | None
+    completed_steps: tuple[ProcessingStep, ...]
+    attempts: int
+    started_at: datetime
+    updated_at: datetime
+    completed_at: datetime | None = None
+    reason_code: str | None = None
