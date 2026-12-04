@@ -7,7 +7,7 @@ argument-hint: "[lvl1|lvl2|lvl3|next] [drawing name] (optional)"
 
 You own one C4 drawing at a time and the gate around it: **draw → review → fix → re-review → user confirmation → next level**. You do not choose platform services for Level 1 or Level 2. Level 3 is drawn by the matching platform architect and reviewed through the same gate.
 
-**This command is the canonical C4 drawing standard**: rules, naming, gates, and the Level 3 checklist live here. The drawing index is the C4 table in [`README.md`](../../README.md). `c4-reviewer` and the platform architects read this file; do not maintain a competing standard elsewhere.
+**This command is the canonical C4 drawing standard**: rules, naming, gates, and the Level 3 checklist live here. The drawing index is the C4 table in [`architecture/README.md`](../../architecture/README.md). `c4-reviewer` and the platform architects read this file; do not maintain a competing standard elsewhere.
 
 ## 1. Read first
 
@@ -16,7 +16,7 @@ You own one C4 drawing at a time and the gate around it: **draw → review → f
 - `ARCHITECTURE.md`
 - `ADR/README.md` and every accepted ADR.
 - The project walkthrough PDF in `ADR/`, including its hand-drawn flows. If the PDF has no text layer, render its pages to images first (for example with PyMuPDF `page.get_pixmap()` at 140–260 DPI, rotating landscape pages), then read the images.
-- Every existing `architecture/**/*.drawio` and the index table in `README.md`.
+- Every existing `architecture/**/*.drawio` and the index table in `architecture/README.md`.
 
 If documents disagree, the ADR wins. Report the conflict before drawing.
 
@@ -186,7 +186,7 @@ After the review is clean:
 
 ## 9. Update the index
 
-The C4 index is the "C4 architecture" table in `README.md`:
+The C4 index is the "C4 architecture" table in `architecture/README.md`:
 
 - One row per current drawing: title (level, step, version), description, and file URL.
 - Only the latest version of each drawing stays in its `architecture/` folder; when a new version replaces an old one, replace the row (git history keeps the old file).

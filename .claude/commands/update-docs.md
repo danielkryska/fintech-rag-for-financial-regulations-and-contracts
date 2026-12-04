@@ -25,7 +25,7 @@ Scan every committed Markdown file that carries rules or decisions:
 - `DECISIONS.md` — v1 fixed implementation choices, scope cuts, and the open alignment item.
 - `AGENTS.md` — agent ownership, routing, and loop rules.
 - `REQUIREMENTS.md` — what must be true.
-- `README.md` — landing page and C4 index.
+- `README.md` — landing page; `architecture/README.md` — the C4 index.
 - `ADR/README.md` and every `ADR/NNNN-*.md` — decisions. Authoritative; do not edit accepted ADRs.
 - `.claude/commands/*.md` — command contracts.
 - `.claude/agents/*.md` — agent contracts.

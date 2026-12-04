@@ -45,7 +45,7 @@ test -d architecture && test ! -d c4-architecture && test ! -d ARCHITECTURE
 4. `SECURITY.md` — the v1 security baseline.
 5. `DECISIONS.md` — v1 fixed implementation choices, scope cuts, and the open alignment item. ADRs win over this file; it never edits an accepted decision.
 6. `.claude/commands/create-c4.md` — the canonical C4 drawing standard.
-7. `README.md` — landing page and the C4 index table.
+7. `README.md` — landing page; `architecture/README.md` — the C4 index table.
 8. Subfolder READMEs — local layout and scope.
 
 The local, gitignored `docs/plans/v1/` is a working plan, not a committed source. Root documents
@@ -75,7 +75,7 @@ If two sources disagree, the ADR wins and the lower source is corrected. If the 
 | DOC-10 | `CLAUDE.md` imports `AGENTS.md`; `AGENTS.md` stays a context router (repository context, canonical documents, hard rules, `/implement` loop, routing table), points to `.claude/agents/*.md` for detailed contracts, directs ADR creation to `/create-adr`, C4 creation to `/create-c4`, does not restate the detailed plan reference, and does not contradict the canonical documents. |
 | DOC-11 | No secrets, credentials, tokens, account IDs, or real personal data. Synthetic data only. |
 | DOC-12 | The canonical ADR template lives in `.claude/commands/create-adr.md`; ADR files use its fields and sections. The platform agents must not contain a competing template, and `ADR/template.md` must not exist. The canonical C4 standard lives in `.claude/commands/create-c4.md`; agents and commands must not contain a competing drawing standard. |
-| DOC-13 | `architecture/` exists and holds the current drawings: system-wide C4 XML sources with their PNG renders and the walkthrough PDF under `architecture/c4/`, platform drawings under `architecture/<aws\|azure\|k8s>/` (plus `gcp/`), and the local profile's realisation copies under `architecture/local/`; `c4-architecture/` and `ARCHITECTURE/` do not exist. The system-wide C4 index is the table in `README.md` with one row per `architecture/c4/` drawing; each platform README indexes its own drawings with one row per file; `architecture/local/README.md` indexes the realisation copies. No stale rows. |
+| DOC-13 | `architecture/` exists and holds the current drawings: system-wide C4 XML sources with their PNG renders and the walkthrough PDF under `architecture/c4/`, platform drawings under `architecture/<aws\|azure\|k8s>/` (plus `gcp/`), and the local profile's realisation copies under `architecture/local/`; `c4-architecture/` and `ARCHITECTURE/` do not exist. The system-wide C4 index is the table in `architecture/README.md` with one row per `architecture/c4/` drawing; each platform README indexes its own drawings with one row per file; `architecture/local/README.md` indexes the realisation copies. No stale rows. |
 | DOC-14 | Requirement IDs cited by ADRs exist. A requirement affected by a decision is referenced; no ADR cites a nonexistent ID. |
 | DOC-15 | Each ADR's `## Well-architected assessment` covers operational excellence, security, reliability, performance efficiency, cost optimization, and sustainability. Each row has an impact and evidence, or an explicit `N/A` reason. `## Simplification check` names removed, merged, or deferred components and the simplest viable option. Material gaps are in Consequences → Follow-ups with severity and owner. |
 | DOC-16 | The platform agent files own only C4 Level 3 drawings for their target. They reference `/create-adr` for high-level decisions and `/create-c4` plus `.claude/commands/create-c4.md` for the C4 process. They do not own Levels 1 or 2, do not contain an ADR template, and do not contain a competing drawing standard. |
@@ -104,7 +104,7 @@ not content; do not flag this file for them.
 Safe to fix without asking, in `fix` mode:
 
 - Sync `ADR/README.md` and the `ARCHITECTURE.md` register from the ADR files.
-- Sync the C4 index table in `README.md` from the XML files and their title blocks.
+- Sync the C4 index table in `architecture/README.md` from the XML files and their title blocks.
 - Fix a broken relative link when the target is unambiguous.
 - Sort tables by ADR number or by C4 level and version; normalize dates to ISO; normalize status and scope values.
 - Fix stale terminology and folder names (`c4-architecture/` or `ARCHITECTURE/` to `architecture/`, `kubernetes/` to `k8s/`).
@@ -141,7 +141,7 @@ Never:
 
 For each ADR file, extract the title, status, scope, date, deciders, contributor, and the one-line decision. Ensure both `ADR/README.md` and the `ARCHITECTURE.md` decision register have the row. When an ADR is `Superseded by ADR-NNNN`, keep the row and show the status. Remove only rows whose ADR file no longer exists, after confirming the deletion was intentional.
 
-For each `architecture/**/*.drawio`, extract the level and version from the filename, and the level, drawing name, version, status, requirements, and ADRs from the title block. Ensure the C4 index table in `README.md` has exactly one current row per drawing. Superseded versions are removed from the folder after the newer version is committed (git history keeps them). Do not change a `Confirmed` status without explicit user approval.
+For each `architecture/**/*.drawio`, extract the level and version from the filename, and the level, drawing name, version, status, requirements, and ADRs from the title block. Ensure the C4 index table in `architecture/README.md` has exactly one current row per drawing. Superseded versions are removed from the folder after the newer version is committed (git history keeps them). Do not change a `Confirmed` status without explicit user approval.
 
 ## 6. Run the mechanical C4 check
 

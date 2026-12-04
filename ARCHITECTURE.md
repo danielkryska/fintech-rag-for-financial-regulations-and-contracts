@@ -10,7 +10,7 @@ System-wide architecture overview for the Fintech RAG showcase. **ADRs are the s
 | [SECURITY.md](SECURITY.md) | The v1 security baseline: network, IAM, encryption, and application rules. |
 | [DECISIONS.md](DECISIONS.md) | v1 fixed implementation choices, scope cuts, and the open alignment item. |
 | [ADR/README.md](ADR/README.md) | Index of architecture decisions, one per file. |
-| [architecture/](architecture/) | C4 drawings and platform realisations (draw.io XML). The drawing standard lives in [.claude/commands/create-c4.md](.claude/commands/create-c4.md); the index is the table in [README.md](README.md). |
+| [architecture/](architecture/) | C4 drawings and platform realisations (draw.io XML). The drawing standard lives in [.claude/commands/create-c4.md](.claude/commands/create-c4.md); the index is the table in [architecture/README.md](architecture/README.md). |
 
 ## System summary
 
@@ -88,7 +88,7 @@ End-to-end business flows will be expressed in the confirmed C4 Level 2 slice dr
 
 ## Architecture views
 
-- All C4 drawings live in [architecture/](architecture/) as draw.io XML. The standard and review gate are defined in [.claude/commands/create-c4.md](.claude/commands/create-c4.md); the index is the table in [README.md](README.md).
+- All C4 drawings live in [architecture/](architecture/) as draw.io XML. The standard and review gate are defined in [.claude/commands/create-c4.md](.claude/commands/create-c4.md); the index is the table in [architecture/README.md](architecture/README.md).
 - C4 Level 1 (system context) and Level 2 (containers and business-flow slices) are system-wide and platform-agnostic. They are drawn by `/create-c4` and tied to the ADRs that explain them.
 - C4 Level 3 (platform realisation) is platform-specific. The matching platform architect draws it after Levels 1 and 2 are confirmed; `/create-c4` runs `c4-reviewer` and the user confirmation gate. File naming follows the `create-c4` standard (`lvl3_v<K>_<aws|azure|k8s>_<drawing_name>.drawio`), except for the AWS-specific Level 3 drawings: they stay in [architecture/c4/](architecture/c4/) and use the repository convention `step<K>_lvl3_v<N>_<container>.drawio`; the `lvl3_v<K>_aws_<drawing_name>.drawio` spelling is not adopted.
 - The local prototype profile (ADR-0023) has **realisation copies** of the AWS Level 2 drawings in [architecture/local/](architecture/local/), named `local_step<K>_lvl2_v<N>_<drawing_name>.drawio`. They differ from their source only in the local stand-in boxes; production names are kept so the two can be compared line for line. The profile has no Level 1 drawing (the context is unchanged) and no Level 3 drawings of its own (the code layout is shared).

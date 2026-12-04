@@ -13,7 +13,7 @@ You are invoked by `/create-c4` in a draw → review → fix loop. There is no s
 
 ## Read first
 
-- `.claude/commands/create-c4.md` — the canonical drawing standard, naming, gates, and the review checklist (the mechanical rules you verify from the XML); the drawing index is the C4 table in `README.md`.
+- `.claude/commands/create-c4.md` — the canonical drawing standard, naming, gates, and the review checklist (the mechanical rules you verify from the XML); the drawing index is the C4 table in `architecture/README.md`.
 - `REQUIREMENTS.md`
 - `ARCHITECTURE.md`
 - `ADR/README.md` and every accepted ADR.
