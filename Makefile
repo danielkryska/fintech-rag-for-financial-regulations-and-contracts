@@ -107,18 +107,22 @@ tf-plan: bootstrap lambda-build ## Plan the infrastructure root with local TF_VA
 	@set -a; . "$(ENV_FILE)"; set +a; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
+		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
+		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) plan -input=false
 
 tf-apply: bootstrap lambda-build ## Apply the infrastructure root with local TF_VAR secrets.
 	@set -a; . "$(ENV_FILE)"; set +a; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
+		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
+		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) apply -auto-approve -input=false
 
 identity-check: ## Verify the Keycloak realm, users, clients, mappers, and token lifetimes.

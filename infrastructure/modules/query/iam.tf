@@ -2,6 +2,13 @@ locals {
   tags = merge(var.tags, {
     Environment = var.env
   })
+
+  workflow_queue_arns = [
+    var.orchestrator_queue_arn,
+    var.pdf_queue_arn,
+    var.pii_queue_arn,
+    var.temp_reg_queue_arn,
+  ]
 }
 
 # API Gateway needs an account-level CloudWatch Logs role before a stage may write
@@ -146,6 +153,23 @@ data "aws_iam_policy_document" "file_service" {
       "sqs:ReceiveMessage",
     ]
     resources = [aws_sqs_queue.file_reg.arn]
+  }
+
+  statement {
+    sid    = "TempMetaTable"
+    effect = "Allow"
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:UpdateItem",
+    ]
+    resources = [var.temp_meta_table_arn]
+  }
+
+  statement {
+    sid       = "SendWorkflowJobs"
+    effect    = "Allow"
+    actions   = ["sqs:SendMessage"]
+    resources = local.workflow_queue_arns
   }
 
   statement {

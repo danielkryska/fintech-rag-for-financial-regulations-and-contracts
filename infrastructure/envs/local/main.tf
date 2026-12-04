@@ -8,6 +8,22 @@ locals {
   }
 
   network = data.terraform_remote_state.network.outputs
+
+  # The C1 stores and queue are named deterministically and read by name here,
+  # so the ingestion outputs can flow into query without a module cycle.
+  raw_docs_bucket_name = "${local.name_prefix}-raw-docs-${var.env}"
+  documents_table_name = "${local.name_prefix}-documents-${var.env}"
+  file_reg_queue_name  = "${local.name_prefix}-file-reg-${var.env}"
+}
+
+moved {
+  from = module.query.aws_cloudwatch_event_rule.raw_docs_created
+  to   = module.ingestion.aws_cloudwatch_event_rule.raw_docs_created
+}
+
+moved {
+  from = module.query.aws_cloudwatch_event_target.raw_docs_created
+  to   = module.ingestion.aws_cloudwatch_event_target.raw_docs_created
 }
 
 # Terraform owns the Lambda packaging. The handler zip is built straight from the
@@ -55,6 +71,37 @@ module "web" {
   tags               = local.tags
 }
 
+module "ingestion" {
+  source    = "../../modules/ingestion"
+  providers = { aws = aws }
+
+  env                        = var.env
+  name_prefix                = local.name_prefix
+  aws_region                 = var.region
+  kms_key_arn                = module.shared.kms_key_arn
+  permission_boundary_arn    = module.shared.permission_boundary_arn
+  log_retention_days         = var.log_retention_days
+  vpc_id                     = local.network.vpc_id
+  endpoint_security_group_id = local.network.endpoint_security_group_id
+  lambda_subnet_ids          = local.network.app_subnet_ids
+  s3_vpc_endpoint_id         = coalesce(local.network.s3_endpoint_id, "")
+  enforce_vpce               = var.enforce_vpce
+  tags                       = local.tags
+  lambda_package_path        = data.archive_file.lambda_code.output_path
+  lambda_layer_path          = data.archive_file.lambda_deps.output_path
+  aws_endpoint_url           = var.localstack_endpoint
+  otel_endpoint              = var.otel_endpoint
+  raw_docs_bucket            = local.raw_docs_bucket_name
+  file_reg_queue_name        = local.file_reg_queue_name
+  documents_table            = local.documents_table_name
+  audit_bucket               = module.shared.audit_bucket_name
+  audit_bucket_arn           = module.shared.audit_bucket_arn
+  access_logs_bucket         = module.shared.access_logs_bucket_name
+  worm_retention_days        = var.worm_retention_days
+  temp_meta_ttl_days         = 7
+  pii_stage                  = "passthrough"
+}
+
 module "query" {
   source    = "../../modules/query"
   providers = { aws = aws }
@@ -72,6 +119,7 @@ module "query" {
   lambda_layer_path            = data.archive_file.lambda_deps.output_path
   keycloak_admin               = var.keycloak_admin
   keycloak_admin_password      = var.keycloak_admin_password
+  ingest_client_secret         = var.ingest_client_secret
   audit_bucket                 = module.shared.audit_bucket_name
   audit_bucket_arn             = module.shared.audit_bucket_arn
   access_logs_bucket           = module.shared.access_logs_bucket_name
@@ -83,6 +131,18 @@ module "query" {
   opensearch_url               = var.opensearch_url
   otel_endpoint                = var.otel_endpoint
   enable_file_reg_event_source = var.enable_file_reg_event_source
+  temp_meta_table_name         = module.ingestion.temp_meta_table_name
+  temp_meta_table_arn          = module.ingestion.temp_meta_table_arn
+  temp_meta_ttl_days           = 7
+  orchestrator_queue_url       = module.ingestion.orchestrator_queue_url
+  orchestrator_queue_arn       = module.ingestion.orchestrator_queue_arn
+  pdf_queue_url                = module.ingestion.pdf_queue_url
+  pdf_queue_arn                = module.ingestion.pdf_queue_arn
+  pii_queue_url                = module.ingestion.pii_queue_url
+  pii_queue_arn                = module.ingestion.pii_queue_arn
+  temp_reg_queue_url           = module.ingestion.temp_reg_queue_url
+  temp_reg_queue_arn           = module.ingestion.temp_reg_queue_arn
+  raw_docs_created_rule_arn    = module.ingestion.raw_docs_created_rule_arn
 }
 
 output "network_vpc_id" {
@@ -212,7 +272,7 @@ output "file_reg_dlq_arn" {
 
 output "raw_docs_created_rule_arn" {
   description = "EventBridge rule ARN for S3 Object Created on raw/."
-  value       = module.query.raw_docs_created_rule_arn
+  value       = module.ingestion.raw_docs_created_rule_arn
 }
 
 output "file_service_function_name" {
@@ -243,4 +303,134 @@ output "file_service_log_group_name" {
 output "authorizer_log_group_name" {
   description = "Authorizer CloudWatch log group."
   value       = module.query.authorizer_log_group_name
+}
+
+output "temp_meta_table_name" {
+  description = "Processing-record table name."
+  value       = module.ingestion.temp_meta_table_name
+}
+
+output "temp_meta_table_arn" {
+  description = "Processing-record table ARN."
+  value       = module.ingestion.temp_meta_table_arn
+}
+
+output "temp_chunks_bucket_name" {
+  description = "Temporary chunk bucket name."
+  value       = module.ingestion.temp_chunks_bucket_name
+}
+
+output "processed_bucket_name" {
+  description = "Processed document bucket name."
+  value       = module.ingestion.processed_bucket_name
+}
+
+output "quarantine_bucket_name" {
+  description = "Quarantine bucket name."
+  value       = module.ingestion.quarantine_bucket_name
+}
+
+output "orchestrator_queue_name" {
+  description = "Orchestrator FIFO queue name."
+  value       = module.ingestion.orchestrator_queue_name
+}
+
+output "orchestrator_queue_url" {
+  description = "Orchestrator FIFO queue URL."
+  value       = module.ingestion.orchestrator_queue_url
+}
+
+output "orchestrator_queue_arn" {
+  description = "Orchestrator FIFO queue ARN."
+  value       = module.ingestion.orchestrator_queue_arn
+}
+
+output "pdf_queue_url" {
+  description = "PDF worker FIFO queue URL."
+  value       = module.ingestion.pdf_queue_url
+}
+
+output "pdf_queue_arn" {
+  description = "PDF worker FIFO queue ARN."
+  value       = module.ingestion.pdf_queue_arn
+}
+
+output "pii_queue_url" {
+  description = "PII worker FIFO queue URL."
+  value       = module.ingestion.pii_queue_url
+}
+
+output "pii_queue_arn" {
+  description = "PII worker FIFO queue ARN."
+  value       = module.ingestion.pii_queue_arn
+}
+
+output "temp_reg_queue_url" {
+  description = "Promotion worker FIFO queue URL."
+  value       = module.ingestion.temp_reg_queue_url
+}
+
+output "temp_reg_queue_arn" {
+  description = "Promotion worker FIFO queue ARN."
+  value       = module.ingestion.temp_reg_queue_arn
+}
+
+output "orchestrator_function_name" {
+  description = "Orchestrator Lambda function name."
+  value       = module.ingestion.orchestrator_function_name
+}
+
+output "orchestrator_function_arn" {
+  description = "Orchestrator Lambda function ARN."
+  value       = module.ingestion.orchestrator_function_arn
+}
+
+output "pdf_function_name" {
+  description = "PDF worker Lambda function name."
+  value       = module.ingestion.pdf_function_name
+}
+
+output "pdf_function_arn" {
+  description = "PDF worker Lambda function ARN."
+  value       = module.ingestion.pdf_function_arn
+}
+
+output "pii_function_name" {
+  description = "PII worker Lambda function name."
+  value       = module.ingestion.pii_function_name
+}
+
+output "pii_function_arn" {
+  description = "PII worker Lambda function ARN."
+  value       = module.ingestion.pii_function_arn
+}
+
+output "temp_reg_function_name" {
+  description = "Promotion worker Lambda function name."
+  value       = module.ingestion.temp_reg_function_name
+}
+
+output "temp_reg_function_arn" {
+  description = "Promotion worker Lambda function ARN."
+  value       = module.ingestion.temp_reg_function_arn
+}
+
+output "orchestrator_log_group_name" {
+  description = "Orchestrator CloudWatch log group name."
+  value       = module.ingestion.orchestrator_log_group_name
+}
+
+output "pdf_log_group_name" {
+  description = "PDF worker CloudWatch log group name."
+  value       = module.ingestion.pdf_log_group_name
+}
+
+output "pii_log_group_name" {
+  description = "PII worker CloudWatch log group name."
+  value       = module.ingestion.pii_log_group_name
+}
+
+output "temp_reg_log_group_name" {
+  description = "Promotion worker CloudWatch log group name."
+  value       = module.ingestion.temp_reg_log_group_name
 }

@@ -20,7 +20,13 @@ locals {
       path_part = "{docId}"
       parent    = "documents"
     }
+    retry = {
+      path_part = "retry"
+      parent    = "document"
+    }
   }
+
+  nested_parent = "document"
 
   route_methods = {
     "health/GET" = {
@@ -51,6 +57,11 @@ locals {
     "document/DELETE" = {
       resource = "document"
       method   = "DELETE"
+      auth     = true
+    }
+    "retry/POST" = {
+      resource = "retry"
+      method   = "POST"
       auth     = true
     }
   }
@@ -145,10 +156,21 @@ resource "aws_api_gateway_resource" "top" {
 }
 
 resource "aws_api_gateway_resource" "child" {
-  for_each = { for key, value in local.route_resources : key => value if value.parent != null }
+  for_each = {
+    for key, value in local.route_resources :
+    key => value if value.parent != null && value.parent != local.nested_parent
+  }
 
   rest_api_id = aws_api_gateway_rest_api.this.id
   parent_id   = aws_api_gateway_resource.top[each.value.parent].id
+  path_part   = each.value.path_part
+}
+
+resource "aws_api_gateway_resource" "nested" {
+  for_each = { for key, value in local.route_resources : key => value if value.parent == local.nested_parent }
+
+  rest_api_id = aws_api_gateway_rest_api.this.id
+  parent_id   = aws_api_gateway_resource.child[each.value.parent].id
   path_part   = each.value.path_part
 }
 
@@ -156,6 +178,7 @@ locals {
   resource_ids = merge(
     { for key, resource in aws_api_gateway_resource.top : key => resource.id },
     { for key, resource in aws_api_gateway_resource.child : key => resource.id },
+    { for key, resource in aws_api_gateway_resource.nested : key => resource.id },
   )
 }
 

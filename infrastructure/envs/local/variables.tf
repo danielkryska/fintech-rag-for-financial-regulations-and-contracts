@@ -87,6 +87,12 @@ variable "keycloak_admin_password" {
   sensitive   = true
 }
 
+variable "ingest_client_secret" {
+  description = "Keycloak rag-ingest client secret; supplied through TF_VAR_ from local/.env.local."
+  type        = string
+  sensitive   = true
+}
+
 variable "opensearch_url" {
   description = "OpenSearch URL reachable from the Lambda runtime."
   type        = string
