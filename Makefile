@@ -59,11 +59,12 @@ contracts: check-poetry ## Regenerate contract DTOs and the TypeScript types.
 fixtures: check-poetry ## Regenerate the synthetic manual-upload fixtures.
 	cd backend && "$(POETRY)" run python scripts/fixtures/generate_all.py
 
-lint: check-poetry ## Run backend lint and type checks (UI when it exists).
+lint: check-poetry ## Run backend and UI lint and type checks.
 	cd backend && "$(POETRY)" run ruff check .
 	cd backend && "$(POETRY)" run ruff format --check .
 	cd backend && "$(POETRY)" run mypy src
 	@if [ -f ui/package.json ]; then cd ui && npm run lint; else echo "ui/package.json not present yet; skipping UI lint"; fi
+	@if [ -f ui/package.json ]; then cd ui && npm run typecheck; else echo "ui/package.json not present yet; skipping UI typecheck"; fi
 
 test: check-poetry ## Run backend unit tests (integration and UI excluded unless present).
 	cd backend && "$(POETRY)" run pytest -m "not integration"

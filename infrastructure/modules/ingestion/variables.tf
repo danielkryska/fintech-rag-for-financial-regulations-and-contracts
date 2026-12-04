@@ -135,7 +135,7 @@ variable "temp_meta_ttl_days" {
 }
 
 variable "pii_stage" {
-  description = "PII stage the redaction worker runs; C3 replaces passthrough."
+  description = "PII stage the redaction worker runs."
   type        = string
   default     = "passthrough"
 }

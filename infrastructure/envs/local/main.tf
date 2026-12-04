@@ -9,8 +9,8 @@ locals {
 
   network = data.terraform_remote_state.network.outputs
 
-  # The C1 stores and queue are named deterministically and read by name here,
-  # so the ingestion outputs can flow into query without a module cycle.
+  # Passed as names rather than module outputs so query can consume ingestion
+  # outputs without creating a module cycle.
   raw_docs_bucket_name = "${local.name_prefix}-raw-docs-${var.env}"
   documents_table_name = "${local.name_prefix}-documents-${var.env}"
   file_reg_queue_name  = "${local.name_prefix}-file-reg-${var.env}"
