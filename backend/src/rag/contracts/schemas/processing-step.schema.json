@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/processing-step.schema.json",
+  "title": "ProcessingStep",
+  "description": "Ordered processing steps of the ingestion pipeline.",
+  "type": "string",
+  "enum": [
+    "REGISTER",
+    "EXTRACT",
+    "REDACT",
+    "PROMOTE"
+  ],
+  "examples": [
+    "REGISTER",
+    "EXTRACT",
+    "REDACT",
+    "PROMOTE"
+  ]
+}

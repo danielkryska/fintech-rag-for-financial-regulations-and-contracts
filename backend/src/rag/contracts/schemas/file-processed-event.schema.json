@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/file-processed-event.schema.json",
+  "title": "FileProcessedEvent",
+  "description": "Event emitted when a document version reaches PROCESSED and its manifest is written to the processed store. Consumers fetch the payload from the manifest pointer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "docId",
+    "version",
+    "tenant",
+    "manifestKey",
+    "chunkCount",
+    "processedAt"
+  ],
+  "properties": {
+    "docId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Stable document identifier."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Processed document version."
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Tenant that owns the document."
+    },
+    "manifestKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Object key of the processed-store manifest.json for this version."
+    },
+    "chunkCount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of child chunks recorded in the manifest."
+    },
+    "processedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp when the document reached PROCESSED."
+    }
+  },
+  "examples": [
+    {
+      "docId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "version": 1,
+      "tenant": "acme",
+      "manifestKey": "processed/acme/0192f3a4-5b6c-7d8e-9f00-112233445566/v1/manifest.json",
+      "chunkCount": 42,
+      "processedAt": "2026-12-02T10:15:30Z"
+    }
+  ]
+}

@@ -9,7 +9,7 @@ from fakes import NOW, SHA, make_record
 
 from rag.commons.errors import TransientError
 from rag.commons.uow import AuditEntry
-from rag.contracts.dtos import DocumentStatus
+from rag.contracts.dtos import DocumentStatus, ProcessingStep
 from rag.file_service.repositories.audit import AuditRepository
 from rag.file_service.repositories.documents import DocumentsRepository
 from rag.file_service.repositories.raw_documents import RawDocumentsRepository
@@ -114,6 +114,25 @@ def test_item_shape_uses_the_documented_keys_and_round_trips() -> None:
     assert item["GSI1PK"] == {"S": "acme"}
     assert item["GSI1SK"] == {"S": "2026-12-02T10:00:00Z"}
     assert item["archived"] == {"BOOL": False}
+    assert item["attempts"] == {"N": "0"}
+    assert item["startedAt"] == {"NULL": True}
+    assert parsed == record
+
+
+def test_item_round_trips_processing_progress() -> None:
+    record = make_record(
+        current_step=ProcessingStep.EXTRACT,
+        attempts=2,
+        started_at=NOW,
+    )
+    repository = _documents(FakeClient())
+
+    item = repository.to_item(record)
+    parsed = repository.from_item(item)
+
+    assert item["currentStep"] == {"S": "EXTRACT"}
+    assert item["attempts"] == {"N": "2"}
+    assert item["startedAt"] == {"S": "2026-12-02T10:00:00Z"}
     assert parsed == record
 
 

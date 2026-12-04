@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/file-status.schema.json",
+  "title": "FileStatus",
+  "description": "Lifecycle status of a document version in the processing pipeline.",
+  "type": "string",
+  "enum": [
+    "UPLOADING",
+    "REGISTERED",
+    "EXTRACTING",
+    "REDACTING",
+    "PROCESSED",
+    "INDEXING",
+    "INDEXED",
+    "QUARANTINED"
+  ],
+  "examples": [
+    "UPLOADING",
+    "REGISTERED",
+    "EXTRACTING",
+    "REDACTING",
+    "PROCESSED",
+    "INDEXING",
+    "INDEXED",
+    "QUARANTINED"
+  ]
+}

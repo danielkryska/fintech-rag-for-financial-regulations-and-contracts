@@ -31,7 +31,7 @@ SCHEMA_KEYS = sorted(SCHEMAS)
 OBJECT_SCHEMA_KEYS = [key for key in SCHEMA_KEYS if SCHEMAS[key].get("type") == "object"]
 TS_PATH = REPO_ROOT / "ui" / "src" / "api" / "types.ts"
 
-C1_SCHEMA_KEYS = frozenset(
+CONTRACT_SCHEMA_KEYS = frozenset(
     {
         "document-archive-request",
         "document-create-request",
@@ -41,6 +41,11 @@ C1_SCHEMA_KEYS = frozenset(
         "document-search-query",
         "document-status",
         "document-update-request",
+        "file-processed-event",
+        "file-status",
+        "processing-step",
+        "retry-request",
+        "retry-response",
     }
 )
 
@@ -49,8 +54,8 @@ def _dto_class(schema: dict[str, Any]) -> Any:
     return getattr(dtos, str(schema["title"]))
 
 
-def test_c1_contract_set_is_complete() -> None:
-    assert set(SCHEMA_KEYS) == C1_SCHEMA_KEYS
+def test_contract_set_is_complete() -> None:
+    assert set(SCHEMA_KEYS) == CONTRACT_SCHEMA_KEYS
 
 
 def test_generated_typescript_declares_every_contract() -> None:
@@ -169,6 +174,74 @@ def test_document_get_rejects_a_missing_archive_flag() -> None:
 
     with pytest.raises(ValidationError):
         dtos.DocumentGet.model_validate(example)
+
+
+def test_processing_step_contract_lists_the_pipeline_order() -> None:
+    assert [step.value for step in dtos.ProcessingStep] == [
+        "REGISTER",
+        "EXTRACT",
+        "REDACT",
+        "PROMOTE",
+    ]
+
+
+def test_file_status_contract_covers_the_processing_lifecycle() -> None:
+    assert {status.value for status in dtos.FileStatus} == {
+        "UPLOADING",
+        "REGISTERED",
+        "EXTRACTING",
+        "REDACTING",
+        "PROCESSED",
+        "INDEXING",
+        "INDEXED",
+        "QUARANTINED",
+    }
+
+
+def test_document_get_carries_processing_progress() -> None:
+    properties = SCHEMAS["document-get"]["properties"]
+
+    assert "attempts" in properties
+    assert "startedAt" in properties
+    assert "attempts" in dtos.DocumentGet.model_fields
+    assert "startedAt" in dtos.DocumentGet.model_fields
+
+    example = dict(SCHEMAS["document-get"]["examples"][0])
+    example["currentStep"] = "EXTRACT"
+    example["attempts"] = 2
+    example["startedAt"] = "2026-12-02T10:00:00Z"
+    parsed = dtos.DocumentGet.model_validate(example)
+
+    assert parsed.currentStep is dtos.ProcessingStep.EXTRACT
+    assert parsed.attempts == 2
+    assert parsed.startedAt == "2026-12-02T10:00:00Z"
+
+
+def test_file_processed_event_points_at_the_manifest() -> None:
+    example = SCHEMAS["file-processed-event"]["examples"][0]
+
+    parsed = dtos.FileProcessedEvent.model_validate(example)
+
+    assert parsed.manifestKey.endswith("manifest.json")
+    assert parsed.chunkCount == example["chunkCount"]
+
+
+def test_retry_request_carries_no_fields() -> None:
+    assert set(dtos.RetryRequest.model_fields) == set()
+    assert dtos.RetryRequest.model_validate({}).model_dump() == {}
+    assert "export type RetryRequest = Record<string, never>;" in TS_PATH.read_text(
+        encoding="utf-8"
+    )
+
+
+def test_retry_response_reports_the_new_status() -> None:
+    example = SCHEMAS["retry-response"]["examples"][0]
+
+    parsed = dtos.RetryResponse.model_validate(example)
+
+    assert parsed.status is dtos.FileStatus.EXTRACTING
+    assert parsed.currentStep is dtos.ProcessingStep.EXTRACT
+    assert parsed.attempts == example["attempts"]
 
 
 def test_generated_artifacts_are_current(tmp_path: Path) -> None:

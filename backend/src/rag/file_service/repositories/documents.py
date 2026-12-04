@@ -16,7 +16,7 @@ from botocore.exceptions import ClientError
 
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
-from rag.contracts.dtos import DocumentStatus
+from rag.contracts.dtos import DocumentStatus, ProcessingStep
 from rag.file_service.models import DocumentRecord
 
 TABLE_PK = "PK"
@@ -60,7 +60,9 @@ def raw_item(record: DocumentRecord) -> dict[str, Any]:
         "status": str(record.status),
         "archived": record.archived,
         "reasonCode": record.reason_code,
-        "currentStep": record.current_step,
+        "currentStep": str(record.current_step) if record.current_step else None,
+        "attempts": record.attempts,
+        "startedAt": to_iso(record.started_at) if record.started_at else None,
         "updatedAt": to_iso(record.updated_at),
         "archivedAt": to_iso(record.archived_at) if record.archived_at else None,
         "uploaderId": record.uploader_id,
@@ -96,7 +98,9 @@ class DocumentsRepository:
             object_key=str(row["objectKey"]),
             archived=bool(row.get("archived", False)),
             reason_code=_optional_str(row.get("reasonCode")),
-            current_step=_optional_str(row.get("currentStep")),
+            current_step=_optional_step(row.get("currentStep")),
+            attempts=int(row.get("attempts", 0)),
+            started_at=(parse_iso(str(row["startedAt"])) if row.get("startedAt") else None),
             archived_at=(parse_iso(str(row["archivedAt"])) if row.get("archivedAt") else None),
         )
 
@@ -350,3 +354,7 @@ def _error_code(exc: ClientError) -> str:
 
 def _optional_str(value: Any) -> str | None:
     return str(value) if value is not None else None
+
+
+def _optional_step(value: Any) -> ProcessingStep | None:
+    return ProcessingStep(str(value)) if value is not None else None

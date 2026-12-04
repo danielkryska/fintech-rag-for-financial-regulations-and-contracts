@@ -25,6 +25,8 @@ def to_document_get(record: DocumentRecord) -> DocumentGet:
         archived=record.archived,
         reasonCode=record.reason_code,
         currentStep=record.current_step,
+        attempts=record.attempts,
+        startedAt=to_iso(record.started_at) if record.started_at else None,
         updatedAt=to_iso(record.updated_at),
         uploaderId=record.uploader_id,
     )
