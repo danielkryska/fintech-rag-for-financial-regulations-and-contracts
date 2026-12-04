@@ -16,12 +16,13 @@ from rag.pii_worker.repositories.queue import ORCHESTRATOR_QUEUE, OrchestratorQu
 class FakeBody:
     def __init__(self, content: bytes) -> None:
         self._content = content
+        self.closed = False
 
     async def read(self) -> bytes:
         return self._content
 
-    async def close(self) -> None:
-        return None
+    def close(self) -> None:
+        self.closed = True
 
 
 class FakeClient:
@@ -40,6 +41,7 @@ class FakeClient:
         self.put_error = put_error
         self.send_error = send_error
         self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.body = FakeBody(get_body or b"")
 
     async def __aenter__(self) -> FakeClient:
         return self
@@ -51,7 +53,7 @@ class FakeClient:
         self.calls.append(("get_object", kwargs))
         if self.get_error is not None:
             raise self.get_error
-        return {"Body": FakeBody(self.get_body or b"")}
+        return {"Body": self.body}
 
     async def head_object(self, **kwargs: Any) -> dict[str, Any]:
         self.calls.append(("head_object", kwargs))
@@ -104,6 +106,16 @@ def test_get_reads_the_object_and_closes_the_body() -> None:
         "Bucket": "rag-temp-chunks",
         "Key": "extract/doc-1/1/chunks.json",
     }
+    assert client.body.closed is True
+
+
+def test_get_completes_when_close_is_synchronous() -> None:
+    client = FakeClient(get_body=b"{}")
+
+    data = asyncio.run(_store(client).get("extract/doc-1/1/chunks.json"))
+
+    assert data == b"{}"
+    assert client.body.closed is True
 
 
 def test_get_missing_object_is_permanent_not_found() -> None:

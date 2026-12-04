@@ -17,12 +17,13 @@ from rag.pdf_worker.repositories.raw_documents import RawDocumentsRepository
 class FakeBody:
     def __init__(self, content: bytes) -> None:
         self._content = content
+        self.closed = False
 
     async def read(self) -> bytes:
         return self._content
 
-    async def close(self) -> None:
-        return None
+    def close(self) -> None:
+        self.closed = True
 
 
 class FakeClient:
@@ -41,6 +42,7 @@ class FakeClient:
         self.put_error = put_error
         self.send_error = send_error
         self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.body = FakeBody(get_body or b"")
 
     async def __aenter__(self) -> FakeClient:
         return self
@@ -52,7 +54,7 @@ class FakeClient:
         self.calls.append(("get_object", kwargs))
         if self.get_error is not None:
             raise self.get_error
-        return {"Body": FakeBody(self.get_body or b"")}
+        return {"Body": self.body}
 
     async def head_object(self, **kwargs: Any) -> dict[str, Any]:
         self.calls.append(("head_object", kwargs))
@@ -113,6 +115,16 @@ def test_raw_get_reads_the_object_and_closes_the_body() -> None:
         "Bucket": "rag-raw-docs",
         "Key": "raw/acme/doc-1/1/policy.pdf",
     }
+    assert client.body.closed is True
+
+
+def test_raw_get_completes_when_close_is_synchronous() -> None:
+    client = FakeClient(get_body=b"%PDF-1.4")
+
+    data = asyncio.run(_raw(client).get("raw/acme/doc-1/1/policy.pdf"))
+
+    assert data == b"%PDF-1.4"
+    assert client.body.closed is True
 
 
 def test_raw_missing_object_is_permanent_not_found() -> None:

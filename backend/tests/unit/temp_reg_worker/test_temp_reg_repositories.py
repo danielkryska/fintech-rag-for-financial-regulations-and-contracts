@@ -28,12 +28,13 @@ from rag.temp_reg_worker.repositories.queue import ORCHESTRATOR_QUEUE, Orchestra
 class FakeBody:
     def __init__(self, content: bytes) -> None:
         self._content = content
+        self.closed = False
 
     async def read(self) -> bytes:
         return self._content
 
-    async def close(self) -> None:
-        return None
+    def close(self) -> None:
+        self.closed = True
 
 
 class FakeClient:
@@ -56,6 +57,7 @@ class FakeClient:
         self.update_error = update_error
         self.put_events_response = put_events_response or {"FailedEntryCount": 0}
         self.calls: list[tuple[str, dict[str, Any]]] = []
+        self.body = FakeBody(get_body or b"")
 
     async def __aenter__(self) -> FakeClient:
         return self
@@ -67,7 +69,7 @@ class FakeClient:
         self.calls.append(("get_object", kwargs))
         if self.get_error is not None:
             raise self.get_error
-        return {"Body": FakeBody(self.get_body or b"")}
+        return {"Body": self.body}
 
     async def head_object(self, **kwargs: Any) -> dict[str, Any]:
         self.calls.append(("head_object", kwargs))
@@ -176,6 +178,16 @@ def test_get_source_reads_the_temporary_bucket() -> None:
         "Bucket": "rag-temp-chunks",
         "Key": "pii/doc-1/1/chunks.json",
     }
+    assert client.body.closed is True
+
+
+def test_get_source_completes_when_close_is_synchronous() -> None:
+    client = FakeClient(get_body=b"chunks")
+
+    data = asyncio.run(_artifacts(client).get_source("pii/doc-1/1/chunks.json"))
+
+    assert data == b"chunks"
+    assert client.body.closed is True
 
 
 def test_get_source_missing_object_is_permanent_not_found() -> None:

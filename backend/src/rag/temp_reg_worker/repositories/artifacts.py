@@ -40,7 +40,7 @@ class ProcessedArtifactRepository:
                 try:
                     data: bytes = await body.read()
                 finally:
-                    await body.close()
+                    body.close()
         except ClientError as exc:
             if _error_code(exc) in _NOT_FOUND_CODES:
                 raise PermanentError(

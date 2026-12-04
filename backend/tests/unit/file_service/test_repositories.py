@@ -48,7 +48,7 @@ class FakeBody:
     async def read(self, size: int) -> bytes:
         return self._chunks.pop(0) if self._chunks else b""
 
-    async def close(self) -> None:
+    def close(self) -> None:
         self.closed = True
 
 
@@ -323,6 +323,21 @@ def test_stream_yields_chunks_and_closes_the_body() -> None:
     assert chunks == [b"abc", b"def"]
     assert body.closed is True
     assert client.calls[0][0] == "get_object"
+
+
+def test_stream_completes_when_close_is_synchronous() -> None:
+    body = FakeBody([b"abc"])
+    client = FakeClient(get_response={"Body": body})
+    raw = RawDocumentsRepository(
+        FakeSession(client),  # type: ignore[arg-type]
+        "rag-raw-docs",
+        max_upload_bytes=52_428_800,
+    )
+
+    chunks = _stream(raw, "raw/acme/doc-1/1/policy.pdf")
+
+    assert chunks == [b"abc"]
+    assert body.closed is True
 
 
 def test_stream_missing_object_is_a_permanent_not_found() -> None:
