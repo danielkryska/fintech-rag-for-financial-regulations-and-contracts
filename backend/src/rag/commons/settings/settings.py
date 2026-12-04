@@ -78,12 +78,15 @@ class Settings(BaseModel):
 
     temp_meta_table: str = "rag-temp-meta"
     temp_chunks_bucket: str = "rag-temp-chunks"
+    processed_bucket: str = "rag-processed"
     quarantine_bucket: str = "rag-quarantine"
     pdf_queue_url: str = ""
     pii_queue_url: str = ""
     temp_reg_queue_url: str = ""
     orchestrator_queue_url: str = ""
     temp_meta_ttl_days: int = DEFAULT_TEMP_META_TTL_DAYS
+    pii_stage: str = "unset"
+    processed_event_bus: str = ""
 
     otlp_endpoint: str | None = None
     otlp_protocol: Literal["grpc", "http"] = "grpc"
@@ -149,6 +152,13 @@ class Settings(BaseModel):
                 return "grpc"
         return value
 
+    @field_validator("pii_stage", mode="before")
+    @classmethod
+    def _normalise_pii_stage(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return value.strip().lower() or "unset"
+        return value
+
     @property
     def jwks_url(self) -> str:
         return self.oidc_jwks_url or (
@@ -162,7 +172,7 @@ class Settings(BaseModel):
         )
 
     @classmethod
-    def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
+    def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:  # noqa: PLR0915
         source = os.environ if environ is None else environ
         values: dict[str, Any] = {}
 
@@ -203,12 +213,15 @@ class Settings(BaseModel):
         put("max_upload_bytes", "MAX_UPLOAD_BYTES")
         put("temp_meta_table", "TEMP_META_TABLE")
         put("temp_chunks_bucket", "TEMP_CHUNKS_BUCKET")
+        put("processed_bucket", "PROCESSED_BUCKET")
         put("quarantine_bucket", "QUARANTINE_BUCKET")
         put("pdf_queue_url", "PDF_QUEUE_URL")
         put("pii_queue_url", "PII_QUEUE_URL")
         put("temp_reg_queue_url", "TEMP_REG_QUEUE_URL")
         put("orchestrator_queue_url", "ORCHESTRATOR_QUEUE_URL")
         put("temp_meta_ttl_days", "TEMP_META_TTL_DAYS")
+        put("pii_stage", "RAG_PII_STAGE")
+        put("processed_event_bus", "PROCESSED_EVENT_BUS")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
         put("otlp_insecure", "OTEL_EXPORTER_OTLP_INSECURE")

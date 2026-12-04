@@ -192,6 +192,26 @@ def test_registration_settings_read_the_orchestrator_queue_url() -> None:
     assert settings.orchestrator_queue_url.endswith("rag-orchestrator.fifo")
 
 
+def test_promotion_settings_read_the_processed_store_and_pii_stage() -> None:
+    settings = Settings.from_env(
+        {
+            "PROCESSED_BUCKET": "rag-processed-local",
+            "RAG_PII_STAGE": " PASSTHROUGH ",
+            "PROCESSED_EVENT_BUS": "rag-events",
+        }
+    )
+
+    assert settings.processed_bucket == "rag-processed-local"
+    assert settings.pii_stage == "passthrough"
+    assert settings.processed_event_bus == "rag-events"
+
+
+def test_the_pii_stage_defaults_to_unset() -> None:
+    settings = Settings.from_env({})
+
+    assert settings.pii_stage == "unset"
+
+
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     reset_settings_cache()
     monkeypatch.setenv("OTEL_SERVICE_NAME", "worker-a")
