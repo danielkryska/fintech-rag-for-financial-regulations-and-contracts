@@ -4,7 +4,7 @@
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" value="&lt;b style=&quot;font-size:18px&quot;&gt;C4 Level 3 - File service / BFF routes (step 1, aws, v1, Draft)&lt;/b&gt;&lt;br&gt;Date: 2026-12-04 · Status: Draft · Realises the file-routes container and the file-registration flow of step1_lvl2_v10 in architecture/c4/; AWS containers from aws_step1_lvl2_v16&lt;br&gt;Requirements: FR-01 (upload/registration only), FR-04, FR-07, FR-09, NFR-03, NFR-06 · ADRs: 0006 lifecycle, 0007 encryption, 0008 private ingress, 0011 permissions, 0016 audit, 0017 observability, 0020 residency, 0021 backup&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Three system bands: Representation (API Gateway REST handler, DTOs, response mapping) → Business logic (dispatch, upload, document, archive, registration, entitlement, validation, search, presign, audit) → Repository (DynamoDB, S3, OpenSearch, audit). The records actor and VPN/WAF ingress are outside the bands; the right panel is an intentional platform annotation, not a fourth band. Backup/SIEM/CDN are target-state and deferred per DECISIONS.md.&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Naming: these AWS-specific drawings follow the repository's step&amp;lt;K&amp;gt;_lvl3_v&amp;lt;N&amp;gt;_&amp;lt;container&amp;gt; convention (exception to the command's lvl3_v&amp;lt;K&amp;gt;_aws_* spelling).&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="title" value="&lt;b style=&quot;font-size:18px&quot;&gt;C4 Level 3 - File service / BFF routes (step 1, aws, v1, Confirmed)&lt;/b&gt;&lt;br&gt;Date: 2026-12-04 · Status: Confirmed · Realises the file-routes container and the file-registration flow of step1_lvl2_v10 in architecture/c4/; AWS containers from aws_step1_lvl2_v16&lt;br&gt;Requirements: FR-01 (upload/registration only), FR-04, FR-07, FR-09, NFR-03, NFR-06 · ADRs: 0006 lifecycle, 0007 encryption, 0008 private ingress, 0011 permissions, 0016 audit, 0017 observability, 0020 residency, 0021 backup&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Three system bands: Representation (API Gateway REST handler, DTOs, response mapping) → Business logic (dispatch, upload, document, archive, registration, entitlement, validation, search, presign, audit) → Repository (DynamoDB, S3, OpenSearch, audit). The records actor and VPN/WAF ingress are outside the bands; the right panel is an intentional platform annotation, not a fourth band. Backup/SIEM/CDN are target-state and deferred per DECISIONS.md.&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Naming: these AWS-specific drawings follow the repository's step&amp;lt;K&amp;gt;_lvl3_v&amp;lt;N&amp;gt;_&amp;lt;container&amp;gt; convention (exception to the command's lvl3_v&amp;lt;K&amp;gt;_aws_* spelling).&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="40" y="10" width="1920" height="110" as="geometry" />
         </mxCell>
         <mxCell id="band-representation" value="&lt;b&gt;Representation (API Gateway REST event handler,&lt;br&gt;DTOs, response mapping)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
@@ -261,11 +261,9 @@
         <mxCell id="e-registration-docs" value="set REGISTERED&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.6000;exitDx=0;exitDy=0;entryX=0.1600;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-registration" target="d-repositories">
           <mxGeometry x="-0.38235" y="0" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="510" y="1280" />
-              <mxPoint x="510" y="1300" />
-              <mxPoint x="760" y="1300" />
-              <mxPoint x="760" y="1820" />
-              <mxPoint x="680" y="1820" />
+              <mxPoint x="450" y="1280" />
+              <mxPoint x="450" y="1555" />
+              <mxPoint x="680" y="1555" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -357,12 +355,12 @@
             <Array as="points" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-registration-raw" value="HeadObject + sha256 verify&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.7333;exitDx=0;exitDy=0;entryX=0.0800;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-registration" target="d-repositories">
+        <mxCell id="e-registration-raw" value="HeadObject + sha256 verify&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.7333;exitDx=0;exitDy=0;entryX=0.1200;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-registration" target="d-repositories">
           <mxGeometry x="0.06579" y="0" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="500" y="1300" />
-              <mxPoint x="500" y="1580" />
-              <mxPoint x="600" y="1580" />
+              <mxPoint x="430" y="1300" />
+              <mxPoint x="430" y="1570" />
+              <mxPoint x="640" y="1570" />
             </Array>
           </mxGeometry>
         </mxCell>
@@ -389,12 +387,12 @@
             <Array as="points" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-registration-search" value="index filename in rag-files&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.8667;exitDx=0;exitDy=0;entryX=0.1200;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-registration" target="d-repositories">
+        <mxCell id="e-registration-search" value="index filename in rag-files&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.8667;exitDx=0;exitDy=0;entryX=0.0800;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-registration" target="d-repositories">
           <mxGeometry x="-0.46154" y="-65" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="480" y="1320" />
-              <mxPoint x="480" y="1560" />
-              <mxPoint x="640" y="1560" />
+              <mxPoint x="410" y="1320" />
+              <mxPoint x="410" y="1585" />
+              <mxPoint x="600" y="1585" />
             </Array>
           </mxGeometry>
         </mxCell>
