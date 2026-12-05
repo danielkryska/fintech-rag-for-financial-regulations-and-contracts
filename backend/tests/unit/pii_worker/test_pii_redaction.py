@@ -256,6 +256,41 @@ def test_an_ambiguous_name_becomes_a_review_placeholder(caplog: pytest.LogCaptur
     assert "in_review=1" in caplog.text
 
 
+def test_a_review_mention_audits_the_same_counts_on_first_run_and_redelivery() -> None:
+    source = pii_chunk_artifact(["Anna Meier"])
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    registry = FakeEntityRegistry(
+        [
+            RegistryEntity("e1", "Person_1", frozenset({"person:ann", "person:mei"})),
+            RegistryEntity("e2", "Person_2", frozenset({"person:ann", "person:mei"})),
+        ]
+    )
+    first_store = FakeArtifactStore({SOURCE_KEY: source})
+    first_audit = FakeAuditRepository()
+
+    asyncio.run(
+        _worker(first_store, ner, registry, FakeQueue(), first_audit).handle_message(
+            message(job_body())
+        )
+    )
+
+    derived_store = FakeArtifactStore(
+        {
+            SOURCE_KEY: source,
+            OUTPUT_KEY: pii_chunk_artifact([_output_text(first_store)]),
+        }
+    )
+    derived_audit = FakeAuditRepository()
+    asyncio.run(
+        _worker(
+            derived_store, FakeNerRepository(), FakeEntityRegistry(), FakeQueue(), derived_audit
+        ).handle_message(message(job_body()))
+    )
+
+    assert first_audit.entries[0].counts == {"inReview": 1, "chunks": 1}
+    assert derived_audit.entries[0].counts == first_audit.entries[0].counts
+
+
 def test_repeating_a_new_name_creates_one_entity_and_one_placeholder() -> None:
     source = pii_chunk_artifact(["Anna Meier", "Anna Meier"])
     store = FakeArtifactStore({SOURCE_KEY: source})

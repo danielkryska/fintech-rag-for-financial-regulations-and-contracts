@@ -128,10 +128,12 @@ class PiiRedactionWorker:
         for group, text in zip(prepared, texts, strict=True):
             replacements: list[tuple[int, int, str]] = []
             for mention in group:
-                replacements.append(
-                    (mention.mention.start, mention.mention.end, placeholders[cursor])
-                )
-                counts[mention.mention.type.value] += 1
+                placeholder = placeholders[cursor]
+                replacements.append((mention.mention.start, mention.mention.end, placeholder))
+                # A review placeholder is counted only in inReview; the derived
+                # redelivery counts work from the same placeholders, so both paths agree.
+                if not placeholder.startswith("<Review_"):
+                    counts[mention.mention.type.value] += 1
                 cursor += 1
             redacted_texts.append(replace_mentions(text, replacements))
         try:
