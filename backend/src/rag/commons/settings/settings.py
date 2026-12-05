@@ -88,6 +88,8 @@ class Settings(BaseModel):
     orchestrator_queue_url: str = ""
     temp_meta_ttl_days: int = DEFAULT_TEMP_META_TTL_DAYS
     pii_stage: str = "unset"
+    pii_map_table: str = "rag-pii-map"
+    pii_key_alias: str = "alias/rag-pii-map"
     ner_url: str = ""
     ner_timeout_seconds: float = DEFAULT_NER_TIMEOUT_SECONDS
     processed_event_bus: str = ""
@@ -230,6 +232,8 @@ class Settings(BaseModel):
         put("orchestrator_queue_url", "ORCHESTRATOR_QUEUE_URL")
         put("temp_meta_ttl_days", "TEMP_META_TTL_DAYS")
         put("pii_stage", "RAG_PII_STAGE")
+        put("pii_map_table", "PII_MAP_TABLE")
+        put("pii_key_alias", "PII_KEY_ALIAS")
         put("ner_url", "NER_URL")
         put("ner_timeout_seconds", "NER_TIMEOUT_SECONDS")
         put("processed_event_bus", "PROCESSED_EVENT_BUS")

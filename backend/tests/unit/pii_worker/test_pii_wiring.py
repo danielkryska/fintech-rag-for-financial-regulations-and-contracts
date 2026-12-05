@@ -35,11 +35,12 @@ def test_build_application_wires_the_redaction_worker() -> None:
     assert isinstance(application.worker, PiiRedactionWorker)
 
 
-def test_redaction_without_a_registry_fails_closed() -> None:
-    with pytest.raises(PermanentError) as caught:
-        build_application(_settings(pii_stage="redact", ner_url="http://ner-service:8000"))
+def test_redaction_defaults_to_the_dynamo_registry() -> None:
+    application = build_application(
+        _settings(pii_stage="redact", ner_url="http://ner-service:8000")
+    )
 
-    assert caught.value.code is ErrorCode.CONFIGURATION
+    assert isinstance(application.worker, PiiRedactionWorker)
 
 
 def test_redaction_without_a_ner_url_fails_closed() -> None:

@@ -14,6 +14,7 @@ from rag.pii_worker.repositories.artifact_store import ArtifactStoreRepository
 from rag.pii_worker.repositories.ner import NerRepository
 from rag.pii_worker.repositories.queue import OrchestratorQueueRepository
 from rag.pii_worker.repositories.registry import EntityRegistryRepository
+from rag.pii_worker.repositories.registry_store import DynamoEntityRegistryRepository
 from rag.pii_worker.uow import PiiWorkerUnitOfWork
 
 REDACT_STAGE = "redact"
@@ -49,18 +50,18 @@ def build_application(
             stage=settings.pii_stage,
         )
     elif settings.pii_stage == REDACT_STAGE:
-        if registry is None:
-            raise PermanentError(
-                ErrorCode.CONFIGURATION,
-                "the entity registry is not configured",
-            )
         if not settings.ner_url:
             raise PermanentError(
                 ErrorCode.CONFIGURATION,
                 "the NER URL is not configured",
             )
+        entity_registry = registry or DynamoEntityRegistryRepository(
+            session,
+            table_name=settings.pii_map_table,
+            key_alias=settings.pii_key_alias,
+        )
         ner = NerRepository(settings.ner_url, timeout_seconds=settings.ner_timeout_seconds)
-        worker = PiiRedactionWorker(store, ner, registry, unit_of_work)
+        worker = PiiRedactionWorker(store, ner, entity_registry, unit_of_work)
     else:
         raise PermanentError(
             ErrorCode.CONFIGURATION,

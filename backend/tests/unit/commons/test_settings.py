@@ -224,6 +224,18 @@ def test_ner_settings_are_read_and_the_timeout_is_capped() -> None:
     assert settings.ner_timeout_seconds == 60.0
 
 
+def test_pii_registry_settings_are_read() -> None:
+    settings = Settings.from_env(
+        {
+            "PII_MAP_TABLE": "rag-pii-map-local",
+            "PII_KEY_ALIAS": "alias/rag-pii-map-local",
+        }
+    )
+
+    assert settings.pii_map_table == "rag-pii-map-local"
+    assert settings.pii_key_alias == "alias/rag-pii-map-local"
+
+
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     reset_settings_cache()
     monkeypatch.setenv("OTEL_SERVICE_NAME", "worker-a")
