@@ -1,0 +1,340 @@
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from typing import Any
+
+import pytest
+from pii_fakes import (
+    FakeArtifactStore,
+    FakeEntityRegistry,
+    FakeNerRepository,
+    FakeQueue,
+    job_body,
+    message,
+    pii_chunk_artifact,
+)
+
+from rag.commons.errors import ErrorCode, PermanentError, TransientError
+from rag.contracts.dtos import ProcessingStep, StepDone
+from rag.pii_worker.business.models import DetectedSpan, EntityType, Layer
+from rag.pii_worker.business.redaction import PiiRedactionWorker
+from rag.pii_worker.repositories.queue import ORCHESTRATOR_QUEUE
+from rag.pii_worker.repositories.registry import NewEntity, RegistryEntity
+from rag.pii_worker.uow import PiiWorkerUnitOfWork
+
+SOURCE_KEY = "extract/doc-1/1/chunks.json"
+OUTPUT_KEY = "pii/doc-1/1/chunks.json"
+
+
+def _worker(
+    store: FakeArtifactStore,
+    ner: FakeNerRepository,
+    registry: FakeEntityRegistry,
+    queue: FakeQueue,
+) -> PiiRedactionWorker:
+    return PiiRedactionWorker(
+        store,
+        ner,
+        registry,
+        lambda: PiiWorkerUnitOfWork(store, queue),
+    )
+
+
+def _ner_span(start: int, end: int, entity_type: EntityType) -> DetectedSpan:
+    return DetectedSpan(start=start, end=end, type=entity_type, score=0.85, layer=Layer.NER)
+
+
+def _step_done(queue: FakeQueue) -> StepDone:
+    assert len(queue.messages) == 1
+    body = queue.messages[0].body
+    assert isinstance(body, StepDone)
+    return body
+
+
+def _output_text(store: FakeArtifactStore, key: str = OUTPUT_KEY) -> str:
+    payload = json.loads(store.puts[key])
+    return payload["chunks"][0]["text"]
+
+
+def test_redaction_replaces_rules_and_names_and_reports_success() -> None:
+    text = "Anna Meier paid CH93 0076 2011 6238 5295 7 on 01.02.1980 (date of birth)."
+    source = pii_chunk_artifact([text])
+    store = FakeArtifactStore({SOURCE_KEY: source})
+    queue = FakeQueue()
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    registry = FakeEntityRegistry(created_placeholders=["Person_1", "Iban_1", "BirthDate_1"])
+    worker = _worker(store, ner, registry, queue)
+
+    asyncio.run(worker.handle_message(message(job_body())))
+
+    assert store.gets == [SOURCE_KEY]
+    assert _output_text(store) == "<Person_1> paid <Iban_1> on <BirthDate_1> (date of birth)."
+    assert registry.create_tenants == ["acme"]
+    assert [entity.type for entity in registry.created] == [
+        EntityType.PERSON,
+        EntityType.IBAN,
+        EntityType.BIRTH_DATE,
+    ]
+    outgoing = queue.messages[0]
+    assert outgoing.queue == ORCHESTRATOR_QUEUE
+    assert outgoing.group_id == "doc-1"
+    assert outgoing.dedup_id == "doc-1:v1:REDACT:attempt:1"
+    assert outgoing.attributes["Authorization"] == "Bearer ingest-token"
+    done = _step_done(queue)
+    assert done.step is ProcessingStep.REDACT
+    assert done.outcome == "succeeded"
+    assert done.reasonCode is None
+    assert done.outputKey == OUTPUT_KEY
+
+
+def test_only_the_chunk_text_changes() -> None:
+    text = "Anna Meier paid CH93 0076 2011 6238 5295 7."
+    source = pii_chunk_artifact([text])
+    store = FakeArtifactStore({SOURCE_KEY: source})
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    registry = FakeEntityRegistry(created_placeholders=["Person_1", "Iban_1"])
+
+    asyncio.run(_worker(store, ner, registry, FakeQueue()).handle_message(message(job_body())))
+
+    original = json.loads(source)
+    redacted = json.loads(store.puts[OUTPUT_KEY])
+    assert {key: redacted[key] for key in redacted if key != "chunks"} == {
+        key: original[key] for key in original if key != "chunks"
+    }
+    original_chunk = original["chunks"][0]
+    redacted_chunk = redacted["chunks"][0]
+    assert redacted_chunk.pop("text") != original_chunk["text"]
+    assert redacted_chunk == {key: value for key, value in original_chunk.items() if key != "text"}
+
+
+def test_the_same_input_produces_the_same_output_bytes() -> None:
+    text = "Anna Meier paid CH93 0076 2011 6238 5295 7."
+    source = pii_chunk_artifact([text])
+
+    outputs: list[bytes] = []
+    for _ in range(2):
+        store = FakeArtifactStore({SOURCE_KEY: source})
+        ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+        registry = FakeEntityRegistry(created_placeholders=["Person_1", "Iban_1"])
+        asyncio.run(_worker(store, ner, registry, FakeQueue()).handle_message(message(job_body())))
+        outputs.append(store.puts[OUTPUT_KEY])
+
+    assert outputs[0] == outputs[1]
+
+
+def test_an_existing_output_makes_a_redelivery_a_no_op() -> None:
+    store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact(["Anna Meier"]), OUTPUT_KEY: b"done"})
+    ner = FakeNerRepository()
+    registry = FakeEntityRegistry()
+    queue = FakeQueue()
+
+    asyncio.run(_worker(store, ner, registry, queue).handle_message(message(job_body())))
+
+    assert store.gets == []
+    assert store.puts == {}
+    assert ner.texts == []
+    assert registry.lookups == []
+    assert _step_done(queue).outcome == "succeeded"
+
+
+def test_a_missing_source_reports_object_missing() -> None:
+    store = FakeArtifactStore()
+    queue = FakeQueue()
+
+    asyncio.run(
+        _worker(store, FakeNerRepository(), FakeEntityRegistry(), queue).handle_message(
+            message(job_body())
+        )
+    )
+
+    assert store.puts == {}
+    assert _step_done(queue).reasonCode == "OBJECT_MISSING"
+
+
+def test_an_invalid_chunk_file_reports_chunks_invalid() -> None:
+    store = FakeArtifactStore({SOURCE_KEY: b"not json"})
+    queue = FakeQueue()
+
+    asyncio.run(
+        _worker(store, FakeNerRepository(), FakeEntityRegistry(), queue).handle_message(
+            message(job_body())
+        )
+    )
+
+    assert store.puts == {}
+    assert _step_done(queue).reasonCode == "CHUNKS_INVALID"
+
+
+def test_a_chunk_file_for_another_tenant_is_invalid() -> None:
+    store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact(["Anna Meier"], tenant="other")})
+    queue = FakeQueue()
+
+    asyncio.run(
+        _worker(store, FakeNerRepository(), FakeEntityRegistry(), queue).handle_message(
+            message(job_body())
+        )
+    )
+
+    assert _step_done(queue).reasonCode == "CHUNKS_INVALID"
+
+
+def test_an_ambiguous_name_becomes_a_review_placeholder(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    source = pii_chunk_artifact(["Anna Meier"])
+    store = FakeArtifactStore({SOURCE_KEY: source})
+    queue = FakeQueue()
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    registry = FakeEntityRegistry(
+        [
+            RegistryEntity("e1", "Person_1", frozenset({"person:ann", "person:mei"})),
+            RegistryEntity("e2", "Person_2", frozenset({"person:ann", "person:mei"})),
+        ]
+    )
+
+    asyncio.run(_worker(store, ner, registry, queue).handle_message(message(job_body())))
+
+    assert _output_text(store) == "<Review_1>"
+    assert registry.created == []
+    assert "in_review=1" in caplog.text
+
+
+def test_repeating_a_new_name_creates_one_entity_and_one_placeholder() -> None:
+    source = pii_chunk_artifact(["Anna Meier", "Anna Meier"])
+    store = FakeArtifactStore({SOURCE_KEY: source})
+    ner = FakeNerRepository(
+        [
+            [_ner_span(0, 10, EntityType.PERSON)],
+            [_ner_span(0, 10, EntityType.PERSON)],
+        ]
+    )
+    registry = FakeEntityRegistry(created_placeholders=["Person_1"])
+
+    asyncio.run(_worker(store, ner, registry, FakeQueue()).handle_message(message(job_body())))
+
+    payload = json.loads(store.puts[OUTPUT_KEY])
+    assert [chunk["text"] for chunk in payload["chunks"]] == ["<Person_1>", "<Person_1>"]
+    assert len(registry.created) == 1
+
+
+def test_a_known_name_reuses_its_registry_placeholder() -> None:
+    source = pii_chunk_artifact(["Anna Meier"])
+    store = FakeArtifactStore({SOURCE_KEY: source})
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    registry = FakeEntityRegistry(
+        [RegistryEntity("e1", "Person_17", frozenset({"person:ann", "person:mei"}))]
+    )
+
+    asyncio.run(_worker(store, ner, registry, FakeQueue()).handle_message(message(job_body())))
+
+    assert _output_text(store) == "<Person_17>"
+    assert registry.created == []
+
+
+def test_a_ner_failure_is_transient_and_writes_nothing() -> None:
+    store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact(["Anna Meier"])})
+    queue = FakeQueue()
+    ner = FakeNerRepository(error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "ner down"))
+
+    with pytest.raises(TransientError):
+        asyncio.run(
+            _worker(store, ner, FakeEntityRegistry(), queue).handle_message(message(job_body()))
+        )
+
+    assert store.puts == {}
+    assert queue.messages == []
+
+
+def test_a_registry_failure_is_transient_and_writes_nothing() -> None:
+    store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact(["Anna Meier"])})
+    queue = FakeQueue()
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    registry = FakeEntityRegistry(
+        lookup_error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "registry down")
+    )
+
+    with pytest.raises(TransientError):
+        asyncio.run(_worker(store, ner, registry, queue).handle_message(message(job_body())))
+
+    assert store.puts == {}
+    assert queue.messages == []
+
+
+def test_a_registry_inconsistent_result_is_transient() -> None:
+    class ShortRegistry(FakeEntityRegistry):
+        async def find_or_create(
+            self,
+            tenant: str,
+            entities: Any,
+        ) -> list[RegistryEntity]:
+            return []
+
+    store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact(["Anna Meier"])})
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+
+    with pytest.raises(TransientError):
+        asyncio.run(
+            _worker(store, ner, ShortRegistry(), FakeQueue()).handle_message(message(job_body()))
+        )
+
+
+def test_a_non_redaction_job_is_rejected() -> None:
+    worker = _worker(
+        FakeArtifactStore(),
+        FakeNerRepository(),
+        FakeEntityRegistry(),
+        FakeQueue(),
+    )
+
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(worker.handle_message(message(job_body(step="EXTRACT"))))
+
+    assert caught.value.code is ErrorCode.VALIDATION_FAILED
+
+
+def test_no_detected_value_reaches_the_log(caplog: pytest.LogCaptureFixture) -> None:
+    caplog.set_level(logging.DEBUG)
+    seeded = "Anna Meier paid CH93 0076 2011 6238 5295 7 on 01.02.1980 (date of birth)."
+    store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact([seeded])})
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    registry = FakeEntityRegistry(created_placeholders=["Person_1", "Iban_1", "BirthDate_1"])
+
+    asyncio.run(_worker(store, ner, registry, FakeQueue()).handle_message(message(job_body())))
+
+    assert "Anna Meier" not in caplog.text
+    assert "CH93" not in caplog.text
+    assert "01.02.1980" not in caplog.text
+
+
+def test_new_entity_carries_only_the_type_value_and_keys() -> None:
+    source = pii_chunk_artifact(["Anna Meier"])
+    store = FakeArtifactStore({SOURCE_KEY: source})
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    registry = FakeEntityRegistry(created_placeholders=["Person_1"])
+
+    asyncio.run(_worker(store, ner, registry, FakeQueue()).handle_message(message(job_body())))
+
+    assert registry.created == [
+        NewEntity(
+            type=EntityType.PERSON,
+            value="Anna Meier",
+            keys=frozenset({"person:ann", "person:mei"}),
+        )
+    ]
+
+
+def test_duplicate_registry_candidates_do_not_create_a_false_tie() -> None:
+    source = pii_chunk_artifact(["Anna Meier"])
+    store = FakeArtifactStore({SOURCE_KEY: source})
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    candidate = RegistryEntity(
+        "e1",
+        "Person_1",
+        frozenset({"person:ann", "person:mei"}),
+    )
+    registry = FakeEntityRegistry([candidate, candidate])
+
+    asyncio.run(_worker(store, ner, registry, FakeQueue()).handle_message(message(job_body())))
+
+    assert _output_text(store) == "<Person_1>"

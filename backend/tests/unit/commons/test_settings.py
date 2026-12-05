@@ -212,6 +212,18 @@ def test_the_pii_stage_defaults_to_unset() -> None:
     assert settings.pii_stage == "unset"
 
 
+def test_ner_settings_are_read_and_the_timeout_is_capped() -> None:
+    settings = Settings.from_env(
+        {
+            "NER_URL": "http://ner-service:8000",
+            "NER_TIMEOUT_SECONDS": "999",
+        }
+    )
+
+    assert settings.ner_url == "http://ner-service:8000"
+    assert settings.ner_timeout_seconds == 60.0
+
+
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     reset_settings_cache()
     monkeypatch.setenv("OTEL_SERVICE_NAME", "worker-a")

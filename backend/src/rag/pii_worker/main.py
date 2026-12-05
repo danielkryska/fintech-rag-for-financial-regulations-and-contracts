@@ -1,4 +1,4 @@
-"""Representation: the Lambda entry point for the temporary PII pass-through.
+"""Representation: the Lambda entry point for the PII redaction worker.
 
 The worker consumes the ``rag-pii.fifo`` SQS batch. One message is one unit of
 work; a transient failure is reported as a batch item failure so SQS redelivers
@@ -49,7 +49,7 @@ def lambda_handler(event: Any, context: Any) -> dict[str, Any]:
 
 async def _handle(event: Any, application: Application) -> dict[str, Any]:
     if not _is_sqs_event(event):
-        logger.info("pii_worker outcome=ignored stage=pii_passthrough")
+        logger.info("pii_worker outcome=ignored stage=pii")
         return {}
     failures: list[dict[str, str]] = []
     for record in event["Records"]:
@@ -95,9 +95,9 @@ def _message_log_fields(message: IncomingMessage) -> dict[str, Any]:
     try:
         job = message.parse_body(ProcessingJob)
     except Exception:  # metadata logging must never change the message outcome
-        return document_log_fields(stage="pii_passthrough")
+        return document_log_fields(stage="pii")
     return document_log_fields(
-        stage="pii_passthrough",
+        stage="pii",
         doc_id=job.docId,
         tenant=job.tenant,
     )

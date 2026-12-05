@@ -25,6 +25,8 @@ MAX_UPLOAD_URL_TTL_SECONDS = 900
 MAX_UPLOAD_BYTES = 52_428_800
 DEFAULT_TEMP_META_TTL_DAYS = 7
 MAX_TEMP_META_TTL_DAYS = 30
+DEFAULT_NER_TIMEOUT_SECONDS = 10.0
+MAX_NER_TIMEOUT_SECONDS = 60.0
 
 
 def _env(
@@ -86,6 +88,8 @@ class Settings(BaseModel):
     orchestrator_queue_url: str = ""
     temp_meta_ttl_days: int = DEFAULT_TEMP_META_TTL_DAYS
     pii_stage: str = "unset"
+    ner_url: str = ""
+    ner_timeout_seconds: float = DEFAULT_NER_TIMEOUT_SECONDS
     processed_event_bus: str = ""
 
     otlp_endpoint: str | None = None
@@ -140,6 +144,11 @@ class Settings(BaseModel):
     @classmethod
     def _cap_temp_meta_ttl(cls, value: int) -> int:
         return min(max(value, 1), MAX_TEMP_META_TTL_DAYS)
+
+    @field_validator("ner_timeout_seconds")
+    @classmethod
+    def _cap_ner_timeout(cls, value: float) -> float:
+        return min(max(value, 0.1), MAX_NER_TIMEOUT_SECONDS)
 
     @field_validator("otlp_protocol", mode="before")
     @classmethod
@@ -221,6 +230,8 @@ class Settings(BaseModel):
         put("orchestrator_queue_url", "ORCHESTRATOR_QUEUE_URL")
         put("temp_meta_ttl_days", "TEMP_META_TTL_DAYS")
         put("pii_stage", "RAG_PII_STAGE")
+        put("ner_url", "NER_URL")
+        put("ner_timeout_seconds", "NER_TIMEOUT_SECONDS")
         put("processed_event_bus", "PROCESSED_EVENT_BUS")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
