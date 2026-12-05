@@ -1,8 +1,8 @@
 """Entity-registry boundary for the redaction worker.
 
-Step 3 provides the DynamoDB implementation: encrypted values, the per-tenant
-stem index, and placeholder allocation. The worker depends only on these two
-calls so the redaction logic is complete and testable before persistence lands.
+The concrete store is ``DynamoEntityRegistryRepository``: encrypted values, the
+per-tenant typed-key index, and placeholder allocation. The service depends only
+on these two calls so the registry can be faked in unit tests.
 """
 
 from __future__ import annotations

@@ -1,8 +1,8 @@
 """S3 access to the temporary chunk bucket's extract and pii prefixes.
 
-The pass-through stage reads ``extract/<docId>/<version>/chunks.json`` and
-writes the same bytes to ``pii/<docId>/<version>/chunks.json``. Overwriting the
-same key with the same body makes a redelivery a no-op.
+The redaction worker reads ``extract/<docId>/<version>/chunks.json``, rewrites
+only the chunk text, and writes ``pii/<docId>/<version>/chunks.json``.
+Overwriting the same key with the same body makes a redelivery a no-op.
 """
 
 from __future__ import annotations

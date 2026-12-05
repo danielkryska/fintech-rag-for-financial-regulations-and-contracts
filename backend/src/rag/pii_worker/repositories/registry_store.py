@@ -28,7 +28,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from rag.commons.aws import AwsSessionFactory
-from rag.commons.errors import ErrorCode, PermanentError, TransientError
+from rag.commons.errors import AppError, ErrorCode, PermanentError, TransientError
 from rag.pii_worker.business.models import EntityType
 from rag.pii_worker.repositories.registry import NewEntity, RegistryEntity
 
@@ -395,7 +395,7 @@ class DynamoEntityRegistryRepository:
                 EncryptionContext=encryption_context(tenant),
             )
         except ClientError as exc:
-            raise _key_unavailable(exc) from exc
+            raise _key_error(exc) from exc
         try:
             data_key = response["Plaintext"]
             wrapped_key = response["CiphertextBlob"]
@@ -423,7 +423,7 @@ class DynamoEntityRegistryRepository:
                 EncryptionContext=encryption_context(tenant),
             )
         except ClientError as exc:
-            raise _key_unavailable(exc) from exc
+            raise _key_error(exc) from exc
         try:
             data_key = response["Plaintext"]
             plaintext = AESGCM(data_key).decrypt(
@@ -457,6 +457,22 @@ def _error_code(exc: ClientError) -> str:
     response = exc.response
     error = response.get("Error", {}) if isinstance(response, dict) else {}
     return str(error.get("Code", ""))
+
+
+_PERMANENT_KEY_ERRORS: dict[str, ErrorCode] = {
+    "InvalidCiphertextException": ErrorCode.VALIDATION_FAILED,
+    "IncorrectKeyException": ErrorCode.VALIDATION_FAILED,
+    "IncorrectKeyMaterialException": ErrorCode.VALIDATION_FAILED,
+    "KMSInvalidStateException": ErrorCode.VALIDATION_FAILED,
+    "AccessDeniedException": ErrorCode.FORBIDDEN,
+}
+
+
+def _key_error(exc: ClientError) -> AppError:
+    code = _PERMANENT_KEY_ERRORS.get(_error_code(exc))
+    if code is not None:
+        return PermanentError(code, "the PII key cannot be used", cause=exc)
+    return _key_unavailable(exc)
 
 
 def _registry_unavailable(cause: BaseException | None = None) -> TransientError:

@@ -10,6 +10,7 @@ from rag.commons.messaging import IncomingMessage
 from rag.commons.settings import Settings
 from rag.pii_worker.business.redaction import PiiRedactionWorker
 from rag.pii_worker.repositories.artifact_store import ArtifactStoreRepository
+from rag.pii_worker.repositories.audit import PiiAuditRepository
 from rag.pii_worker.repositories.ner import NerRepository
 from rag.pii_worker.repositories.queue import OrchestratorQueueRepository
 from rag.pii_worker.repositories.registry import EntityRegistryRepository
@@ -36,9 +37,10 @@ def build_application(
     session = AwsSessionFactory(settings)
     store = ArtifactStoreRepository(session, settings.temp_chunks_bucket)
     queue = OrchestratorQueueRepository(session, settings.orchestrator_queue_url)
+    audit = PiiAuditRepository(session, settings.audit_bucket)
 
     def unit_of_work() -> PiiWorkerUnitOfWork:
-        return PiiWorkerUnitOfWork(store, queue)
+        return PiiWorkerUnitOfWork(store, queue, audit)
 
     if not settings.ner_url:
         raise PermanentError(

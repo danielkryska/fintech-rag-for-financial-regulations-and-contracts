@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from pii_fakes import (
     FakeArtifactStore,
+    FakeAuditRepository,
     FakeEntityRegistry,
     FakeNerRepository,
     FakeQueue,
@@ -33,12 +34,14 @@ def _worker(
     ner: FakeNerRepository,
     registry: FakeEntityRegistry,
     queue: FakeQueue,
+    audit: FakeAuditRepository | None = None,
 ) -> PiiRedactionWorker:
+    audit_repository = audit or FakeAuditRepository()
     return PiiRedactionWorker(
         store,
         ner,
         registry,
-        lambda: PiiWorkerUnitOfWork(store, queue),
+        lambda: PiiWorkerUnitOfWork(store, queue, audit_repository),
     )
 
 
@@ -128,19 +131,68 @@ def test_worker_output_bytes_are_identical_for_the_same_input() -> None:
     assert b"CH93" not in outputs[0]
 
 
-def test_an_existing_output_makes_a_redelivery_a_no_op() -> None:
-    store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact(["Anna Meier"]), OUTPUT_KEY: b"done"})
+def test_an_existing_output_makes_a_redelivery_a_no_op_with_a_derived_audit() -> None:
+    store = FakeArtifactStore(
+        {
+            SOURCE_KEY: pii_chunk_artifact(["Anna Meier"]),
+            OUTPUT_KEY: pii_chunk_artifact(["<Person_1> and <Review_1>"]),
+        }
+    )
     ner = FakeNerRepository()
     registry = FakeEntityRegistry()
     queue = FakeQueue()
+    audit = FakeAuditRepository()
 
-    asyncio.run(_worker(store, ner, registry, queue).handle_message(message(job_body())))
+    asyncio.run(_worker(store, ner, registry, queue, audit).handle_message(message(job_body())))
 
-    assert store.gets == []
+    assert store.gets == [OUTPUT_KEY]
     assert store.puts == {}
     assert ner.texts == []
     assert registry.lookups == []
+    assert audit.entries[0].counts == {"Person": 1, "inReview": 1, "chunks": 1}
     assert _step_done(queue).outcome == "succeeded"
+
+
+def test_redaction_writes_a_counts_only_audit_entry() -> None:
+    text = "Anna Meier paid CH93 0076 2011 6238 5295 7 on 01.02.1980 (date of birth)."
+    store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact([text])})
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    registry = FakeEntityRegistry(created_placeholders=["Person_1", "Iban_1", "BirthDate_1"])
+    audit = FakeAuditRepository()
+
+    asyncio.run(
+        _worker(store, ner, registry, FakeQueue(), audit).handle_message(message(job_body()))
+    )
+
+    assert len(audit.entries) == 1
+    entry = audit.entries[0]
+    assert entry.stage == "redaction"
+    assert entry.doc_id == "doc-1"
+    assert entry.doc_version == 1
+    assert entry.counts == {"Person": 1, "Iban": 1, "BirthDate": 1, "inReview": 0, "chunks": 1}
+    serialized = entry.model_dump_json(by_alias=True)
+    assert "Anna Meier" not in serialized
+    assert "CH93" not in serialized
+    assert "01.02.1980" not in serialized
+
+
+def test_an_audit_failure_is_transient_and_sends_no_message() -> None:
+    store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact(["Anna Meier"])})
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    audit = FakeAuditRepository(
+        write_error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "audit down")
+    )
+    queue = FakeQueue()
+
+    with pytest.raises(TransientError):
+        asyncio.run(
+            _worker(store, ner, FakeEntityRegistry(), queue, audit).handle_message(
+                message(job_body())
+            )
+        )
+
+    assert OUTPUT_KEY in store.puts
+    assert queue.messages == []
 
 
 def test_a_missing_source_reports_object_missing() -> None:

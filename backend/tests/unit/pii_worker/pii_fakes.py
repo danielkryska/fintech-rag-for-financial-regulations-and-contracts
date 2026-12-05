@@ -5,8 +5,10 @@ from typing import Any
 
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.messaging import IncomingMessage
+from rag.commons.uow import AuditEntry
 from rag.pii_worker.business.models import DetectedSpan
 from rag.pii_worker.repositories.artifact_store import ArtifactStoreRepository
+from rag.pii_worker.repositories.audit import PiiAuditRepository
 from rag.pii_worker.repositories.ner import NerRepository
 from rag.pii_worker.repositories.queue import OrchestratorQueueRepository
 from rag.pii_worker.repositories.registry import NewEntity, RegistryEntity
@@ -53,6 +55,17 @@ class FakeQueue(OrchestratorQueueRepository):
         if self.send_error is not None:
             raise self.send_error
         self.messages.append(message)
+
+
+class FakeAuditRepository(PiiAuditRepository):
+    def __init__(self, *, write_error: Exception | None = None) -> None:
+        self.entries: list[AuditEntry] = []
+        self.write_error = write_error
+
+    async def write(self, entry: AuditEntry) -> None:
+        if self.write_error is not None:
+            raise self.write_error
+        self.entries.append(entry)
 
 
 def chunk_artifact() -> bytes:

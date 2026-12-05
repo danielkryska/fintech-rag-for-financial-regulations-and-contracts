@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -43,9 +42,3 @@ class Mention:
     text: str
     score: float
     layer: Layer
-
-
-@dataclass(frozen=True, slots=True)
-class RedactionResult:
-    counts: Mapping[str, int]
-    in_review: int

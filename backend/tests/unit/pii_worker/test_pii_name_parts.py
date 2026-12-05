@@ -20,6 +20,14 @@ def test_inflected_polish_name_parts_share_a_stem() -> None:
     assert name_stems("Kowalski") == name_stems("Kowalskiego") == ("kowal",)
 
 
+def test_polish_plural_genitive_shares_a_stem() -> None:
+    assert name_stems("Kowalów") == name_stems("Kowalski") == ("kowal",)
+
+
+def test_french_plural_shares_a_stem() -> None:
+    assert name_stems("Molières") == name_stems("Molière") == ("mol",)
+
+
 def test_german_and_french_inflections_share_a_stem() -> None:
     assert name_stems("Meier") == name_stems("Meiers")
     assert name_stems("Marie") == name_stems("Maria")
@@ -52,7 +60,7 @@ def test_stem_token_is_idempotent(value: str) -> None:
 
 @pytest.mark.parametrize(
     "value",
-    ["000AYYYY", "Meier", "Kowalskiego", "Müller", "Rossi", "Warszawie"],
+    ["000AYYYY", "Meier", "Kowalskiego", "Kowalów", "Molières", "Müller", "Rossi", "Warszawie"],
 )
 def test_stem_token_is_a_fixed_point(value: str) -> None:
     stem = stem_token(normalize(value))

@@ -44,7 +44,7 @@ _INFLECTION_ENDINGS: tuple[str, ...] = tuple(
             "dzki",
             "ach",
             "ami",
-            "ów",
+            "ow",
             "om",
             "em",
             "ie",
@@ -66,7 +66,7 @@ _INFLECTION_ENDINGS: tuple[str, ...] = tuple(
             "eaux",
             "aux",
             "oux",
-            "ères",
+            "eres",
             # Italian
             "mente",
             "zioni",

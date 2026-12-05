@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.commons.messaging import IncomingMessage
+from rag.commons.uow import AuditEntry
 from rag.contracts.dtos import ProcessingJob, ProcessingStep
 from rag.pii_worker.business.chunk_file import (
     ChunkFileInvalid,
@@ -37,6 +40,9 @@ from rag.pii_worker.repositories.registry import (
 from rag.pii_worker.uow import Artifact, PiiWorkerUnitOfWork
 
 logger = logging.getLogger(__name__)
+
+AUDIT_STAGE = "redaction"
+_PLACEHOLDER = re.compile(r"<([A-Za-z]+)_\d+>")
 
 UnitOfWorkFactory = Callable[[], PiiWorkerUnitOfWork]
 
@@ -80,6 +86,8 @@ class PiiRedactionWorker:
     ) -> None:
         output_key = pii_object_key(job.docId, job.version)
         if await self._store.exists(output_key):
+            existing_counts = await self._existing_counts(output_key)
+            unit_of_work.add_audit(_audit_entry(job, existing_counts))
             emit_step_done(job, "succeeded", None, output_key, message, unit_of_work)
             return
         try:
@@ -138,8 +146,19 @@ class PiiRedactionWorker:
             in_review,
             len(redacted_texts),
         )
+        audit_counts = dict(counts)
+        audit_counts["inReview"] = in_review
+        audit_counts["chunks"] = len(redacted_texts)
+        unit_of_work.add_audit(_audit_entry(job, audit_counts))
         unit_of_work.stage_artifact(Artifact(key=output_key, body=output))
         emit_step_done(job, "succeeded", None, output_key, message, unit_of_work)
+
+    async def _existing_counts(self, output_key: str) -> dict[str, int]:
+        try:
+            data = await self._store.get(output_key)
+        except PermanentError:
+            return {}
+        return _placeholder_counts(data)
 
     async def _resolve(
         self,
@@ -200,6 +219,37 @@ class PiiRedactionWorker:
 
 def _prepare(mention: Mention) -> _PreparedMention:
     return _PreparedMention(mention=mention, keys=mention_keys(mention))
+
+
+def _audit_entry(job: ProcessingJob, counts: dict[str, int]) -> AuditEntry:
+    return AuditEntry(
+        tenant=job.tenant,
+        stage=AUDIT_STAGE,
+        outcome="ok",
+        doc_id=job.docId,
+        doc_version=job.version,
+        counts=dict(sorted(counts.items())),
+    )
+
+
+def _placeholder_counts(data: bytes) -> dict[str, int]:
+    try:
+        payload = json.loads(data)
+    except ValueError:
+        return {}
+    chunks = payload.get("chunks") if isinstance(payload, dict) else None
+    if not isinstance(chunks, list):
+        return {}
+    counts: Counter[str] = Counter()
+    for chunk in chunks:
+        text = chunk.get("text") if isinstance(chunk, dict) else None
+        if not isinstance(text, str):
+            continue
+        for match in _PLACEHOLDER.finditer(text):
+            counts[match.group(1)] += 1
+    counts["inReview"] = counts.pop("Review", 0)
+    counts["chunks"] = len(chunks)
+    return dict(counts)
 
 
 def _unique_candidates(

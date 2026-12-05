@@ -161,6 +161,78 @@ def _wait(
         raise AssertionError(f"{exc} (waited {elapsed:.1f}s)") from exc
 
 
+def _assert_processing_complete(
+    stack: Stack,
+    doc_id: str,
+    document: dict[str, Any],
+) -> None:
+    record = _wait_for_processing_record(stack, doc_id, int(document["version"]))
+    assert record is not None
+    assert record.status is FileStatus.PROCESSED
+    assert ProcessingStep.REDACT in record.completed_steps
+    assert ProcessingStep.PROMOTE in record.completed_steps
+
+    audit_key = f"audit/acme/redaction/{doc_id}-v{int(document['version'])}.json"
+    audit = json.loads(stack.read_object(stack.settings.audit_bucket, audit_key).decode("utf-8"))
+    assert audit["stage"] == "redaction"
+    assert audit["docId"] == doc_id
+    assert audit["docVersion"] == int(document["version"])
+    assert audit["counts"]["inReview"] == 0
+    assert audit["counts"]["Person"] > 0
+    serialized_audit = json.dumps(audit, ensure_ascii=False)
+    for raw in SEEDED_VALUES:
+        assert raw not in serialized_audit, raw
+
+
+def _assert_processed_chunks(
+    stack: Stack,
+    doc_id: str,
+    document: dict[str, Any],
+) -> None:
+    processed_key = f"processed/{document['tenant']}/{doc_id}/v{document['version']}/chunks.json"
+    chunk_text = stack.read_object(stack.settings.processed_bucket, processed_key).decode("utf-8")
+    for raw in SEEDED_VALUES:
+        assert raw not in chunk_text, raw
+    for entity_type in SEEDED_PLACEHOLDER_TYPES:
+        assert re.search(rf"<{entity_type}_\d+>", chunk_text), entity_type
+
+
+def _assert_encrypted_registry(stack: Stack, document: dict[str, Any]) -> None:
+    items = stack.scan_pii_items()
+    serialized_items = json.dumps(items, ensure_ascii=False)
+    for raw in SEEDED_VALUES:
+        assert raw not in serialized_items, raw
+    entity_items = [
+        item for item in items if str(item.get("SK", {}).get("S", "")).startswith("ENTITY#")
+    ]
+    assert entity_items
+    repository = stack.pii_registry()
+    plaintexts: set[str] = set()
+    for item in entity_items:
+        entity_id = str(_row(item)["entityId"])
+        plaintext = asyncio.run(repository.get_plaintext(str(document["tenant"]), entity_id))
+        if plaintext is not None:
+            plaintexts.add(plaintext)
+    for name in SEEDED_NAMES:
+        assert any(name in plaintext for plaintext in plaintexts), name
+    for exact in (
+        SEEDED_IBAN,
+        SEEDED_AHV,
+        *SEEDED_EMAILS,
+        *SEEDED_PHONES,
+        SEEDED_BIRTH_DATE,
+    ):
+        assert exact in plaintexts, exact
+
+
+def _assert_no_pii_in_logs(stack: Stack, doc_id: str, started_ms: int) -> None:
+    log_messages = _pii_log_messages(stack, doc_id, started_ms)
+    assert log_messages
+    assert any("redaction_counts" in message for message in log_messages)
+    for raw in SEEDED_VALUES:
+        assert all(raw not in message for message in log_messages), raw
+
+
 def test_pii_pdf_reaches_processed_with_placeholders_and_an_encrypted_registry(
     stack: Stack,
 ) -> None:
@@ -177,55 +249,10 @@ def test_pii_pdf_reaches_processed_with_placeholders_and_an_encrypted_registry(
         assert document["reasonCode"] is None
         assert document["currentStep"] is None
         assert document["attempts"] >= 1
-
-        record = _wait_for_processing_record(stack, doc_id, int(document["version"]))
-        assert record is not None
-        assert record.status is FileStatus.PROCESSED
-        assert ProcessingStep.REDACT in record.completed_steps
-        assert ProcessingStep.PROMOTE in record.completed_steps
-
-        processed_key = (
-            f"processed/{document['tenant']}/{doc_id}/v{document['version']}/chunks.json"
-        )
-        chunk_text = stack.read_object(stack.settings.processed_bucket, processed_key).decode(
-            "utf-8"
-        )
-        for raw in SEEDED_VALUES:
-            assert raw not in chunk_text, raw
-        for entity_type in SEEDED_PLACEHOLDER_TYPES:
-            assert re.search(rf"<{entity_type}_\d+>", chunk_text), entity_type
-
-        items = stack.scan_pii_items()
-        serialized_items = json.dumps(items, ensure_ascii=False)
-        for raw in SEEDED_VALUES:
-            assert raw not in serialized_items, raw
-        entity_items = [
-            item for item in items if str(item.get("SK", {}).get("S", "")).startswith("ENTITY#")
-        ]
-        assert entity_items
-        repository = stack.pii_registry()
-        plaintexts: set[str] = set()
-        for item in entity_items:
-            entity_id = str(_row(item)["entityId"])
-            plaintext = asyncio.run(repository.get_plaintext(str(document["tenant"]), entity_id))
-            if plaintext is not None:
-                plaintexts.add(plaintext)
-        for name in SEEDED_NAMES:
-            assert any(name in plaintext for plaintext in plaintexts), name
-        for exact in (
-            SEEDED_IBAN,
-            SEEDED_AHV,
-            *SEEDED_EMAILS,
-            *SEEDED_PHONES,
-            SEEDED_BIRTH_DATE,
-        ):
-            assert exact in plaintexts, exact
-
-        log_messages = _pii_log_messages(stack, doc_id, started_ms)
-        assert log_messages
-        assert any("redaction_counts" in message for message in log_messages)
-        for raw in SEEDED_VALUES:
-            assert all(raw not in message for message in log_messages), raw
+        _assert_processing_complete(stack, doc_id, document)
+        _assert_processed_chunks(stack, doc_id, document)
+        _assert_encrypted_registry(stack, document)
+        _assert_no_pii_in_logs(stack, doc_id, started_ms)
         print(f"\ntime-to-PROCESSED={elapsed:.1f}s", flush=True)
     finally:
         if doc_id is not None:

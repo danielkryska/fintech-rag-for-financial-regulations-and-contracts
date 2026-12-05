@@ -442,3 +442,54 @@ def test_a_placeholder_points_back_to_its_entity() -> None:
         == result.entity_id
     )
     assert asyncio.run(repository.get_entity_id_for_placeholder("other", "Person_1")) is None
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "InvalidCiphertextException",
+        "IncorrectKeyException",
+        "IncorrectKeyMaterialException",
+        "KMSInvalidStateException",
+    ],
+)
+def test_invalid_key_errors_are_permanent(code: str) -> None:
+    kms = FakeKmsClient(error=_client_error(code, 400))
+    repository = _repository(FakeSession(FakeDynamoClient(), kms))
+
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(repository.find_or_create("acme", [_person("Anna Meier")]))
+
+    assert caught.value.code is ErrorCode.VALIDATION_FAILED
+
+
+def test_key_access_denied_is_permanent_forbidden() -> None:
+    kms = FakeKmsClient(error=_client_error("AccessDeniedException", 403))
+    repository = _repository(FakeSession(FakeDynamoClient(), kms))
+
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(repository.find_or_create("acme", [_person("Anna Meier")]))
+
+    assert caught.value.code is ErrorCode.FORBIDDEN
+
+
+def test_kms_throttling_stays_transient() -> None:
+    kms = FakeKmsClient(error=_client_error("ThrottlingException", 400))
+    repository = _repository(FakeSession(FakeDynamoClient(), kms))
+
+    with pytest.raises(TransientError) as caught:
+        asyncio.run(repository.find_or_create("acme", [_person("Anna Meier")]))
+
+    assert caught.value.code is ErrorCode.DEPENDENCY_UNAVAILABLE
+
+
+def test_a_bad_ciphertext_on_rehydration_is_permanent() -> None:
+    kms = FakeKmsClient()
+    repository = _repository(FakeSession(FakeDynamoClient(), kms))
+    result = asyncio.run(repository.find_or_create("acme", [_person("Anna Meier")]))[0]
+    kms.error = _client_error("InvalidCiphertextException", 400)
+
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(repository.get_plaintext("acme", result.entity_id))
+
+    assert caught.value.code is ErrorCode.VALIDATION_FAILED
