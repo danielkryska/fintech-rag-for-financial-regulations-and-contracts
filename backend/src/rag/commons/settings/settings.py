@@ -87,7 +87,6 @@ class Settings(BaseModel):
     temp_reg_queue_url: str = ""
     orchestrator_queue_url: str = ""
     temp_meta_ttl_days: int = DEFAULT_TEMP_META_TTL_DAYS
-    pii_stage: str = "unset"
     pii_map_table: str = "rag-pii-map"
     pii_key_alias: str = "alias/rag-pii-map"
     ner_url: str = ""
@@ -163,13 +162,6 @@ class Settings(BaseModel):
                 return "grpc"
         return value
 
-    @field_validator("pii_stage", mode="before")
-    @classmethod
-    def _normalise_pii_stage(cls, value: Any) -> Any:
-        if isinstance(value, str):
-            return value.strip().lower() or "unset"
-        return value
-
     @property
     def jwks_url(self) -> str:
         return self.oidc_jwks_url or (
@@ -231,7 +223,6 @@ class Settings(BaseModel):
         put("temp_reg_queue_url", "TEMP_REG_QUEUE_URL")
         put("orchestrator_queue_url", "ORCHESTRATOR_QUEUE_URL")
         put("temp_meta_ttl_days", "TEMP_META_TTL_DAYS")
-        put("pii_stage", "RAG_PII_STAGE")
         put("pii_map_table", "PII_MAP_TABLE")
         put("pii_key_alias", "PII_KEY_ALIAS")
         put("ner_url", "NER_URL")
