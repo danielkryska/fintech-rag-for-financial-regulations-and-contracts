@@ -173,7 +173,8 @@ local/
   ner-service/  Dockerfile  app.py  requirements.txt
   otel/collector.yaml  prometheus/prometheus.yml  grafana/dashboards/  grafana/provisioning/
 docs/
-  v1-scope.md  runbooks/local.md
+  v1-scope.md  runbooks/evaluation.md
+LOCAL_RUNBOOK.md
 .github/workflows/ci.yml
 Makefile
 
