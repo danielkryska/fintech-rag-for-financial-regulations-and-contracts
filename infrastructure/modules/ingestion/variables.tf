@@ -21,8 +21,64 @@ variable "aws_region" {
 }
 
 variable "kms_key_arn" {
-  description = "Shared KMS key for S3, DynamoDB, SQS, and logs."
+  description = "Shared KMS key for S3, DynamoDB, SQS, ECR, and logs."
   type        = string
+}
+
+variable "pii_kms_key_arn" {
+  description = "Dedicated KMS key for the PII entity registry."
+  type        = string
+}
+
+variable "pii_key_alias" {
+  description = "KMS alias the PII worker uses to wrap registry data keys."
+  type        = string
+}
+
+variable "ecs_cluster_arn" {
+  description = "Shared ECS cluster ARN for the PII redaction worker."
+  type        = string
+}
+
+variable "ecs_subnet_ids" {
+  description = "Application subnet ids for the PII redaction Fargate task."
+  type        = list(string)
+}
+
+variable "emulator" {
+  description = "Run against MiniStack; disables the SageMaker NER endpoint."
+  type        = bool
+  default     = true
+}
+
+variable "ner_url" {
+  description = "Base URL of the NER provider the PII worker calls."
+  type        = string
+  default     = "http://ner-service:8000"
+}
+
+variable "ner_timeout_seconds" {
+  description = "HTTP timeout for one NER request."
+  type        = number
+  default     = 10
+}
+
+variable "ner_model_image_uri" {
+  description = "SageMaker NER container image; empty uses the NER ECR repository."
+  type        = string
+  default     = ""
+}
+
+variable "ner_instance_type" {
+  description = "SageMaker instance type for the NER endpoint."
+  type        = string
+  default     = "ml.m5.large"
+}
+
+variable "pii_worker_image_tag" {
+  description = "Image tag deployed to the PII redaction ECS service."
+  type        = string
+  default     = "latest"
 }
 
 variable "permission_boundary_arn" {
@@ -132,10 +188,4 @@ variable "temp_meta_ttl_days" {
   description = "TTL applied to rag-temp-meta processing records."
   type        = number
   default     = 7
-}
-
-variable "pii_stage" {
-  description = "PII stage the redaction worker runs."
-  type        = string
-  default     = "passthrough"
 }

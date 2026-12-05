@@ -2,6 +2,9 @@ locals {
   raw_docs_bucket_arn   = "arn:${data.aws_partition.current.partition}:s3:::${var.raw_docs_bucket}"
   documents_table_arn   = "arn:${data.aws_partition.current.partition}:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.documents_table}"
   default_event_bus_arn = "arn:${data.aws_partition.current.partition}:events:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:event-bus/default"
+  pii_map_table_arn     = aws_dynamodb_table.pii_map.arn
+  pii_map_index_arn     = "${aws_dynamodb_table.pii_map.arn}/index/GSI1"
+  ner_endpoint_arn      = "arn:${data.aws_partition.current.partition}:sagemaker:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:endpoint/${var.name_prefix}-ner-endpoint-${var.env}"
 }
 
 data "aws_iam_policy_document" "lambda_assume_role" {
@@ -12,6 +15,30 @@ data "aws_iam_policy_document" "lambda_assume_role" {
     principals {
       type        = "Service"
       identifiers = ["lambda.amazonaws.com"]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "ecs_tasks_assume_role" {
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["ecs-tasks.amazonaws.com"]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "sagemaker_assume_role" {
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "Service"
+      identifiers = ["sagemaker.amazonaws.com"]
     }
   }
 }
@@ -76,6 +103,41 @@ resource "aws_iam_role" "temp_reg" {
 
   tags = merge(local.tags, {
     Name = "${var.name_prefix}-temp-reg-worker-${var.env}"
+  })
+}
+
+resource "aws_iam_role" "pii_task" {
+  name                 = "${var.name_prefix}-pii-worker-task-${var.env}"
+  description          = "PII redaction Fargate task role (${var.env})"
+  assume_role_policy   = data.aws_iam_policy_document.ecs_tasks_assume_role.json
+  permissions_boundary = var.permission_boundary_arn
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-pii-worker-task-${var.env}"
+  })
+}
+
+resource "aws_iam_role" "pii_execution" {
+  name                 = "${var.name_prefix}-pii-worker-execution-${var.env}"
+  description          = "PII redaction Fargate execution role (${var.env})"
+  assume_role_policy   = data.aws_iam_policy_document.ecs_tasks_assume_role.json
+  permissions_boundary = var.permission_boundary_arn
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-pii-worker-execution-${var.env}"
+  })
+}
+
+resource "aws_iam_role" "sagemaker_ner" {
+  count = var.emulator ? 0 : 1
+
+  name                 = "${var.name_prefix}-ner-${var.env}"
+  description          = "SageMaker NER endpoint execution role (${var.env})"
+  assume_role_policy   = data.aws_iam_policy_document.sagemaker_assume_role.json
+  permissions_boundary = var.permission_boundary_arn
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-ner-${var.env}"
   })
 }
 
@@ -272,6 +334,35 @@ data "aws_iam_policy_document" "pii" {
   }
 
   statement {
+    sid    = "PiiMapTable"
+    effect = "Allow"
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:Query",
+      "dynamodb:UpdateItem",
+    ]
+    resources = [local.pii_map_table_arn, local.pii_map_index_arn]
+  }
+
+  statement {
+    sid    = "PiiKey"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:GenerateDataKey",
+    ]
+    resources = [var.pii_kms_key_arn]
+  }
+
+  statement {
+    sid       = "InvokeNerEndpoint"
+    effect    = "Allow"
+    actions   = ["sagemaker:InvokeEndpoint"]
+    resources = [local.ner_endpoint_arn]
+  }
+
+  statement {
     sid    = "SharedKey"
     effect = "Allow"
     actions = [
@@ -367,6 +458,163 @@ data "aws_iam_policy_document" "temp_reg" {
   source_policy_documents = [data.aws_iam_policy_document.eni.json]
 }
 
+data "aws_iam_policy_document" "pii_task" {
+  statement {
+    sid    = "ConsumePiiQueue"
+    effect = "Allow"
+    actions = [
+      "sqs:ChangeMessageVisibility",
+      "sqs:DeleteMessage",
+      "sqs:GetQueueAttributes",
+      "sqs:ReceiveMessage",
+    ]
+    resources = [aws_sqs_queue.workflow["pii"].arn]
+  }
+
+  statement {
+    sid       = "ReportStepDone"
+    effect    = "Allow"
+    actions   = ["sqs:SendMessage"]
+    resources = [aws_sqs_queue.workflow["orchestrator"].arn]
+  }
+
+  statement {
+    sid       = "ReadExtractObjects"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.temp_chunks.arn}/extract/*"]
+  }
+
+  statement {
+    sid    = "WritePiiObjects"
+    effect = "Allow"
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+    ]
+    resources = ["${aws_s3_bucket.temp_chunks.arn}/pii/*"]
+  }
+
+  statement {
+    sid    = "PiiMapTable"
+    effect = "Allow"
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:Query",
+      "dynamodb:UpdateItem",
+    ]
+    resources = [local.pii_map_table_arn, local.pii_map_index_arn]
+  }
+
+  statement {
+    sid    = "PiiKey"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:GenerateDataKey",
+    ]
+    resources = [var.pii_kms_key_arn]
+  }
+
+  statement {
+    sid       = "InvokeNerEndpoint"
+    effect    = "Allow"
+    actions   = ["sagemaker:InvokeEndpoint"]
+    resources = [local.ner_endpoint_arn]
+  }
+
+  statement {
+    sid    = "SharedKey"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:GenerateDataKey*",
+    ]
+    resources = [var.kms_key_arn]
+  }
+}
+
+data "aws_iam_policy_document" "pii_execution" {
+  # AWS does not support resource-level permissions for GetAuthorizationToken;
+  # the recorded exception is scoped to the task execution role only.
+  statement {
+    sid       = "EcrAuthorization"
+    effect    = "Allow"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "PullPiiWorkerImage"
+    effect = "Allow"
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
+      "ecr:GetDownloadUrlForLayer",
+    ]
+    resources = [aws_ecr_repository.pii_worker.arn]
+  }
+
+  statement {
+    sid       = "WriteOwnLogs"
+    effect    = "Allow"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.pii_ecs.arn}:*"]
+  }
+
+  statement {
+    sid    = "SharedKey"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:GenerateDataKey*",
+    ]
+    resources = [var.kms_key_arn]
+  }
+}
+
+data "aws_iam_policy_document" "sagemaker_ner" {
+  count = var.emulator ? 0 : 1
+
+  # Same AWS constraint as the task execution role above.
+  statement {
+    sid       = "EcrAuthorization"
+    effect    = "Allow"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "PullNerImage"
+    effect = "Allow"
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:BatchGetImage",
+      "ecr:GetDownloadUrlForLayer",
+    ]
+    resources = [aws_ecr_repository.ner.arn]
+  }
+
+  statement {
+    sid       = "WriteOwnLogs"
+    effect    = "Allow"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.sagemaker_ner.arn}:*"]
+  }
+
+  statement {
+    sid    = "SharedKey"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:GenerateDataKey*",
+    ]
+    resources = [var.kms_key_arn]
+  }
+}
+
 resource "aws_iam_policy" "orchestrator" {
   name        = "${var.name_prefix}-orchestrator-${var.env}"
   description = "Least-privilege orchestrator access (${var.env})"
@@ -407,6 +655,38 @@ resource "aws_iam_policy" "temp_reg" {
   })
 }
 
+resource "aws_iam_policy" "pii_task" {
+  name        = "${var.name_prefix}-pii-worker-task-${var.env}"
+  description = "Least-privilege PII redaction task access (${var.env})"
+  policy      = data.aws_iam_policy_document.pii_task.json
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-pii-worker-task-${var.env}"
+  })
+}
+
+resource "aws_iam_policy" "pii_execution" {
+  name        = "${var.name_prefix}-pii-worker-execution-${var.env}"
+  description = "PII redaction task execution access (${var.env})"
+  policy      = data.aws_iam_policy_document.pii_execution.json
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-pii-worker-execution-${var.env}"
+  })
+}
+
+resource "aws_iam_policy" "sagemaker_ner" {
+  count = var.emulator ? 0 : 1
+
+  name        = "${var.name_prefix}-ner-${var.env}"
+  description = "SageMaker NER endpoint access (${var.env})"
+  policy      = data.aws_iam_policy_document.sagemaker_ner[0].json
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-ner-${var.env}"
+  })
+}
+
 resource "aws_iam_role_policy_attachment" "orchestrator" {
   role       = aws_iam_role.orchestrator.name
   policy_arn = aws_iam_policy.orchestrator.arn
@@ -425,4 +705,21 @@ resource "aws_iam_role_policy_attachment" "pii" {
 resource "aws_iam_role_policy_attachment" "temp_reg" {
   role       = aws_iam_role.temp_reg.name
   policy_arn = aws_iam_policy.temp_reg.arn
+}
+
+resource "aws_iam_role_policy_attachment" "pii_task" {
+  role       = aws_iam_role.pii_task.name
+  policy_arn = aws_iam_policy.pii_task.arn
+}
+
+resource "aws_iam_role_policy_attachment" "pii_execution" {
+  role       = aws_iam_role.pii_execution.name
+  policy_arn = aws_iam_policy.pii_execution.arn
+}
+
+resource "aws_iam_role_policy_attachment" "sagemaker_ner" {
+  count = var.emulator ? 0 : 1
+
+  role       = aws_iam_role.sagemaker_ner[0].name
+  policy_arn = aws_iam_policy.sagemaker_ner[0].arn
 }
