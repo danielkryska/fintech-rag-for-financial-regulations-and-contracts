@@ -6,12 +6,14 @@ Podman), GNU Make, Python 3.12 with Poetry, and Node.js 22.
 
 1. `make bootstrap` creates the gitignored `local/.env.local` with generated local secrets. `make up`
    runs it for you; run it first if you want to inspect the generated values.
-2. `make up` starts MiniStack (AWS emulation), Keycloak, OpenSearch, Jaeger, Prometheus, and Grafana,
-   and prints their endpoints.
+2. `make up` starts MiniStack (AWS emulation), Keycloak, OpenSearch, the NER service, Jaeger, the
+   OTel collector, Prometheus, and Grafana, and prints their endpoints.
 3. Deploy the backend into MiniStack: `make tf-bootstrap` (one-time state bucket), then
    `make tf-network`, then `make tf-apply`. `make tf-apply` stages the Lambda dependencies, lets
    Terraform pack the handler and layer artifacts, and creates the API Gateway routes;
-   `make identity-check` verifies the Keycloak realm, clients, and users.
+   `make identity-check` verifies the Keycloak realm, clients, and users. It also creates the
+   `rag-pii-map-local` entity registry and the `alias/rag-pii-map-local` key, and wires the PII
+   worker's `NER_URL`, `PII_MAP_TABLE`, and `PII_KEY_ALIAS` from `local/.env.local`.
 4. Run the backend gates with `make lint` and `make test` (they also run the UI lint, type check,
    and tests when `ui/package.json` exists). `make test` excludes the `integration` marker; the
    integration tests need the running stack from step 3.

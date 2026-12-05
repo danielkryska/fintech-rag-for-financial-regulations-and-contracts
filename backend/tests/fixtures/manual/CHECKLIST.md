@@ -50,11 +50,11 @@ The API also accepts the same upload with `POST /documents`, a presigned `PUT`, 
 | M3 | `m3-scanned-no-text.pdf` | `rita` | `make_scanned.py` (Pillow, image-only pages) | `QUARANTINED` | `OCR_REQUIRED_V1` | Retry re-runs `EXTRACT`; the file returns to `QUARANTINED` with the same reason and `attempts` increases. |
 | M4 | `m4-encrypted-password.pdf` | `rita` | `make_encrypted.py` (pypdf, RC4-128, password `synthetic-user-password`) | `QUARANTINED` | `PDF_ENCRYPTED` | Retry re-runs `EXTRACT`; the file returns to `QUARANTINED` with the same reason and `attempts` increases. |
 | M5 | `m5-docx-renamed.pdf` | `rita` | `make_fake_pdf.py` (minimal DOCX written under a `.pdf` name) | `QUARANTINED` | `UNSUPPORTED_FORMAT_V1` (`%PDF-` check at registration) | Retry is rejected with `409 CONFLICT`: a registration failure has no `rag-temp-meta` record, so the card stays `QUARANTINED`. The UI shows the error banner. |
-| M6 | `m6-pii-synthetic.pdf` | `rita` | `make_pii_pdf.py` (hand-built text PDF) | `PROCESSED` in C2 | none | Not needed. C2 redaction is a pass-through, so the processed chunks still contain the invented names and identifiers. C3 replaces them with placeholders and this row's expected end state becomes "placeholders only". |
+| M6 | `m6-pii-synthetic.pdf` | `rita` | `make_pii_pdf.py` (hand-built text PDF) | `PROCESSED`; processed chunks contain placeholders only | none | Not needed. Redaction is unconditional: the invented names and identifiers are replaced by tenant-scoped placeholders, and the encrypted registry holds the reversible values. |
 
 The invented values in M6 use the reserved `example.test` domain and non-routable phone ranges.
-Names: Anna Beispiel, Jean Dupont, Mario Rossi, Jan Nowak. IBAN `CH00 0000 1111 2222 3333 4`,
-AHV `756.0000.0000.00`.
+Names: Anna Beispiel, Jean Dupont, Mario Rossi, Jan Nowak. IBAN `CH93 0076 2011 6238 5295 7`,
+AHV `756.1234.5678.97`.
 
 ## Public or golden uploads (not committed)
 

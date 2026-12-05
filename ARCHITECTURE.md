@@ -254,9 +254,9 @@ PK docId#version
 step states, attempts, startedAt
 TTL 7 days
 rag-pii-map
-PK T#<tenant>#E#<entityId>; GSI1 PK T#<tenant>#S#<stem>, SK entityId
-type, encrypted value (KMS data key from alias/rag-pii-map), languages
-Dedicated KMS key
+PK=TENANT#<tenant>; SK=ENTITY#<entityId>, KEY#<typedKey>#<entityId>, COUNTER#<type>, PLACEHOLDER#<placeholder>; GSI1PK=<tenant>#<typedKey>, GSI1SK=ENTITY#<entityId>
+type, valueCiphertext, dataKeyCiphertext, keys, placeholder, languages, previousPlaceholders
+Dedicated KMS key. Structured identifiers use a SHA-256 blind index; name stems stay plaintext stems
 rag-chunks
 PK C#<chunkId>; GSI1 PK D#<docId>#<version>, SK ord
 text, parentId, prevId, nextId, sectionPath, pages, contentHash, aclGroups, docClass, tenant; cache items EMB#<model>#<hash> with vector as float32 binary

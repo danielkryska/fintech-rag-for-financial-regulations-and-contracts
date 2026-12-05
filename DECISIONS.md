@@ -196,8 +196,8 @@ Masked as a review placeholder and counted in inReview (level 3 PII drawing, ope
 Review UI
 PII redaction (ADR-0004)
 Redaction before embedding and before every model call
-The C2 PII stage is a pass-through: RAG_PII_STAGE=passthrough copies the extracted chunks to the PII path byte for byte, and the temp-registration worker promotes them to the WORM rag-processed store. C2 output is never indexed; the embed-and-index consumer is wired only after C3 replaces the pass-through, so FileProcessed has no consumer until then
-C3 redaction stage; C4 indexing
+Redaction is unconditional: the PII worker detects and replaces personal data with tenant-scoped placeholders before promotion, so the WORM `rag-processed` store and every downstream store hold placeholders only; there is no pass-through path
+C4 wires the embed-and-index consumer
 Citation passage view (FR-05)
 Passage shown rehydrated for entitled users
 GET /chunks/{chunkId} returns the redacted text with placeholders; only the streamed answer is rehydrated
@@ -232,6 +232,10 @@ Ingestion audit marker key
 ADR-0016 records one key template for every audit writer: `audit/{tenant}/{yyyy}/{mm}/{dd}/{msgId or docId}/{stage}/{seq}.json`, written with `If-None-Match: *`
 The ingestion promotion marker uses the deterministic flat one-shot key `audit/<tenant>/promotion/<docId>-v<version>.json`, written with `If-None-Match: *`; the object's presence is the replay marker
 Same one-shot append-only semantics as ADR-0016; the key is deterministic per document version, so a redelivered promotion cannot duplicate the marker
+Redaction audit key
+ADR-0016 records one key template for every audit writer: `audit/{tenant}/{yyyy}/{mm}/{dd}/{msgId or docId}/{stage}/{seq}.json`, written with `If-None-Match: *`
+The PII redaction worker writes one entry per document version at the deterministic key `audit/<tenant>/redaction/<docId>-v<version>.json` with `If-None-Match: *`; the object's presence marks the redaction audit as written
+Same one-shot append-only semantics as ADR-0016; the per-version key stops a redelivered redaction from duplicating the entry
 File routes and registration
 The Level 2 drawings show the file-route BFF and registration as separate services
 File routes and registration are consolidated into `rag-file-service-prod`; `rag-bff-prod` remains the step-3 query BFF
