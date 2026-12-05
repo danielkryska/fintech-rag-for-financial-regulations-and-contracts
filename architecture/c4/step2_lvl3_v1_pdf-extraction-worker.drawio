@@ -58,10 +58,10 @@
         <mxCell id="d-raw" value="&lt;b&gt;repositories/raw_documents.py · RawDocumentsRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• GetObject on rag-raw-docs-prod, streamed read and close&lt;br&gt;• NOT_FOUND is permanent; other errors transient" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
           <mxGeometry x="30" y="40" width="290" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="d-extract" value="&lt;b&gt;repositories/extract_store.py · ExtractStoreRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• HeadObject exists check on rag-temp-chunks&lt;br&gt;• PutObject extract/&amp;lt;docId&amp;gt;/&amp;lt;version&amp;gt;/chunks.json&lt;br&gt;• same bytes on retry → no-op" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+        <mxCell id="d-extract" value="&lt;b&gt;repositories/extract_store.py · ExtractStoreRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• HeadObject exists check on rag-temp-chunks&lt;br&gt;• PutObject extract/&amp;lt;docId&amp;gt;/&amp;lt;version&amp;gt;/chunks.json&lt;br&gt;• an existing extract artifact is reused; overwrite is idempotent" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
           <mxGeometry x="400" y="40" width="290" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="d-queue" value="&lt;b&gt;repositories/queue.py · OrchestratorQueueRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• send StepDone to rag-orchestrator.fifo&lt;br&gt;• group id docId; dedup id docId:v#:EXTRACT&lt;br&gt;• trace context on message attributes" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+        <mxCell id="d-queue" value="&lt;b&gt;repositories/queue.py · OrchestratorQueueRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• send StepDone to rag-orchestrator.fifo&lt;br&gt;• group id docId; dedup id docId:v#:EXTRACT:attempt:{n}&lt;br&gt;• trace context on message attributes" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
           <mxGeometry x="1270" y="40" width="290" height="80" as="geometry" />
         </mxCell>
         <mxCell id="d-raw-store" value="&lt;b&gt;rag-raw-docs-prod&lt;/b&gt;&lt;br&gt;[Amazon S3]&lt;br&gt;• private, versioned, SSE-KMS, BPA&lt;br&gt;• raw/&amp;lt;tenant&amp;gt;/&amp;lt;docId&amp;gt;/&amp;lt;version&amp;gt;/&amp;lt;filename&amp;gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
@@ -100,7 +100,7 @@
         <mxCell id="p-queues" value="&lt;b&gt;SQS topology&lt;/b&gt;&lt;br&gt;[SQS FIFO · SSE-KMS]&lt;br&gt;• consume rag-pdf.fifo: visibility 360 s, retention 4 d, batch 1, group id docId; DLQ rag-pdf-&amp;lt;env&amp;gt;-dlq.fifo, maxReceiveCount 3, retention 14 d&lt;br&gt;• produce rag-orchestrator.fifo: visibility 180 s; DLQ after 3&lt;br&gt;• redrive-allow policy on every DLQ; alert on DLQ depth &gt; 0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
           <mxGeometry x="1730" y="1090" width="380" height="90" as="geometry" />
         </mxCell>
-        <mxCell id="p-na" value="&lt;b&gt;Mapping, legend and N/A&lt;/b&gt;&lt;br&gt;&lt;b&gt;L2→L3:&lt;/b&gt; PDF extractor worker → rag-pdf-worker-prod; raw store → rag-raw-docs-prod; temp artifact storage (extract prefix) → rag-temp-chunks; workflow engine boundary → StepDone on rag-orchestrator.fifo; PDF extractor worker quarantines via the orchestrator, not in this slice.&lt;br&gt;&lt;b&gt;Legend:&lt;/b&gt; solid = synchronous/in-process call; dashed = event/queue; right panel = platform annotation.&lt;br&gt;&lt;b&gt;N/A:&lt;/b&gt; no OCR (v1 quarantines OCR_REQUIRED_V1); no DOCX/HTML/text workers in v1; no model endpoint; no cache; no API Gateway/WAF; no DynamoDB or audit write (the orchestrator owns state and audit); no OpenSearch.&lt;br&gt;&lt;b&gt;N/A:&lt;/b&gt; v1 writes only chunks.json; the L2 Markdown artefact is not produced in v1 (recorded scope cut).&lt;br&gt;&lt;b&gt;Open:&lt;/b&gt; OCR fallback is deferred with the other format workers per ADR-0003." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+        <mxCell id="p-na" value="&lt;b&gt;Mapping, legend and N/A&lt;/b&gt;&lt;br&gt;&lt;b&gt;L2→L3:&lt;/b&gt; PDF extractor worker → rag-pdf-worker-prod; raw store → rag-raw-docs-prod; temp artifact storage (extract prefix) → rag-temp-chunks; workflow engine boundary → StepDone on rag-orchestrator.fifo; PDF extractor worker quarantines via the orchestrator, not in this slice.&lt;br&gt;&lt;b&gt;Legend:&lt;/b&gt; solid = synchronous/in-process call; dashed = event/queue; right panel = platform annotation.&lt;br&gt;&lt;b&gt;N/A:&lt;/b&gt; no OCR (v1 quarantines OCR_REQUIRED_V1); no DOCX/HTML/text workers in v1; no model endpoint; no cache; no API Gateway/WAF; no DNS or certificates; no Secrets Manager use; route tables carry only the VPC endpoint routes; no DynamoDB or audit write (the orchestrator owns state and audit); no OpenSearch; backup/replication target-state (DECISIONS.md).&lt;br&gt;&lt;b&gt;N/A:&lt;/b&gt; v1 writes only chunks.json; the L2 Markdown artefact is not produced in v1 (recorded scope cut).&lt;br&gt;&lt;b&gt;Open:&lt;/b&gt; OCR fallback is deferred with the other format workers per ADR-0003." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
           <mxGeometry x="1730" y="1200" width="380" height="160" as="geometry" />
         </mxCell>
         <mxCell id="e-trigger" value="deliver ProcessingJob{EXTRACT}&#10;(rag-pdf.fifo)&#10;[SQS FIFO]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=1;dashPattern=6 4;exitX=0.3939;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5200;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="x-trigger" target="r-lambda">
@@ -131,7 +131,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-worker-models" value="domain records and chunks&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5152;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5152;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="r-models">
+        <mxCell id="e-worker-models" value="pass domain records and chunks&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5152;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5152;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="r-models">
           <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
             <Array as="points" />
           </mxGeometry>
@@ -141,17 +141,17 @@
             <Array as="points" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-extraction-sections" value="parsed pages&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-extraction" target="b-sections">
+        <mxCell id="e-extraction-sections" value="pass parsed pages&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-extraction" target="b-sections">
           <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
             <Array as="points" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-sections-tables" value="table blocks → Markdown&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.3333;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5714;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-sections" target="b-tables">
+        <mxCell id="e-sections-tables" value="convert tables to Markdown&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.3333;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5714;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-sections" target="b-tables">
           <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
             <Array as="points" />
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-worker-chunking" value="sections → budgeted chunks&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8182;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0800;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="b-chunking">
+        <mxCell id="e-worker-chunking" value="build budgeted chunks&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8182;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0800;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="b-chunking">
           <mxGeometry x="0.09677" y="0" relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="340" y="1130" />
@@ -159,7 +159,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-worker-chunkfile" value="chunks → JSON bytes&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8788;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0833;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="b-chunkfile">
+        <mxCell id="e-worker-chunkfile" value="serialise chunks to JSON&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8788;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0833;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-worker" target="b-chunkfile">
           <mxGeometry x="-0.01493" y="0" relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="360" y="1110" />
