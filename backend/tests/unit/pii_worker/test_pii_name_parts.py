@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
@@ -47,3 +48,18 @@ def test_stem_token_is_idempotent(value: str) -> None:
     stem = stem_token(normalize(value))
 
     assert stem_token(stem) == stem
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["000AYYYY", "Meier", "Kowalskiego", "Müller", "Rossi", "Warszawie"],
+)
+def test_stem_token_is_a_fixed_point(value: str) -> None:
+    stem = stem_token(normalize(value))
+
+    assert stem_token(stem) == stem
+
+
+def test_a_long_suffix_chain_stems_to_a_fixed_point() -> None:
+    assert stem_token("000AYYYY") == "000"
+    assert stem_token("000") == "000"

@@ -88,7 +88,6 @@ _INFLECTION_ENDINGS: tuple[str, ...] = tuple(
 )
 
 MIN_STEM_LENGTH = 3
-_MAX_STRIP_PASSES = 4
 
 
 def normalize(text: str) -> str:
@@ -99,14 +98,15 @@ def normalize(text: str) -> str:
 
 def stem_token(token: str) -> str:
     stem = normalize(token)
-    for _ in range(_MAX_STRIP_PASSES):
+    # Iterate to a fixed point: every pass shortens the token, so a second call
+    # on the result is always a no-op.
+    while True:
         for ending in _INFLECTION_ENDINGS:
             if stem.endswith(ending) and len(stem) - len(ending) >= MIN_STEM_LENGTH:
                 stem = stem[: -len(ending)]
                 break
         else:
-            break
-    return stem
+            return stem
 
 
 def name_stems(text: str) -> tuple[str, ...]:
