@@ -9,13 +9,15 @@ resource "aws_cloudwatch_log_group" "pii_ecs" {
 }
 
 resource "aws_ecs_task_definition" "pii_worker" {
+  count = var.emulator ? 0 : 1
+
   family                   = "${var.name_prefix}-pii-worker-${var.env}"
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"
   cpu                      = "512"
   memory                   = "1024"
-  execution_role_arn       = aws_iam_role.pii_execution.arn
-  task_role_arn            = aws_iam_role.pii_task.arn
+  execution_role_arn       = aws_iam_role.pii_execution[0].arn
+  task_role_arn            = aws_iam_role.pii_task[0].arn
 
   container_definitions = jsonencode([
     {
@@ -45,21 +47,23 @@ resource "aws_ecs_task_definition" "pii_worker" {
 }
 
 resource "aws_ecs_service" "pii_worker" {
+  count = var.emulator ? 0 : 1
+
   name            = "${var.name_prefix}-pii-worker-${var.env}"
   cluster         = var.ecs_cluster_arn
-  task_definition = aws_ecs_task_definition.pii_worker.arn
+  task_definition = aws_ecs_task_definition.pii_worker[0].arn
   desired_count   = 1
   launch_type     = "FARGATE"
 
   network_configuration {
     subnets          = var.ecs_subnet_ids
-    security_groups  = [aws_security_group.pii_worker.id]
+    security_groups  = [aws_security_group.pii_worker[0].id]
     assign_public_ip = false
   }
 
   depends_on = [
-    aws_iam_role_policy_attachment.pii_execution,
-    aws_iam_role_policy_attachment.pii_task,
+    aws_iam_role_policy_attachment.pii_execution[0],
+    aws_iam_role_policy_attachment.pii_task[0],
   ]
 
   tags = merge(local.tags, {

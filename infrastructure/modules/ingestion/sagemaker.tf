@@ -4,6 +4,8 @@ locals {
 }
 
 resource "aws_cloudwatch_log_group" "sagemaker_ner" {
+  count = var.emulator ? 0 : 1
+
   name              = "/aws/sagemaker/Endpoints/${local.ner_endpoint_name}"
   retention_in_days = var.log_retention_days
   kms_key_id        = var.kms_key_arn
@@ -16,8 +18,9 @@ resource "aws_cloudwatch_log_group" "sagemaker_ner" {
 resource "aws_sagemaker_model" "ner" {
   count = var.emulator ? 0 : 1
 
-  name               = "${var.name_prefix}-ner-model-${var.env}"
-  execution_role_arn = aws_iam_role.sagemaker_ner[0].arn
+  name                     = "${var.name_prefix}-ner-model-${var.env}"
+  execution_role_arn       = aws_iam_role.sagemaker_ner[0].arn
+  enable_network_isolation = true
 
   primary_container {
     image = local.ner_image_uri

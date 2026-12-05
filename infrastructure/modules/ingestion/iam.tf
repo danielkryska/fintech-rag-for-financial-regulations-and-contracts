@@ -107,6 +107,8 @@ resource "aws_iam_role" "temp_reg" {
 }
 
 resource "aws_iam_role" "pii_task" {
+  count = var.emulator ? 0 : 1
+
   name                 = "${var.name_prefix}-pii-worker-task-${var.env}"
   description          = "PII redaction Fargate task role (${var.env})"
   assume_role_policy   = data.aws_iam_policy_document.ecs_tasks_assume_role.json
@@ -118,6 +120,8 @@ resource "aws_iam_role" "pii_task" {
 }
 
 resource "aws_iam_role" "pii_execution" {
+  count = var.emulator ? 0 : 1
+
   name                 = "${var.name_prefix}-pii-worker-execution-${var.env}"
   description          = "PII redaction Fargate execution role (${var.env})"
   assume_role_policy   = data.aws_iam_policy_document.ecs_tasks_assume_role.json
@@ -334,6 +338,13 @@ data "aws_iam_policy_document" "pii" {
   }
 
   statement {
+    sid       = "WormAuditAppend"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${var.audit_bucket_arn}/audit/*"]
+  }
+
+  statement {
     sid    = "PiiMapTable"
     effect = "Allow"
     actions = [
@@ -356,10 +367,17 @@ data "aws_iam_policy_document" "pii" {
   }
 
   statement {
-    sid       = "InvokeNerEndpoint"
-    effect    = "Allow"
-    actions   = ["sagemaker:InvokeEndpoint"]
-    resources = [local.ner_endpoint_arn]
+    sid    = "PiiKeyDynamoDb"
+    effect = "Allow"
+    actions = [
+      "kms:CreateGrant",
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:Encrypt",
+      "kms:GenerateDataKey*",
+      "kms:ReEncrypt*",
+    ]
+    resources = [var.pii_kms_key_arn]
   }
 
   statement {
@@ -459,6 +477,8 @@ data "aws_iam_policy_document" "temp_reg" {
 }
 
 data "aws_iam_policy_document" "pii_task" {
+  count = var.emulator ? 0 : 1
+
   statement {
     sid    = "ConsumePiiQueue"
     effect = "Allow"
@@ -496,6 +516,13 @@ data "aws_iam_policy_document" "pii_task" {
   }
 
   statement {
+    sid       = "WormAuditAppend"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${var.audit_bucket_arn}/audit/*"]
+  }
+
+  statement {
     sid    = "PiiMapTable"
     effect = "Allow"
     actions = [
@@ -518,6 +545,22 @@ data "aws_iam_policy_document" "pii_task" {
   }
 
   statement {
+    sid    = "PiiKeyDynamoDb"
+    effect = "Allow"
+    actions = [
+      "kms:CreateGrant",
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:Encrypt",
+      "kms:GenerateDataKey*",
+      "kms:ReEncrypt*",
+    ]
+    resources = [var.pii_kms_key_arn]
+  }
+
+  # Reserved for the deferred production NER adapter: the client currently
+  # posts to NER_URL/detect, while SageMaker serves /invocations.
+  statement {
     sid       = "InvokeNerEndpoint"
     effect    = "Allow"
     actions   = ["sagemaker:InvokeEndpoint"]
@@ -537,8 +580,9 @@ data "aws_iam_policy_document" "pii_task" {
 }
 
 data "aws_iam_policy_document" "pii_execution" {
-  # AWS does not support resource-level permissions for GetAuthorizationToken;
-  # the recorded exception is scoped to the task execution role only.
+  count = var.emulator ? 0 : 1
+
+  # The ECR token API is account-level; Resource "*" is the API's only form.
   statement {
     sid       = "EcrAuthorization"
     effect    = "Allow"
@@ -578,7 +622,7 @@ data "aws_iam_policy_document" "pii_execution" {
 data "aws_iam_policy_document" "sagemaker_ner" {
   count = var.emulator ? 0 : 1
 
-  # Same AWS constraint as the task execution role above.
+  # The ECR token API is account-level; Resource "*" is the API's only form.
   statement {
     sid       = "EcrAuthorization"
     effect    = "Allow"
@@ -601,7 +645,7 @@ data "aws_iam_policy_document" "sagemaker_ner" {
     sid       = "WriteOwnLogs"
     effect    = "Allow"
     actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
-    resources = ["${aws_cloudwatch_log_group.sagemaker_ner.arn}:*"]
+    resources = ["${aws_cloudwatch_log_group.sagemaker_ner[0].arn}:*"]
   }
 
   statement {
@@ -656,9 +700,11 @@ resource "aws_iam_policy" "temp_reg" {
 }
 
 resource "aws_iam_policy" "pii_task" {
+  count = var.emulator ? 0 : 1
+
   name        = "${var.name_prefix}-pii-worker-task-${var.env}"
   description = "Least-privilege PII redaction task access (${var.env})"
-  policy      = data.aws_iam_policy_document.pii_task.json
+  policy      = data.aws_iam_policy_document.pii_task[0].json
 
   tags = merge(local.tags, {
     Name = "${var.name_prefix}-pii-worker-task-${var.env}"
@@ -666,9 +712,11 @@ resource "aws_iam_policy" "pii_task" {
 }
 
 resource "aws_iam_policy" "pii_execution" {
+  count = var.emulator ? 0 : 1
+
   name        = "${var.name_prefix}-pii-worker-execution-${var.env}"
   description = "PII redaction task execution access (${var.env})"
-  policy      = data.aws_iam_policy_document.pii_execution.json
+  policy      = data.aws_iam_policy_document.pii_execution[0].json
 
   tags = merge(local.tags, {
     Name = "${var.name_prefix}-pii-worker-execution-${var.env}"
@@ -708,13 +756,17 @@ resource "aws_iam_role_policy_attachment" "temp_reg" {
 }
 
 resource "aws_iam_role_policy_attachment" "pii_task" {
-  role       = aws_iam_role.pii_task.name
-  policy_arn = aws_iam_policy.pii_task.arn
+  count = var.emulator ? 0 : 1
+
+  role       = aws_iam_role.pii_task[0].name
+  policy_arn = aws_iam_policy.pii_task[0].arn
 }
 
 resource "aws_iam_role_policy_attachment" "pii_execution" {
-  role       = aws_iam_role.pii_execution.name
-  policy_arn = aws_iam_policy.pii_execution.arn
+  count = var.emulator ? 0 : 1
+
+  role       = aws_iam_role.pii_execution[0].name
+  policy_arn = aws_iam_policy.pii_execution[0].arn
 }
 
 resource "aws_iam_role_policy_attachment" "sagemaker_ner" {

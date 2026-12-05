@@ -79,6 +79,7 @@ locals {
   pii_worker_environment = merge(local.common_environment, {
     TEMP_CHUNKS_BUCKET     = aws_s3_bucket.temp_chunks.id
     ORCHESTRATOR_QUEUE_URL = aws_sqs_queue.workflow["orchestrator"].id
+    AUDIT_BUCKET           = var.audit_bucket
     NER_URL                = var.ner_url
     NER_TIMEOUT_SECONDS    = tostring(var.ner_timeout_seconds)
     PII_MAP_TABLE          = aws_dynamodb_table.pii_map.name

@@ -164,8 +164,8 @@ output "pii_map_table_arn" {
 }
 
 output "pii_worker_security_group_id" {
-  description = "PII redaction task security group id."
-  value       = aws_security_group.pii_worker.id
+  description = "PII redaction task security group id in prod; null locally."
+  value       = try(aws_security_group.pii_worker[0].id, null)
 }
 
 output "pii_worker_ecr_repository_url" {
@@ -174,13 +174,13 @@ output "pii_worker_ecr_repository_url" {
 }
 
 output "pii_worker_ecs_service_name" {
-  description = "PII redaction ECS service name."
-  value       = aws_ecs_service.pii_worker.name
+  description = "PII redaction ECS service name in prod; null locally."
+  value       = try(aws_ecs_service.pii_worker[0].name, null)
 }
 
 output "pii_worker_ecs_task_definition_arn" {
-  description = "PII redaction ECS task definition ARN."
-  value       = aws_ecs_task_definition.pii_worker.arn
+  description = "PII redaction ECS task definition ARN in prod; null locally."
+  value       = try(aws_ecs_task_definition.pii_worker[0].arn, null)
 }
 
 output "ner_ecr_repository_url" {
