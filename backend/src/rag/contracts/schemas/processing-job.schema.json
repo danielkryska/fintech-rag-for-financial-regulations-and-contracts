@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/processing-job.schema.json",
+  "title": "ProcessingJob",
+  "description": "Job the orchestrator enqueues for one pipeline step. It points at the input artifact; the worker derives its output key from the documented convention for the step.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "docId",
+    "version",
+    "tenant",
+    "step",
+    "sourceKey",
+    "attempt"
+  ],
+  "properties": {
+    "docId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Stable document identifier."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Document version to process."
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Tenant that owns the document."
+    },
+    "step": {
+      "$ref": "processing-step.schema.json",
+      "description": "Pipeline step the worker runs."
+    },
+    "sourceKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Object key of the artifact the worker reads: the raw object for EXTRACT, the extracted chunks for REDACT, the redacted chunks for PROMOTE."
+    },
+    "attempt": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Retry attempt number that keeps each worker notice distinct from an earlier attempt of the same step."
+    }
+  },
+  "examples": [
+    {
+      "docId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "version": 1,
+      "tenant": "acme",
+      "step": "EXTRACT",
+      "sourceKey": "raw/acme/0192f3a4-5b6c-7d8e-9f00-112233445566/1/policy-2026-01.pdf",
+      "attempt": 1
+    }
+  ]
+}

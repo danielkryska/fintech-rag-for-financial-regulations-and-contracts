@@ -82,6 +82,29 @@ def test_incoming_message_parses_sqs_shape() -> None:
     assert message.parse_body(DocumentJob) == DocumentJob(doc_id="doc-1", version=2)
 
 
+def test_incoming_message_parses_the_lambda_event_casing() -> None:
+    raw: dict[str, Any] = {
+        "messageId": "m-1",
+        "receiptHandle": "rh-1",
+        "body": '{"docId": "doc-1", "version": 2}',
+        "attributes": {"ApproximateReceiveCount": "3"},
+        "messageAttributes": {
+            AUTHORIZATION_ATTRIBUTE: {
+                "dataType": "String",
+                "stringValue": "Bearer obo-token",
+            }
+        },
+    }
+
+    message = IncomingMessage.from_sqs(raw)
+
+    assert message.message_id == "m-1"
+    assert message.receipt_handle == "rh-1"
+    assert message.receive_count == 3
+    assert message.bearer_token == "obo-token"
+    assert message.parse_body(DocumentJob) == DocumentJob(doc_id="doc-1", version=2)
+
+
 def test_incoming_message_defaults() -> None:
     message = IncomingMessage.from_sqs(
         {"MessageId": "m-1", "ReceiptHandle": "rh-1", "Body": '{"docId": "d", "version": 1}'}

@@ -194,6 +194,10 @@ Manual review of ambiguous names
 Reviewer queue
 Masked as a review placeholder and counted in inReview (level 3 PII drawing, open point 3)
 Review UI
+PII redaction (ADR-0004)
+Redaction before embedding and before every model call
+The C2 PII stage is a pass-through: RAG_PII_STAGE=passthrough copies the extracted chunks to the PII path byte for byte, and the temp-registration worker promotes them to the WORM rag-processed store. C2 output is never indexed; the embed-and-index consumer is wired only after C3 replaces the pass-through, so FileProcessed has no consumer until then
+C3 redaction stage; C4 indexing
 Citation passage view (FR-05)
 Passage shown rehydrated for entitled users
 GET /chunks/{chunkId} returns the redacted text with placeholders; only the streamed answer is rehydrated
@@ -202,6 +206,40 @@ Evaluation user
 CI identity asks through the pipeline as an evaluation user
 Keycloak standard token exchange can't impersonate, so the runner gets eval-bot's token with the password grant on a dedicated local-only client rag-eval-user
 Service account with a dedicated evaluation role in prod
+
+## v1 realisations
+
+The Level 2 drawings show the target flow. These are the v1 realisation choices where the
+implementation differs without changing an ADR; the ADR remains the source of truth.
+
+Area
+Target (drawing or ADR)
+v1 realisation
+Why
+Promotion to the processed store
+The Level 2 drawing assigns the move to the workflow engine
+The `rag-temp-registration` worker copies the chunks to `rag-processed`, writes `manifest.json`, sets `PROCESSED`, writes the promotion audit, and publishes `FileProcessed`
+The workflow engine is deferred (ADR-0002); ADR-0006 sets the WORM processed store and audit rules, and the promotion step already runs in that worker
+Processing trigger
+The Level 2 drawing triggers processing from a metadata-store change event
+Registration sends `StepDone{REGISTER}` to `rag-orchestrator.fifo` with the `rag-ingest` service token
+The event-driven orchestrator consumes `StepDone` events (ADR-0002); no metadata-store event source is built
+Retry transition
+The orchestrator owns every pipeline transition
+`POST /documents/{docId}/retry` conditionally resets the processing record and re-enqueues the failed step directly; this is the recorded deliberate exception
+A records-admin recovery action; recorded as the deliberate exception to orchestrator-owned transitions
+Ingestion audit marker key
+ADR-0016 records one key template for every audit writer: `audit/{tenant}/{yyyy}/{mm}/{dd}/{msgId or docId}/{stage}/{seq}.json`, written with `If-None-Match: *`
+The ingestion promotion marker uses the deterministic flat one-shot key `audit/<tenant>/promotion/<docId>-v<version>.json`, written with `If-None-Match: *`; the object's presence is the replay marker
+Same one-shot append-only semantics as ADR-0016; the key is deterministic per document version, so a redelivered promotion cannot duplicate the marker
+File routes and registration
+The Level 2 drawings show the file-route BFF and registration as separate services
+File routes and registration are consolidated into `rag-file-service-prod`; `rag-bff-prod` remains the step-3 query BFF
+Deliberate v1 consolidation, consistent with the note in `architecture/c4/step1_lvl3_v1_file-service.drawio`
+Orchestrator audit key variants
+ADR-0016's single key template for every audit writer, written with `If-None-Match: *`
+The orchestrator's quarantine entry uses the deterministic key `audit/<tenant>/quarantine/<docId>-v<version>.json` with `If-None-Match: *`, and progress entries use a timestamped key `audit/<tenant>/<stage>/<timestamp>-<docId>[-v<version>].json`
+Same append-only contract as ADR-0016; the deterministic quarantine key stops a redelivered quarantine from duplicating the entry, while the timestamped progress key keeps successive progress records distinct
 
 ## Open alignment (A1)
 

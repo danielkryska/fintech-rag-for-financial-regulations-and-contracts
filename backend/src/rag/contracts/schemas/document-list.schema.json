@@ -42,6 +42,8 @@
           "archived": false,
           "reasonCode": null,
           "currentStep": null,
+          "attempts": 0,
+          "startedAt": null,
           "updatedAt": "2026-12-02T10:15:30Z",
           "uploaderId": "rita"
         }

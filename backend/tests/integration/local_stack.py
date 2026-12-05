@@ -23,10 +23,11 @@ from botocore.exceptions import ClientError
 
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.settings import Settings
-from rag.contracts.dtos import DocumentStatus
-from rag.file_service.models import DocumentRecord
+from rag.contracts.dtos import DocumentStatus, ProcessingStep
+from rag.file_service.models import DocumentRecord, ProcessingRecord
 from rag.file_service.repositories.documents import DocumentsRepository
 from rag.file_service.repositories.file_index import FileIndexRepository
+from rag.file_service.repositories.processing import ProcessingRepository
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 ENV_FILE = REPO_ROOT / "local" / ".env.local"
@@ -38,6 +39,9 @@ DEFAULT_AWS_ENDPOINT = "http://localhost:4566"
 DEFAULT_DOCUMENTS_TABLE = "rag-documents-local"
 DEFAULT_RAW_DOCS_BUCKET = "rag-raw-docs-local"
 DEFAULT_AUDIT_BUCKET = "rag-audit-local"
+DEFAULT_TEMP_META_TABLE = "rag-temp-meta-local"
+DEFAULT_PROCESSED_BUCKET = "rag-processed-local"
+DEFAULT_QUARANTINE_BUCKET = "rag-quarantine-local"
 DEFAULT_FILE_INDEX = "rag-files"
 
 TOKEN_CLIENT_ID = "rag-eval-user"
@@ -52,7 +56,10 @@ PASSWORD_ENV = {
     "bob": "RAG_BOB_PASSWORD",
     "rita": "RAG_RITA_PASSWORD",
 }
-SYNTHETIC_PDF = b"%PDF-1.4\n% synthetic local integration fixture\n%%EOF\n"
+MANUAL_FIXTURE_DIR = REPO_ROOT / "backend" / "tests" / "fixtures" / "manual" / "pdfs"
+# A parseable PDF is required: a hand-written ``%PDF-`` stub is quarantined as
+# unreadable at extraction.
+SYNTHETIC_PDF = (MANUAL_FIXTURE_DIR / "m6-pii-synthetic.pdf").read_bytes()
 
 
 def sha256_hex(data: bytes) -> str:
@@ -131,7 +138,7 @@ class Stack:
             timeout=API_TIMEOUT,
         )
 
-    def seed_document(
+    def seed_document(  # noqa: PLR0913 - one fixture record's fields
         self,
         *,
         filename: str,
@@ -139,20 +146,28 @@ class Stack:
         tenant: str = "acme",
         doc_class: str = "general",
         status: DocumentStatus = DocumentStatus.REGISTERED,
+        object_key: str | None = None,
+        size_bytes: int | None = None,
+        sha256: str | None = None,
+        reason_code: str | None = None,
+        current_step: ProcessingStep | None = None,
+        attempts: int = 0,
+        started_at: datetime | None = None,
     ) -> DocumentRecord:
         """Write a metadata and index fixture straight to the local stores.
 
         The API cannot create a Zurich-ACL document: the only records-admin user
         is in Geneva. Seeding exercises the API's directory-driven ACL filter for
-        a document that a different entitled user owns.
+        a document that a different entitled user owns. An ``object_key``
+        override points a retry fixture at an already-uploaded raw object.
         """
         doc_id = str(uuid4())
         record = DocumentRecord(
             doc_id=doc_id,
             version=1,
             filename=filename,
-            size_bytes=len(SYNTHETIC_PDF),
-            sha256=sha256_hex(SYNTHETIC_PDF),
+            size_bytes=len(SYNTHETIC_PDF) if size_bytes is None else size_bytes,
+            sha256=sha256_hex(SYNTHETIC_PDF) if sha256 is None else sha256,
             mime="application/pdf",
             acl_groups=acl_groups,
             doc_class=doc_class,
@@ -160,10 +175,32 @@ class Stack:
             status=status,
             updated_at=datetime.now(UTC),
             uploader_id="local-integration-seed",
-            object_key=f"raw/{tenant}/{doc_id}/1/{filename}",
+            object_key=object_key or f"raw/{tenant}/{doc_id}/1/{filename}",
+            reason_code=reason_code,
+            current_step=current_step,
+            attempts=attempts,
+            started_at=started_at,
         )
         asyncio.run(self._write_seed(record))
         return record
+
+    def seed_processing_record(self, record: ProcessingRecord, *, ttl_days: int = 1) -> None:
+        """Write a ``rag-temp-meta`` fixture, e.g. a quarantined version to retry."""
+        repository = ProcessingRepository(
+            self.aws,
+            self.settings.temp_meta_table,
+            ttl_days=ttl_days,
+        )
+        item = repository.to_item(record)
+
+        async def run() -> None:
+            async with self.aws.client("dynamodb") as client:
+                await client.put_item(
+                    TableName=self.settings.temp_meta_table,
+                    Item=item,
+                )
+
+        asyncio.run(run())
 
     async def _write_seed(self, record: DocumentRecord) -> None:
         await DocumentsRepository(self.aws, self.settings.documents_table).put(record)
@@ -215,7 +252,33 @@ class Stack:
                 if last.get("status") == status:
                     return last
             time.sleep(POLL_SECONDS)
-        raise AssertionError(f"document {doc_id} did not reach {status}; last={last}")
+        raise AssertionError(
+            f"document {doc_id} did not reach {status} within {timeout:.0f}s; last={last}"
+        )
+
+    def wait_for_document_in(
+        self,
+        doc_id: str,
+        user: str,
+        statuses: frozenset[str],
+        *,
+        timeout: float = DOCUMENT_TIMEOUT,
+    ) -> dict[str, Any]:
+        """Wait for any state in a set; registration is transient once C2 runs."""
+        deadline = time.monotonic() + timeout
+        last: dict[str, Any] | None = None
+        while time.monotonic() < deadline:
+            response = self.request("GET", f"/documents/{doc_id}", user=user)
+            if response.status_code == 200:
+                last = response.json()
+                if last.get("status") in statuses:
+                    return last
+            time.sleep(POLL_SECONDS)
+        expected = ", ".join(sorted(statuses))
+        raise AssertionError(
+            f"document {doc_id} did not reach one of [{expected}] "
+            f"within {timeout:.0f}s; last={last}"
+        )
 
     def search_ids(self, user: str, query: str) -> set[str]:
         response = self.request("GET", "/documents", user=user, params={"q": query})
@@ -277,13 +340,41 @@ def build_stack() -> Stack:
         documents_table=env("RAG_DOCUMENTS_TABLE", DEFAULT_DOCUMENTS_TABLE),
         raw_docs_bucket=env("RAG_RAW_DOCS_BUCKET", DEFAULT_RAW_DOCS_BUCKET),
         audit_bucket=env("RAG_AUDIT_BUCKET", DEFAULT_AUDIT_BUCKET),
+        temp_meta_table=env("RAG_TEMP_META_TABLE", DEFAULT_TEMP_META_TABLE),
+        processed_bucket=env("RAG_PROCESSED_BUCKET", DEFAULT_PROCESSED_BUCKET),
+        quarantine_bucket=env("RAG_QUARANTINE_BUCKET", DEFAULT_QUARANTINE_BUCKET),
         file_index_name=env("RAG_FILE_INDEX", DEFAULT_FILE_INDEX),
     )
+    aws = AwsSessionFactory(settings)
+    configured_api_base = os.environ.get("RAG_API_BASE_URL") or file_env.get("RAG_API_BASE_URL")
+    api_base = (
+        configured_api_base.rstrip("/")
+        if configured_api_base
+        else _discover_api_base(settings, aws)
+    )
     return Stack(
-        api_base=env("RAG_API_BASE_URL", DEFAULT_API_BASE).rstrip("/"),
+        api_base=api_base,
         keycloak_url=env("KEYCLOAK_URL", DEFAULT_KEYCLOAK_URL).rstrip("/"),
         realm=env("OIDC_REALM", "rag"),
         passwords={user: env(env_name, "") for user, env_name in PASSWORD_ENV.items()},
         settings=settings,
-        aws=AwsSessionFactory(settings),
+        aws=aws,
     )
+
+
+def _discover_api_base(settings: Settings, aws: AwsSessionFactory) -> str:
+    """Find the applied REST API in the emulator so a re-apply's new id just works."""
+
+    async def run() -> str | None:
+        async with aws.client("apigateway") as client:
+            response = await client.get_rest_apis()
+        for api in response.get("items", []):
+            if api.get("name") == "rag-api-local":
+                endpoint = (settings.aws_endpoint_url or DEFAULT_AWS_ENDPOINT).rstrip("/")
+                return f"{endpoint}/restapis/{api['id']}/local/_user_request_"
+        return None
+
+    try:
+        return asyncio.run(run()) or DEFAULT_API_BASE
+    except Exception:
+        return DEFAULT_API_BASE

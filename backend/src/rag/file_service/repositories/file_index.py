@@ -19,10 +19,10 @@ from urllib.parse import quote
 import httpx
 
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
+from rag.commons.iso_time import to_iso
 from rag.commons.settings import Settings
 from rag.contracts.dtos import DocumentStatus
 from rag.file_service.models import DocumentRecord
-from rag.file_service.repositories.documents import to_iso
 
 _HTTP_OK = 200
 _HTTP_CREATED = 201

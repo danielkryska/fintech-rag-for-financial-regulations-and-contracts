@@ -98,11 +98,6 @@ output "file_reg_dlq_arn" {
   value       = aws_sqs_queue.file_reg_dlq.arn
 }
 
-output "raw_docs_created_rule_arn" {
-  description = "EventBridge rule ARN for S3 Object Created on raw/."
-  value       = aws_cloudwatch_event_rule.raw_docs_created.arn
-}
-
 output "file_service_function_name" {
   description = "File service Lambda function name."
   value       = aws_lambda_function.file_service.function_name

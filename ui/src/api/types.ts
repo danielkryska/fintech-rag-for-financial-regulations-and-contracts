@@ -32,7 +32,9 @@ export interface DocumentGet {
   status: DocumentStatus;
   archived: boolean;
   reasonCode?: string | null;
-  currentStep?: string | null;
+  currentStep?: ProcessingStep | null;
+  attempts?: number;
+  startedAt?: string | null;
   updatedAt: string;
   uploaderId: string;
 }
@@ -61,4 +63,58 @@ export interface DocumentUpdateRequest {
   filename?: string;
   docClass?: "general" | "regulated" | "client";
   aclGroups?: string[];
+}
+
+export interface FileProcessedEvent {
+  docId: string;
+  version: number;
+  tenant: string;
+  manifestKey: string;
+  chunkCount: number;
+  processedAt: string;
+}
+
+export type FileStatus =
+  | "UPLOADING"
+  | "REGISTERED"
+  | "EXTRACTING"
+  | "REDACTING"
+  | "PROCESSED"
+  | "INDEXING"
+  | "INDEXED"
+  | "QUARANTINED";
+
+export interface ProcessingJob {
+  docId: string;
+  version: number;
+  tenant: string;
+  step: ProcessingStep;
+  sourceKey: string;
+  attempt: number;
+}
+
+export type ProcessingStep =
+  | "REGISTER"
+  | "EXTRACT"
+  | "REDACT"
+  | "PROMOTE";
+
+export type RetryRequest = Record<string, never>;
+
+export interface RetryResponse {
+  docId: string;
+  version: number;
+  status: FileStatus;
+  currentStep?: ProcessingStep | null;
+  attempts: number;
+  updatedAt: string;
+}
+
+export interface StepDone {
+  docId: string;
+  version: number;
+  step: ProcessingStep;
+  outcome: "succeeded" | "failed";
+  reasonCode?: string | null;
+  outputKey?: string | null;
 }

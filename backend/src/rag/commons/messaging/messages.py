@@ -65,10 +65,10 @@ class IncomingMessage:
     def from_sqs(cls, raw: Mapping[str, Any]) -> IncomingMessage:
         receive_count = _receive_count(raw)
         return cls(
-            message_id=str(raw.get("MessageId", "")),
-            receipt_handle=str(raw.get("ReceiptHandle", "")),
-            body=str(raw.get("Body", "")),
-            attributes=_attributes(raw.get("MessageAttributes")),
+            message_id=str(_first(raw, "messageId", "MessageId") or ""),
+            receipt_handle=str(_first(raw, "receiptHandle", "ReceiptHandle") or ""),
+            body=str(_first(raw, "body", "Body") or ""),
+            attributes=_attributes(_first(raw, "messageAttributes", "MessageAttributes")),
             receive_count=receive_count,
         )
 
@@ -106,6 +106,13 @@ def message_attributes(token: str | None = None) -> dict[str, str]:
     return attributes
 
 
+def _first(raw: Mapping[str, Any], *names: str) -> Any:
+    for name in names:
+        if name in raw:
+            return raw[name]
+    return None
+
+
 def _attributes(raw: Any) -> dict[str, str]:
     if not isinstance(raw, Mapping):
         return {}
@@ -113,19 +120,19 @@ def _attributes(raw: Any) -> dict[str, str]:
     for name, entry in raw.items():
         if not isinstance(entry, Mapping):
             continue
-        value = entry.get("StringValue")
+        value = _first(entry, "stringValue", "StringValue")
         if value is None:
-            value = entry.get("BinaryValue")
+            value = _first(entry, "binaryValue", "BinaryValue")
         if value is not None:
             attributes[str(name)] = str(value)
     return attributes
 
 
 def _receive_count(raw: Mapping[str, Any]) -> int:
-    attributes = raw.get("Attributes")
+    attributes = _first(raw, "attributes", "Attributes")
     if not isinstance(attributes, Mapping):
         return 1
-    value = attributes.get("ApproximateReceiveCount")
+    value = _first(attributes, "approximateReceiveCount", "ApproximateReceiveCount")
     if not isinstance(value, (str, int)):
         return 1
     try:

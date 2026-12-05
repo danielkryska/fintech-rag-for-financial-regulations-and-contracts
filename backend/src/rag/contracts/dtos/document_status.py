@@ -6,9 +6,7 @@ from enum import StrEnum
 
 
 class DocumentStatus(StrEnum):
-    """Lifecycle status of a document record. v1 reaches UPLOADING and REGISTERED in the files
-    slice; later processing chunks add the remaining transitions.
-    """
+    """Lifecycle status of a document record across the files and processing slices."""
 
     UPLOADING = "UPLOADING"
     REGISTERED = "REGISTERED"

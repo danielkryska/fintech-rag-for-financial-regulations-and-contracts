@@ -1,17 +1,20 @@
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from rag.commons.auth import Entitlements
+from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.uow import UnitOfWork
-from rag.contracts.dtos import DocumentStatus
-from rag.file_service.models import DocumentRecord, RawObjectInfo
+from rag.contracts.dtos import DocumentStatus, FileStatus, ProcessingStep
+from rag.file_service.models import DocumentRecord, ProcessingRecord, RawObjectInfo
 from rag.file_service.repositories.directory import DirectoryRepository, DirectoryUser
 from rag.file_service.repositories.documents import DocumentsRepository
 from rag.file_service.repositories.file_index import FileIndexRepository
+from rag.file_service.repositories.processing import ProcessingRepository
 from rag.file_service.repositories.raw_documents import RawDocumentsRepository
 
 NOW = datetime(2026, 12, 2, 10, 0, tzinfo=UTC)
@@ -36,6 +39,24 @@ def make_record(**overrides: Any) -> DocumentRecord:
     }
     values.update(overrides)
     return DocumentRecord(**values)
+
+
+def make_processing_record(**overrides: Any) -> ProcessingRecord:
+    values: dict[str, Any] = {
+        "doc_id": "doc-1",
+        "version": 1,
+        "tenant": "acme",
+        "status": FileStatus.QUARANTINED,
+        "current_step": None,
+        "completed_steps": (ProcessingStep.REGISTER,),
+        "attempts": 1,
+        "started_at": NOW,
+        "updated_at": NOW,
+        "completed_at": NOW,
+        "reason_code": "PDF_ENCRYPTED",
+    }
+    values.update(overrides)
+    return ProcessingRecord(**values)
 
 
 def make_entitlements(**overrides: Any) -> Entitlements:
@@ -68,6 +89,7 @@ class FakeDocuments(DocumentsRepository):
         self.registered: list[str] = []
         self.quarantined: list[tuple[str, str]] = []
         self.archived: list[str] = []
+        self.resets: list[tuple[str, DocumentStatus, ProcessingStep]] = []
         self.conditional_fails = False
         self.raise_on_get: Exception | None = None
 
@@ -149,6 +171,72 @@ class FakeDocuments(DocumentsRepository):
         )
         return True
 
+    async def reset_processing(  # noqa: PLR0913 - mirrors the repository signature
+        self,
+        record: DocumentRecord,
+        *,
+        status: DocumentStatus,
+        current_step: ProcessingStep,
+        attempts: int,
+        started_at: datetime,
+        at: datetime,
+    ) -> bool:
+        self.resets.append((record.doc_id, status, current_step))
+        current = self.records.get(record.doc_id, record)
+        if (
+            self.conditional_fails
+            or current.archived
+            or current.status is not DocumentStatus.QUARANTINED
+        ):
+            return False
+        self.records[record.doc_id] = replace(
+            current,
+            status=status,
+            current_step=current_step,
+            attempts=attempts,
+            started_at=started_at,
+            reason_code=None,
+            updated_at=at,
+        )
+        return True
+
+
+class FakeProcessing(ProcessingRepository):
+    def __init__(self, records: list[ProcessingRecord] | None = None) -> None:
+        self.records = {f"{record.doc_id}#{record.version}": record for record in (records or [])}
+        self.reset_calls: list[tuple[str, ProcessingStep, FileStatus, int]] = []
+        self.conditional_fails = False
+
+    async def get(self, doc_id: str, version: int) -> ProcessingRecord | None:
+        return self.records.get(f"{doc_id}#{version}")
+
+    async def reset_for_retry(  # noqa: PLR0913 - mirrors the repository signature
+        self,
+        record: ProcessingRecord,
+        *,
+        step: ProcessingStep,
+        status: FileStatus,
+        attempts: int,
+        started_at: datetime,
+        at: datetime,
+    ) -> bool:
+        self.reset_calls.append((record.doc_id, step, status, attempts))
+        key = f"{record.doc_id}#{record.version}"
+        current = self.records.get(key, record)
+        if self.conditional_fails or current.status is not FileStatus.QUARANTINED:
+            return False
+        self.records[key] = replace(
+            current,
+            status=status,
+            current_step=step,
+            attempts=attempts,
+            started_at=started_at,
+            updated_at=at,
+            completed_at=None,
+            reason_code=None,
+        )
+        return True
+
 
 class FakeRaw(RawDocumentsRepository):
     def __init__(
@@ -156,8 +244,10 @@ class FakeRaw(RawDocumentsRepository):
         objects: dict[str, RawObjectInfo] | None = None,
         *,
         max_bytes: int = 52_428_800,
+        contents: dict[str, bytes] | None = None,
     ) -> None:
         self.objects = dict(objects or {})
+        self.contents = dict(contents or {})
         self._max_bytes = max_bytes
         self.presign_calls: list[dict[str, Any]] = []
 
@@ -181,6 +271,13 @@ class FakeRaw(RawDocumentsRepository):
 
     async def head(self, object_key: str) -> RawObjectInfo | None:
         return self.objects.get(object_key)
+
+    async def stream(self, object_key: str) -> AsyncGenerator[bytes, None]:
+        content = self.contents.get(object_key)
+        if content is None:
+            raise PermanentError(ErrorCode.NOT_FOUND, "the raw object does not exist")
+        for offset in range(0, len(content), 4):
+            yield content[offset : offset + 4]
 
     @property
     def max_upload_bytes(self) -> int:
@@ -259,6 +356,14 @@ class RecordingUnitOfWork(UnitOfWork):
     async def rollback(self) -> None:
         self.rollbacks += 1
         await super().rollback()
+
+
+class FakeQueue:
+    def __init__(self) -> None:
+        self.messages: list[Any] = []
+
+    async def send(self, message: Any) -> None:
+        self.messages.append(message)
 
 
 class FakeMonotonic:

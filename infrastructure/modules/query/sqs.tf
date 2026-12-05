@@ -37,34 +37,6 @@ resource "aws_sqs_queue_redrive_allow_policy" "file_reg_dlq" {
   })
 }
 
-resource "aws_cloudwatch_event_rule" "raw_docs_created" {
-  name        = "${var.name_prefix}-raw-docs-created-${var.env}"
-  description = "S3 Object Created for raw/ documents (${var.env})"
-
-  event_pattern = jsonencode({
-    source      = ["aws.s3"]
-    detail-type = ["Object Created"]
-    detail = {
-      bucket = {
-        name = [aws_s3_bucket.raw_docs.id]
-      }
-      object = {
-        key = [{ prefix = "raw/" }]
-      }
-    }
-  })
-
-  tags = merge(local.tags, {
-    Name = "${var.name_prefix}-raw-docs-created-${var.env}"
-  })
-}
-
-resource "aws_cloudwatch_event_target" "raw_docs_created" {
-  rule      = aws_cloudwatch_event_rule.raw_docs_created.name
-  target_id = "rag-file-reg"
-  arn       = aws_sqs_queue.file_reg.arn
-}
-
 data "aws_iam_policy_document" "file_reg_queue" {
   statement {
     sid    = "AllowEventBridgeRule"
@@ -81,7 +53,7 @@ data "aws_iam_policy_document" "file_reg_queue" {
     condition {
       test     = "ArnEquals"
       variable = "aws:SourceArn"
-      values   = [aws_cloudwatch_event_rule.raw_docs_created.arn]
+      values   = [var.raw_docs_created_rule_arn]
     }
   }
 }

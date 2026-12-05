@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from rag.commons.iso_time import to_iso
 from rag.contracts.dtos import (
     DocumentCreateResponse,
     DocumentGet,
@@ -7,7 +8,6 @@ from rag.contracts.dtos import (
     DocumentStatus,
 )
 from rag.file_service.models import DocumentRecord
-from rag.file_service.repositories.documents import to_iso
 
 
 def to_document_get(record: DocumentRecord) -> DocumentGet:
@@ -25,6 +25,8 @@ def to_document_get(record: DocumentRecord) -> DocumentGet:
         archived=record.archived,
         reasonCode=record.reason_code,
         currentStep=record.current_step,
+        attempts=record.attempts,
+        startedAt=to_iso(record.started_at) if record.started_at else None,
         updatedAt=to_iso(record.updated_at),
         uploaderId=record.uploader_id,
     )

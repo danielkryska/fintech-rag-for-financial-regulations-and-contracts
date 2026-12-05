@@ -104,9 +104,24 @@
       "description": "Processing step in progress; null when no processing step is active.",
       "anyOf": [
         {
+          "$ref": "processing-step.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Failed attempts spent on the current step."
+    },
+    "startedAt": {
+      "description": "ISO 8601 timestamp when processing last started; null before the first step.",
+      "anyOf": [
+        {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 64
+          "format": "date-time"
         },
         {
           "type": "null"
@@ -142,6 +157,8 @@
       "archived": false,
       "reasonCode": null,
       "currentStep": null,
+      "attempts": 0,
+      "startedAt": null,
       "updatedAt": "2026-12-02T10:15:30Z",
       "uploaderId": "rita"
     }

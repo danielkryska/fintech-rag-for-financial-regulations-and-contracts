@@ -8,7 +8,7 @@ a flag (ADR-0006). All writes are idempotent or conditional.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
@@ -16,7 +16,8 @@ from botocore.exceptions import ClientError
 
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
-from rag.contracts.dtos import DocumentStatus
+from rag.commons.iso_time import parse_iso, to_iso
+from rag.contracts.dtos import DocumentStatus, ProcessingStep
 from rag.file_service.models import DocumentRecord
 
 TABLE_PK = "PK"
@@ -31,14 +32,6 @@ _MAX_QUERY_PAGES = 10
 
 def _sk(version: int) -> str:
     return f"v{version}"
-
-
-def to_iso(value: datetime) -> str:
-    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
-
-
-def parse_iso(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
 def raw_item(record: DocumentRecord) -> dict[str, Any]:
@@ -60,7 +53,9 @@ def raw_item(record: DocumentRecord) -> dict[str, Any]:
         "status": str(record.status),
         "archived": record.archived,
         "reasonCode": record.reason_code,
-        "currentStep": record.current_step,
+        "currentStep": str(record.current_step) if record.current_step else None,
+        "attempts": record.attempts,
+        "startedAt": to_iso(record.started_at) if record.started_at else None,
         "updatedAt": to_iso(record.updated_at),
         "archivedAt": to_iso(record.archived_at) if record.archived_at else None,
         "uploaderId": record.uploader_id,
@@ -96,7 +91,9 @@ class DocumentsRepository:
             object_key=str(row["objectKey"]),
             archived=bool(row.get("archived", False)),
             reason_code=_optional_str(row.get("reasonCode")),
-            current_step=_optional_str(row.get("currentStep")),
+            current_step=_optional_step(row.get("currentStep")),
+            attempts=int(row.get("attempts", 0)),
+            started_at=(parse_iso(str(row["startedAt"])) if row.get("startedAt") else None),
             archived_at=(parse_iso(str(row["archivedAt"])) if row.get("archivedAt") else None),
         )
 
@@ -266,6 +263,53 @@ class DocumentsRepository:
             },
         )
 
+    async def reset_processing(  # noqa: PLR0913 - one conditional reset
+        self,
+        record: DocumentRecord,
+        *,
+        status: DocumentStatus,
+        current_step: ProcessingStep,
+        attempts: int,
+        started_at: datetime,
+        at: datetime,
+    ) -> bool:
+        values = {
+            ":status": self._serializer.serialize(str(status)),
+            ":current": self._serializer.serialize(str(current_step)),
+            ":attempts": self._serializer.serialize(attempts),
+            ":startedAt": self._serializer.serialize(to_iso(started_at)),
+            ":none": self._serializer.serialize(None),
+            ":updatedAt": self._serializer.serialize(to_iso(at)),
+            ":gsi1sk": self._serializer.serialize(to_iso(at)),
+            ":version": self._serializer.serialize(record.version),
+            ":quarantined": self._serializer.serialize(str(DocumentStatus.QUARANTINED)),
+            ":false": self._serializer.serialize(False),
+        }
+        return await self._update(
+            doc_id=record.doc_id,
+            version=record.version,
+            update_expression=(
+                "SET #status = :status, #current = :current, #attempts = :attempts, "
+                "#startedAt = :startedAt, #reasonCode = :none, #updatedAt = :updatedAt, "
+                "GSI1SK = :gsi1sk"
+            ),
+            condition_expression=(
+                "attribute_exists(PK) AND #version = :version AND #status = :quarantined "
+                "AND (attribute_not_exists(#archived) OR #archived = :false)"
+            ),
+            values=values,
+            names={
+                "#status": "status",
+                "#current": "currentStep",
+                "#attempts": "attempts",
+                "#startedAt": "startedAt",
+                "#reasonCode": "reasonCode",
+                "#updatedAt": "updatedAt",
+                "#version": "version",
+                "#archived": "archived",
+            },
+        )
+
     async def _transition(
         self,
         record: DocumentRecord,
@@ -350,3 +394,7 @@ def _error_code(exc: ClientError) -> str:
 
 def _optional_str(value: Any) -> str | None:
     return str(value) if value is not None else None
+
+
+def _optional_step(value: Any) -> ProcessingStep | None:
+    return ProcessingStep(str(value)) if value is not None else None

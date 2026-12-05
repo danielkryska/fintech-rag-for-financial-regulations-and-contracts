@@ -1,0 +1,61 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Length 555 >>
+stream
+BT
+/F1 11 Tf
+14 TL
+72 740 Td
+(SYNTHETIC PII FIXTURE - NOT REAL DATA) Tj
+T*
+() Tj
+T*
+(Customer record: Anna Beispiel) Tj
+T*
+(IBAN: CH00 0000 1111 2222 3333 4) Tj
+T*
+(Email: anna.beispiel@example.test) Tj
+T*
+(Phone: +41 44 000 00 00) Tj
+T*
+(AHV: 756.0000.0000.00) Tj
+T*
+() Tj
+T*
+(Jean Dupont - jean.dupont@example.test - +33 1 00 00 00 00) Tj
+T*
+(Mario Rossi - mario.rossi@example.test - +39 02 0000 0000) Tj
+T*
+(Jan Nowak - jan.nowak@example.test - +48 22 000 00 00) Tj
+T*
+() Tj
+T*
+(All names, accounts, and contact details are invented for testing.) Tj
+ET
+endstream
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000000338 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+944
+%%EOF

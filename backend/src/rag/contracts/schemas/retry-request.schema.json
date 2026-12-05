@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/retry-request.schema.json",
+  "title": "RetryRequest",
+  "description": "Body of POST /documents/{docId}/retry. The server derives the failed step from the processing record, so the body carries no fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {},
+  "examples": [
+    {}
+  ]
+}

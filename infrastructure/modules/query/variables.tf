@@ -202,3 +202,70 @@ variable "enable_file_reg_event_source" {
   type        = bool
   default     = true
 }
+
+variable "temp_meta_table_name" {
+  description = "Processing-record table name used by the retry route."
+  type        = string
+}
+
+variable "temp_meta_table_arn" {
+  description = "Processing-record table ARN used by the retry route IAM policy."
+  type        = string
+}
+
+variable "temp_meta_ttl_days" {
+  description = "TTL applied to retry-reset processing records."
+  type        = number
+  default     = 7
+}
+
+variable "orchestrator_queue_url" {
+  description = "Orchestrator FIFO queue URL used by registration and retry."
+  type        = string
+}
+
+variable "orchestrator_queue_arn" {
+  description = "Orchestrator FIFO queue ARN."
+  type        = string
+}
+
+variable "pdf_queue_url" {
+  description = "PDF worker FIFO queue URL used by retry."
+  type        = string
+}
+
+variable "pdf_queue_arn" {
+  description = "PDF worker FIFO queue ARN."
+  type        = string
+}
+
+variable "pii_queue_url" {
+  description = "PII worker FIFO queue URL used by retry."
+  type        = string
+}
+
+variable "pii_queue_arn" {
+  description = "PII worker FIFO queue ARN."
+  type        = string
+}
+
+variable "temp_reg_queue_url" {
+  description = "Promotion worker FIFO queue URL used by retry."
+  type        = string
+}
+
+variable "temp_reg_queue_arn" {
+  description = "Promotion worker FIFO queue ARN."
+  type        = string
+}
+
+variable "ingest_client_secret" {
+  description = "Keycloak client secret for the rag-ingest service identity."
+  type        = string
+  sensitive   = true
+}
+
+variable "raw_docs_created_rule_arn" {
+  description = "EventBridge rule ARN the raw-docs queue policy trusts."
+  type        = string
+}

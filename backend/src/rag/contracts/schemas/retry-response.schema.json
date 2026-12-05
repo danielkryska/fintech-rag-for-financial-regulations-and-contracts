@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/retry-response.schema.json",
+  "title": "RetryResponse",
+  "description": "Response of POST /documents/{docId}/retry: the document status after the failed step was reset and re-enqueued.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "docId",
+    "version",
+    "status",
+    "attempts",
+    "updatedAt"
+  ],
+  "properties": {
+    "docId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Stable document identifier."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Document version being retried."
+    },
+    "status": {
+      "$ref": "file-status.schema.json",
+      "description": "Status after the retry was accepted."
+    },
+    "currentStep": {
+      "description": "Processing step in progress after the retry; null when no step is active.",
+      "anyOf": [
+        {
+          "$ref": "processing-step.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attempts": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Attempt count of the retried step."
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp of the retry update."
+    }
+  },
+  "examples": [
+    {
+      "docId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "version": 1,
+      "status": "EXTRACTING",
+      "currentStep": "EXTRACT",
+      "attempts": 1,
+      "updatedAt": "2026-12-02T10:15:30Z"
+    }
+  ]
+}

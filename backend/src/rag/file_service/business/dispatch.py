@@ -14,10 +14,12 @@ from rag.contracts.dtos import (
     DocumentCreateRequest,
     DocumentSearchQuery,
     DocumentUpdateRequest,
+    RetryRequest,
 )
 from rag.file_service.business.archive import ArchiveService
 from rag.file_service.business.documents import DocumentService
 from rag.file_service.business.entitlement import EntitlementResolver, require_entitled_groups
+from rag.file_service.business.retry import RetryService
 from rag.file_service.business.upload import UploadService
 from rag.file_service.events import HEALTH_RESOURCE
 
@@ -26,6 +28,7 @@ UnitOfWorkFactory = Callable[[], UnitOfWork]
 Route = tuple[str, str]
 DOCUMENTS_ROUTE: Route = ("GET", "/documents")
 DOCUMENT_ITEM_ROUTE: Route = ("GET", "/documents/{docId}")
+RETRY_ROUTE: Route = ("POST", "/documents/{docId}/retry")
 HEALTH_ROUTE: Route = ("GET", HEALTH_RESOURCE)
 ROUTES: frozenset[Route] = frozenset(
     {
@@ -34,6 +37,7 @@ ROUTES: frozenset[Route] = frozenset(
         DOCUMENT_ITEM_ROUTE,
         ("PATCH", "/documents/{docId}"),
         ("DELETE", "/documents/{docId}"),
+        RETRY_ROUTE,
         HEALTH_ROUTE,
     }
 )
@@ -49,18 +53,20 @@ class HandlerResult:
 
 
 class RequestDispatcher:
-    def __init__(
+    def __init__(  # noqa: PLR0913 - one dispatcher's explicit dependencies
         self,
         *,
         uploads: UploadService,
         documents: DocumentService,
         archive: ArchiveService,
+        retries: RetryService,
         entitlements: EntitlementResolver,
         unit_of_work_factory: UnitOfWorkFactory,
     ) -> None:
         self._uploads = uploads
         self._documents = documents
         self._archive = archive
+        self._retries = retries
         self._entitlements = entitlements
         self._unit_of_work_factory = unit_of_work_factory
 
@@ -130,6 +136,14 @@ class RequestDispatcher:
                 unit_of_work,
             )
             return HandlerResult(_HTTP_OK, updated.model_dump(mode="json"))
+        if route == RETRY_ROUTE:
+            _parse_retry_body(body)
+            retried = await self._retries.retry(
+                _require_doc_id(doc_id),
+                entitlements,
+                unit_of_work,
+            )
+            return HandlerResult(_HTTP_OK, retried.model_dump(mode="json"))
         archive_request = _parse_archive_body(body)
         archived = await self._archive.archive(
             _require_doc_id(doc_id),
@@ -157,6 +171,12 @@ def _parse_archive_body(body: str | None) -> DocumentArchiveRequest:
     if body is None or not body.strip():
         return DocumentArchiveRequest()
     return _parse_body(DocumentArchiveRequest, body)
+
+
+def _parse_retry_body(body: str | None) -> RetryRequest:
+    if body is None or not body.strip():
+        return RetryRequest()
+    return _parse_body(RetryRequest, body)
 
 
 def _parse_query(query: Mapping[str, str]) -> DocumentSearchQuery:
@@ -200,6 +220,7 @@ __all__ = [
     "DOCUMENTS_ROUTE",
     "DOCUMENT_ITEM_ROUTE",
     "HEALTH_ROUTE",
+    "RETRY_ROUTE",
     "ROUTES",
     "HandlerResult",
     "RequestDispatcher",

@@ -1,261 +1,407 @@
 <mxfile host="app.diagrams.net">
   <diagram id="step1-lvl3-v1-file-service" name="L3 File service (AWS)">
-    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2800" pageHeight="1900" math="0" shadow="0">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2440" pageHeight="2450" math="0" shadow="0">
       <root>
         <mxCell id="0" />
         <mxCell id="1" parent="0" />
-        <mxCell id="title" value="&lt;b style=&quot;font-size:18px&quot;&gt;C4 Level 3 - File service / BFF routes (step 1, aws, v1, Draft)&lt;/b&gt;&lt;br&gt;Date: 2026-12-02 · Status: Draft · Realises the file-routes container and the file-registration flow of step1_lvl2_v10 in architecture/c4/; AWS containers from aws_step1_lvl2_v15&lt;br&gt;Requirements: FR-01 (upload/registration only), FR-04, FR-07, FR-09, NFR-03, NFR-06 · ADRs: 0006 lifecycle, 0007 encryption, 0008 private ingress, 0011 permissions, 0016 audit, 0017 observability, 0020 residency, 0021 backup&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Three system bands: Representation (API Gateway REST handler, DTOs, response mapping) → Business logic (dispatch, upload, document, archive, registration, entitlement, validation, search, presign, audit) → Repository (DynamoDB, S3, OpenSearch, audit). The records actor and VPN/WAF ingress are outside the bands; the right panel is an intentional platform annotation, not a fourth band. Backup/SIEM/CDN are target-state and deferred per DECISIONS.md.&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
-          <mxGeometry x="40" y="10" width="2720" height="110" as="geometry" />
+        <mxCell id="title" value="&lt;b style=&quot;font-size:18px&quot;&gt;C4 Level 3 - File service / BFF routes (step 1, aws, v1, Confirmed)&lt;/b&gt;&lt;br&gt;Date: 2026-12-04 · Status: Confirmed · Realises the file-routes container and the file-registration flow of step1_lvl2_v10 in architecture/c4/; AWS containers from aws_step1_lvl2_v16&lt;br&gt;Requirements: FR-01 (upload/registration only), FR-04, FR-07, FR-09 (partial: archived flag + audit only), NFR-03, NFR-06 · ADRs: 0002 orchestration, 0006 lifecycle, 0007 encryption, 0008 private ingress, 0011 permissions, 0016 audit, 0017 observability, 0020 residency, 0021 backup&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Three system bands: Representation (API Gateway REST handler, DTOs, response mapping) → Business logic (dispatch, upload, document, archive, registration, entitlement, validation, search, presign, audit) → Repository (DynamoDB, S3, OpenSearch, audit). The records actor and VPN/WAF ingress are outside the bands; the right panel is an intentional platform annotation, not a fourth band. Backup/SIEM/CDN are target-state and deferred per DECISIONS.md.&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Naming: these AWS-specific drawings follow the repository's step&amp;lt;K&amp;gt;_lvl3_v&amp;lt;N&amp;gt;_&amp;lt;container&amp;gt; convention (exception to the command's lvl3_v&amp;lt;K&amp;gt;_aws_* spelling).&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="1920" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="band-representation" value="&lt;b&gt;Representation (API Gateway REST event handler, DTOs, response mapping)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="40" y="280" width="2280" height="300" as="geometry" />
+        <mxCell id="band-representation" value="&lt;b&gt;Representation (API Gateway REST event handler,&lt;br&gt;DTOs, response mapping)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="360" width="1920" height="430" as="geometry" />
         </mxCell>
-        <mxCell id="band-business" value="&lt;b&gt;Business logic (services, entitlement, validation, search, presign, audit)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="40" y="620" width="2280" height="560" as="geometry" />
+        <mxCell id="band-business" value="&lt;b&gt;Business logic (services, entitlement,&lt;br&gt;validation, search, presign, audit)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="930" width="1920" height="730" as="geometry" />
         </mxCell>
-        <mxCell id="band-repository" value="&lt;b&gt;Repository (DynamoDB, S3, OpenSearch, audit)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="40" y="1210" width="2280" height="520" as="geometry" />
+        <mxCell id="band-repository" value="&lt;b&gt;Repository (DynamoDB, S3, OpenSearch, audit)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=bottom;align=left;spacingLeft=10;spacingBottom=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1810" width="1920" height="400" as="geometry" />
         </mxCell>
         <mxCell id="actor-records" value="&lt;b&gt;Records administrator / Employee&lt;/b&gt;&lt;br&gt;[Person]&lt;br&gt;• records-admin uploads, renames, archives&lt;br&gt;• employees list and search entitled files" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
-          <mxGeometry x="60" y="140" width="180" height="110" as="geometry" />
+          <mxGeometry x="70" y="140" width="180" height="110" as="geometry" />
         </mxCell>
         <mxCell id="ingress-vpn" value="&lt;b&gt;Client VPN endpoint&lt;/b&gt;&lt;br&gt;[AWS Client VPN]&lt;br&gt;• private-only ingress (ADR-0008)&lt;br&gt;• certificate + IdP authentication&lt;br&gt;• real-AWS only; not in local v1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E8F1FB;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
-          <mxGeometry x="270" y="145" width="170" height="100" as="geometry" />
+          <mxGeometry x="400" y="140" width="170" height="80" as="geometry" />
         </mxCell>
         <mxCell id="ingress-waf" value="&lt;b&gt;Web ACL&lt;/b&gt;&lt;br&gt;[AWS WAF]&lt;br&gt;• managed rules + rate limit&lt;br&gt;• real-AWS only; not in local v1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E8F1FB;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
-          <mxGeometry x="470" y="145" width="150" height="100" as="geometry" />
+          <mxGeometry x="720" y="140" width="150" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="note-ingress" value="&lt;b&gt;Private ingress and v1 scope&lt;/b&gt;&lt;br&gt;The records actor reaches the API only through the corporate VPN and WAF. No public endpoint exists. VPN and WAF are real-AWS only and are not in the local v1 stack (DECISIONS.md); MiniStack is reached on localhost. The right-hand panel is an intentional platform/infrastructure annotation, not a fourth system band.&lt;br&gt;&lt;b&gt;L2/L3 consolidation:&lt;/b&gt; the L2 and AWS L2 show API GW → BFF and a separate rag-file-service-prod polling rag-file-reg. In the C1 v1 slice the file-route BFF is consolidated into rag-file-service-prod; rag-bff-prod remains the step-3 query BFF. Deliberate v1 consolidation." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="660" y="140" width="500" height="110" as="geometry" />
+        <mxCell id="note-ingress" value="&lt;b&gt;Private ingress and v1 scope&lt;/b&gt;&lt;br&gt;The records actor reaches the API only through the corporate VPN and WAF. No public endpoint exists. VPN and WAF are real-AWS only and are not in the local v1 stack (DECISIONS.md); MiniStack is reached on localhost. The right-hand panel is an intentional platform/infrastructure annotation, not a fourth system band.&lt;br&gt;&lt;b&gt;L2/L3 consolidation:&lt;/b&gt; the L2 and AWS L2 show API GW → BFF and a separate rag-file-service-prod polling rag-file-reg. In the C1 v1 slice the file-route BFF is consolidated into rag-file-service-prod; rag-bff-prod remains the step-3 query BFF. The BFF consolidation is recorded in DECISIONS.md." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1020" y="140" width="520" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="r-apigw" value="&lt;b&gt;rag-api-prod&lt;/b&gt;&lt;br&gt;[Amazon API Gateway REST]&lt;br&gt;• PRIVATE endpoint; WAF in front&lt;br&gt;• POST/GET/GET-id/PATCH/DELETE documents, GET /health&lt;br&gt;• REQUEST authorizer, 60 s result cache&lt;br&gt;• 10,000 rps, 429 on throttle, 10 s integration timeout" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E8F1FB;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="40" y="60" width="220" height="100" as="geometry" />
+        <mxCell id="r-apigw" value="&lt;b&gt;rag-api-prod&lt;/b&gt;&lt;br&gt;[Amazon API Gateway REST]&lt;br&gt;• PRIVATE endpoint; WAF in front&lt;br&gt;• POST/GET/GET-id/PATCH/DELETE documents, POST /documents/{docId}/retry, GET /health&lt;br&gt;• REQUEST authorizer, 60 s result cache&lt;br&gt;• 10,000 rps, 429 on throttle, authorizer timeout 10 s" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E8F1FB;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="640" y="80" width="220" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="r-lambda" value="&lt;b&gt;rag-file-service-prod&lt;/b&gt;&lt;br&gt;[AWS Lambda function]&lt;br&gt;• runs handler + services + repositories&lt;br&gt;• 512 MB&lt;br&gt;• consolidates the file-route BFF in v1; rag-bff-prod is the step-3 query BFF&lt;br&gt;• polls rag-file-reg (standard SQS, DLQ, SSE-KMS, maxReceiveCount=3)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="1030" y="80" width="220" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="r-handler" value="&lt;b&gt;routes/documents.py&lt;/b&gt;&lt;br&gt;[Python 3.12 handler]&lt;br&gt;• parses method, path, query, body&lt;br&gt;• dispatches to one service (upload, document, archive, retry)&lt;br&gt;• maps AppError to HTTP status" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="1360" y="80" width="220" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="r-dto" value="&lt;b&gt;contracts DTOs&lt;/b&gt;&lt;br&gt;[Pydantic v2]&lt;br&gt;• DocumentCreateRequest, DocumentUpdateRequest&lt;br&gt;• DocumentSearchQuery, DocumentArchiveRequest&lt;br&gt;• RetryRequest (empty), RetryResponse&lt;br&gt;• extra=forbid" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5F2A5;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="1690" y="80" width="190" height="130" as="geometry" />
         </mxCell>
         <mxCell id="r-authorizer" value="&lt;b&gt;rag-authorizer-prod&lt;/b&gt;&lt;br&gt;[AWS Lambda authorizer]&lt;br&gt;• authenticates RS256 JWT only&lt;br&gt;• returns userId, tenant, groups, roles&lt;br&gt;• does not decide entitlements (step3_lvl3_v1_api-authorizer)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E8F1FB;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="40" y="190" width="220" height="70" as="geometry" />
-        </mxCell>
-        <mxCell id="r-lambda" value="&lt;b&gt;rag-file-service-prod&lt;/b&gt;&lt;br&gt;[AWS Lambda function]&lt;br&gt;• runs handler + services + repositories&lt;br&gt;• reserved concurrency, 512 MB&lt;br&gt;• consolidates the file-route BFF in v1; rag-bff-prod is the step-3 query BFF&lt;br&gt;• polls rag-file-reg (standard SQS, DLQ, SSE-KMS, maxReceiveCount=3)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="300" y="60" width="220" height="100" as="geometry" />
-        </mxCell>
-        <mxCell id="r-handler" value="&lt;b&gt;routes/documents.py&lt;/b&gt;&lt;br&gt;[Python 3.12 handler]&lt;br&gt;• parses method, path, query, body&lt;br&gt;• dispatches to one service&lt;br&gt;• maps AppError to HTTP status" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="560" y="60" width="220" height="100" as="geometry" />
-        </mxCell>
-        <mxCell id="r-dto" value="&lt;b&gt;contracts DTOs&lt;/b&gt;&lt;br&gt;[Pydantic v2]&lt;br&gt;• DocumentCreateRequest, DocumentUpdateRequest&lt;br&gt;• DocumentSearchQuery, DocumentArchiveRequest&lt;br&gt;• extra=forbid" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5F2A5;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="820" y="60" width="180" height="90" as="geometry" />
-        </mxCell>
-        <mxCell id="r-mapper" value="&lt;b&gt;mappers.py&lt;/b&gt;&lt;br&gt;[Python · pure]&lt;br&gt;• DTO → command/query&lt;br&gt;• result → DocumentGet/List/Response" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5F2A5;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="1040" y="60" width="180" height="90" as="geometry" />
+          <mxGeometry x="640" y="300" width="220" height="90" as="geometry" />
         </mxCell>
         <mxCell id="r-errors" value="&lt;b&gt;commons.errors&lt;/b&gt;&lt;br&gt;[Python · AppError]&lt;br&gt;• 400/401/403/404/409/500&lt;br&gt;• no token or PII in the response" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#000000;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
-          <mxGeometry x="560" y="190" width="220" height="70" as="geometry" />
+          <mxGeometry x="1360" y="300" width="220" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="note-routes" value="&lt;b&gt;Route and status contract&lt;/b&gt;&lt;br&gt;&lt;b&gt;POST /documents&lt;/b&gt; records-admin; PDF ≤ 50 MB; aclGroup ⊆ caller groups; status UPLOADING; returns docId/version/presigned PUT (15 min).&lt;br&gt;&lt;b&gt;GET /documents?q=&amp;amp;status=&lt;/b&gt; tenant + ACL filter; q = multi_match on rag-files.&lt;br&gt;&lt;b&gt;GET /documents/{docId}&lt;/b&gt; entitled caller only.&lt;br&gt;&lt;b&gt;PATCH /documents/{docId}&lt;/b&gt; records-admin rename/docClass/ACL.&lt;br&gt;&lt;b&gt;DELETE /documents/{docId}&lt;/b&gt; archive flag + audit; raw object retained.&lt;br&gt;&lt;b&gt;GET /health&lt;/b&gt; no auth.&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Contract note: ARCHIVED is not in the step-1 DocumentStatus contract; the implementation step adds an &lt;b&gt;archived&lt;/b&gt; flag (or a new status) and its contract test. The drawing shows the flag, not a claim that the status exists today.&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;The browser PUTs the binary directly to S3 with the returned presigned URL (15 min, 50 MB); the binary never passes through API Gateway or Lambda.&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="band-representation">
-          <mxGeometry x="1260" y="50" width="980" height="230" as="geometry" />
+        <mxCell id="r-mapper" value="&lt;b&gt;mappers.py&lt;/b&gt;&lt;br&gt;[Python · pure]&lt;br&gt;• DTO → command/query&lt;br&gt;• result → DocumentGet/List/Response" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5F2A5;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="1690" y="300" width="190" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="b-dispatch" value="&lt;b&gt;RequestDispatcher&lt;/b&gt;&lt;br&gt;[Python · one regular service]&lt;br&gt;• validates route shape&lt;br&gt;• resolves entitlements, then calls UploadService, DocumentService or ArchiveService&lt;br&gt;• owns the request unit of work" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="610" y="60" width="260" height="100" as="geometry" />
+        <mxCell id="note-routes" value="&lt;b&gt;Route and status contract&lt;/b&gt;&lt;br&gt;&lt;b&gt;POST /documents&lt;/b&gt; records-admin; PDF ≤ 50 MB; aclGroup ⊆ caller groups; status UPLOADING; returns docId/version/presigned PUT (15 min).&lt;br&gt;&lt;b&gt;GET /documents?q=&amp;amp;status=&lt;/b&gt; tenant + ACL filter; q = multi_match on rag-files.&lt;br&gt;&lt;b&gt;GET /documents/{docId}&lt;/b&gt; entitled caller only.&lt;br&gt;&lt;b&gt;PATCH /documents/{docId}&lt;/b&gt; records-admin rename/docClass/ACL.&lt;br&gt;&lt;b&gt;DELETE /documents/{docId}&lt;/b&gt; archive flag + audit; raw object retained.&lt;br&gt;&lt;b&gt;POST /documents/{docId}/retry&lt;/b&gt; records-admin; empty body; returns RetryResponse; 409 when the version is not retryable; 403 non-admin; 404 non-entitled.&lt;br&gt;&lt;b&gt;GET /health&lt;/b&gt; no auth.&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Contract note: ARCHIVED is not in the step-1 DocumentStatus contract; the implementation step adds an &lt;b&gt;archived&lt;/b&gt; flag (or a new status) and its contract test. The drawing shows the flag, not a claim that the status exists today.&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;The browser PUTs the binary directly to S3 with the returned presigned URL (15 min, 50 MB); the binary never passes through API Gateway or Lambda.&lt;/span&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="band-representation">
+          <mxGeometry x="30" y="56" width="540" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="b-dispatch" value="&lt;b&gt;RequestDispatcher&lt;/b&gt;&lt;br&gt;[Python · one regular service]&lt;br&gt;• validates route shape&lt;br&gt;• resolves entitlements, then calls UploadService, DocumentService, ArchiveService or RetryService&lt;br&gt;• owns the request unit of work" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="950" y="80" width="300" height="90" as="geometry" />
         </mxCell>
         <mxCell id="b-entitle" value="&lt;b&gt;EntitlementResolver&lt;/b&gt;&lt;br&gt;[Python · query-time, ≤60 s cache]&lt;br&gt;• reads groups/roles from the directory/IdP&lt;br&gt;• fail closed on any failure&lt;br&gt;• never trusts body-supplied tenant/ACL" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="1110" y="60" width="240" height="110" as="geometry" />
+          <mxGeometry x="1430" y="80" width="270" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="b-upload" value="&lt;b&gt;UploadService&lt;/b&gt;&lt;br&gt;[Python · POST flow]&lt;br&gt;• role records-admin; aclGroup ⊆ caller groups&lt;br&gt;• PDF only, ≤ 50 MB, sanitised filename&lt;br&gt;• creates DynamoDB record UPLOADING&lt;br&gt;• step 6 PutItem; step 7 returns docId/version/presigned URL (15 min)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="40" y="210" width="230" height="140" as="geometry" />
+        <mxCell id="b-registration" value="&lt;b&gt;business/registration.py · RegistrationConsumer&lt;/b&gt;&lt;br&gt;[Python · SQS consumer]&lt;br&gt;• S3 ObjectCreated(raw/) → EventBridge rule → rag-file-reg (standard SQS)&lt;br&gt;• HeadObject, size/type check, streamed %PDF- magic + SHA-256 against the declared hash&lt;br&gt;• UPLOADING → REGISTERED; OBJECT_MISSING, REGISTRATION_MISMATCH, UNSUPPORTED_FORMAT_V1&lt;br&gt;• emits StepDone{REGISTER} to rag-orchestrator.fifo with the rag-ingest service token&lt;br&gt;• writes the rag-files index entry through FileIndexRepository" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="30" y="260" width="320" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="b-upload" value="&lt;b&gt;UploadService&lt;/b&gt;&lt;br&gt;[Python · POST flow]&lt;br&gt;• role records-admin; aclGroup ⊆ caller groups&lt;br&gt;• PDF only, ≤ 50 MB, sanitised filename&lt;br&gt;• creates DynamoDB record UPLOADING&lt;br&gt;• returns docId/version/presigned URL (15 min)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="480" y="260" width="300" height="90" as="geometry" />
         </mxCell>
         <mxCell id="b-document" value="&lt;b&gt;DocumentService&lt;/b&gt;&lt;br&gt;[Python · GET/PATCH]&lt;br&gt;• list by tenant + ACL groups; q search&lt;br&gt;• get by id only if entitled&lt;br&gt;• rename/docClass/ACL with version check" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="300" y="210" width="230" height="140" as="geometry" />
+          <mxGeometry x="840" y="260" width="280" height="80" as="geometry" />
         </mxCell>
         <mxCell id="b-archive" value="&lt;b&gt;ArchiveService&lt;/b&gt;&lt;br&gt;[Python · DELETE]&lt;br&gt;• sets the archived flag (contract addition)&lt;br&gt;• never deletes the record or object&lt;br&gt;• writes the archive audit event&lt;br&gt;• updates the archived flag through DocumentsRepository" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="560" y="210" width="230" height="140" as="geometry" />
+          <mxGeometry x="1180" y="260" width="230" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="b-registration" value="&lt;b&gt;RegistrationConsumer&lt;/b&gt;&lt;br&gt;[Python · SQS consumer]&lt;br&gt;• S3 ObjectCreated via EventBridge → rag-file-reg&lt;br&gt;• HeadObject, validate, sha256&lt;br&gt;• UPLOADING → REGISTERED&lt;br&gt;• emits the step-2 metadata trigger" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="820" y="210" width="260" height="150" as="geometry" />
+        <mxCell id="b-retry" value="&lt;b&gt;business/retry.py · RetryService&lt;/b&gt;&lt;br&gt;[Python · POST retry flow]&lt;br&gt;• called by RequestDispatcher for POST /documents/{docId}/retry&lt;br&gt;• records-admin only; latest version tenant/ACL entitled (else 404); 409 when not retryable&lt;br&gt;• derives the failed step from completedSteps; REGISTER is not retryable&lt;br&gt;• conditional reset of rag-temp-meta and the rag-documents mirror; attempts + 1&lt;br&gt;• re-enqueues the step with a timestamp-suffixed dedup id; writes the retry audit" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="1560" y="260" width="220" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="b-audit" value="&lt;b&gt;Audit builder&lt;/b&gt;&lt;br&gt;[Python · UnitOfWork]&lt;br&gt;• ids, action, counts only&lt;br&gt;• create/update/archive/register/retry&lt;br&gt;• retry writes stage=retry, counts.requeued=1, reasonCode&lt;br&gt;• no document text or PII&lt;br&gt;• shared by Upload/Document/Archive/Retry services and RegistrationConsumer; ArchiveService writes through it" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="130" y="540" width="210" height="150" as="geometry" />
         </mxCell>
         <mxCell id="b-validate" value="&lt;b&gt;Validation rules&lt;/b&gt;&lt;br&gt;[Python · pure]&lt;br&gt;• PDF mime, ≤ 50 MB, filename&lt;br&gt;• docClass enum; aclGroup subset" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="40" y="410" width="230" height="100" as="geometry" />
+          <mxGeometry x="480" y="540" width="230" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="b-presign" value="&lt;b&gt;Presign policy&lt;/b&gt;&lt;br&gt;[Python · boto3 input]&lt;br&gt;• raw/&lt;tenant&gt;/&lt;docId&gt;/&lt;version&gt;/&lt;filename&gt;&lt;br&gt;• 15 min, application/pdf, ≤ 50 MB" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="300" y="410" width="230" height="100" as="geometry" />
+        <mxCell id="b-presign" value="&lt;b&gt;Presign policy&lt;/b&gt;&lt;br&gt;[Python · boto3 input]&lt;br&gt;• raw/&amp;lt;tenant&amp;gt;/&amp;lt;docId&amp;gt;/&amp;lt;version&amp;gt;/&amp;lt;filename&amp;gt;&lt;br&gt;• 15 min, application/pdf, ≤ 50 MB" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="770" y="540" width="230" height="70" as="geometry" />
         </mxCell>
         <mxCell id="b-search" value="&lt;b&gt;Name search builder&lt;/b&gt;&lt;br&gt;[Python · pure]&lt;br&gt;• multi_match on filename&lt;br&gt;• tenant + aclGroups + status filters&lt;br&gt;• empty ACL → raise, fail closed" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="560" y="410" width="230" height="100" as="geometry" />
+          <mxGeometry x="1060" y="540" width="230" height="80" as="geometry" />
         </mxCell>
-        <mxCell id="b-audit" value="&lt;b&gt;Audit builder&lt;/b&gt;&lt;br&gt;[Python · UnitOfWork]&lt;br&gt;• ids, action, counts only&lt;br&gt;• create/update/archive/register&lt;br&gt;• no document text or PII&lt;br&gt;• shared by UploadService, DocumentService, ArchiveService and RegistrationConsumer&lt;br&gt;• ArchiveService sets the archived flag through DocumentsRepository and writes its audit entry through this shared UnitOfWork" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE99A;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
-          <mxGeometry x="820" y="410" width="230" height="100" as="geometry" />
-        </mxCell>
-        <mxCell id="note-state" value="&lt;b&gt;State, queue and step-2 boundary&lt;/b&gt;&lt;br&gt;• UPLOADING → REGISTERED is driven by S3 ObjectCreated → EventBridge → rag-file-reg → RegistrationConsumer. Queue: standard SQS, DLQ with maxReceiveCount=3, 4-day retention, 14-day DLQ, SSE-KMS.&lt;br&gt;• Archive is an archived flag + audit; not a new DocumentStatus value today.&lt;br&gt;• File index write follows the metadata write; idempotent by docId + version.&lt;br&gt;• Step-2 boundary: metadata store → processing orchestrator (metadata trigger); processed store/manifest document.processed → indexing coordinator. Both are out of this slice." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="band-business">
-          <mxGeometry x="1110" y="210" width="500" height="300" as="geometry" />
-        </mxCell>
-        <mxCell id="d-repositories" value="&lt;b&gt;Repository classes (each owns its external calls)&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• DocumentsRepository → PutItem/GetItem/UpdateItem/Query GSI1; no DeleteItem&lt;br&gt;• RawDocumentsRepository → generate_presigned_url, HeadObject&lt;br&gt;• FileIndexRepository → index/update + multi_match on rag-files&lt;br&gt;• AuditRepository → PutObject If-None-Match: * (HTTP 412 = success)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
-          <mxGeometry x="40" y="60" width="1280" height="120" as="geometry" />
-        </mxCell>
-        <mxCell id="d-documents-store" value="&lt;b&gt;rag-documents-prod&lt;/b&gt;&lt;br&gt;[Amazon DynamoDB]&lt;br&gt;• on-demand, SSE-KMS, PITR&lt;br&gt;• PK docId / SK v#version; GSI1 tenant/updatedAt" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
-          <mxGeometry x="40" y="240" width="300" height="140" as="geometry" />
+        <mxCell id="note-state" value="&lt;b&gt;State, queue and registration hand-off&lt;/b&gt;&lt;br&gt;• UPLOADING → REGISTERED is driven by S3 ObjectCreated → EventBridge → rag-file-reg → RegistrationConsumer. Queue: standard SQS, DLQ with maxReceiveCount=3, 4-day retention, 14-day DLQ, SSE-KMS.&lt;br&gt;• Registration verifies the %PDF- magic and the streamed SHA-256 against the declared hash, sets REGISTERED, then emits StepDone{REGISTER} to rag-orchestrator.fifo with the rag-ingest service token (client credentials). The processing orchestrator owns every later transition.&lt;br&gt;• Retry is the recorded deliberate exception to orchestrator-owned transitions (recorded in DECISIONS.md): a records-admin reset moves a quarantined rag-temp-meta record back to its failed step and re-enqueues it; the reset is conditional on the record still being quarantined.&lt;br&gt;• Archive is an archived flag + audit; not a new DocumentStatus value today.&lt;br&gt;• File index write follows the metadata write; idempotent by docId + version.&lt;br&gt;• The processed manifest → indexing coordinator hand-off (step 2) is out of this slice.&lt;br&gt;• L2 realisation: registration's StepDone{REGISTER} on rag-orchestrator.fifo is the v1 realisation of the L2 metadata-store change trigger, per ADR-0002's event-driven Lambda orchestrator (recorded in DECISIONS.md)." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="band-business">
+          <mxGeometry x="30" y="56" width="610" height="160" as="geometry" />
         </mxCell>
         <mxCell id="d-raw-store" value="&lt;b&gt;rag-raw-docs-prod&lt;/b&gt;&lt;br&gt;[Amazon S3]&lt;br&gt;• private, versioned, SSE-KMS, BPA&lt;br&gt;• CORS for the upload page&lt;br&gt;• EventBridge notifications" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
-          <mxGeometry x="370" y="240" width="300" height="140" as="geometry" />
+          <mxGeometry x="30" y="40" width="300" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="d-repositories" value="&lt;b&gt;Repository classes (each owns its external calls)&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• DocumentsRepository → PutItem/GetItem/UpdateItem/Query GSI1; no DeleteItem&lt;br&gt;• RawDocumentsRepository → generate_presigned_url, HeadObject, streamed GetObject&lt;br&gt;• FileIndexRepository → index/update + multi_match on rag-files&lt;br&gt;• AuditRepository → PutObject If-None-Match: * (HTTP 412 = success)&lt;br&gt;• RoutingQueueRepository → SendMessage to rag-orchestrator.fifo and the rag-pdf/pii/temp-reg.fifo queues" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="480" y="40" width="1000" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="d-retry-repo" value="&lt;b&gt;Retry data access&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• ProcessingRepository.reset_for_retry: rag-temp-meta conditional on status=QUARANTINED&lt;br&gt;• DocumentsRepository.reset_processing: rag-documents mirror reset (bundled in d-retry-repo; no separate edge)&lt;br&gt;• RoutingQueueRepository: re-enqueue the failed step" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="1560" y="40" width="300" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="d-documents-store" value="&lt;b&gt;rag-documents-prod&lt;/b&gt;&lt;br&gt;[Amazon DynamoDB]&lt;br&gt;• on-demand, SSE-KMS, PITR&lt;br&gt;• PK docId / SK v#version; GSI1 tenant/updatedAt" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="480" y="260" width="280" height="70" as="geometry" />
         </mxCell>
         <mxCell id="d-index-store" value="&lt;b&gt;rag-files index&lt;/b&gt;&lt;br&gt;[Amazon OpenSearch Service]&lt;br&gt;• filename, tenant, aclGroups, docClass, status, updatedAt&lt;br&gt;• VPC only, TLS 1.2, SSE-KMS" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
-          <mxGeometry x="700" y="240" width="300" height="140" as="geometry" />
+          <mxGeometry x="820" y="260" width="280" height="80" as="geometry" />
         </mxCell>
         <mxCell id="d-audit-store" value="&lt;b&gt;rag-audit-prod&lt;/b&gt;&lt;br&gt;[Amazon S3 Object Lock]&lt;br&gt;• COMPLIANCE prod / GOVERNANCE local&lt;br&gt;• WORM write-once" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
-          <mxGeometry x="1030" y="240" width="300" height="140" as="geometry" />
+          <mxGeometry x="1160" y="260" width="280" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="p-region" value="&lt;b&gt;AWS Region eu-central-1&lt;/b&gt;&lt;br&gt;[Region]&lt;br&gt;• 3 AZs: a, b, c&lt;br&gt;• Route 53 private hosted zone rag.internal + ACM certificate on the private API&lt;br&gt;• passive copy eu-central-2 is target-state (ADR-0021)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="280" width="380" height="90" as="geometry" />
+        <mxCell id="d-temp-meta-store" value="&lt;b&gt;rag-temp-meta&lt;/b&gt;&lt;br&gt;[Amazon DynamoDB]&lt;br&gt;• PK docId#version; on-demand, SSE-KMS, PITR, TTL 7 days&lt;br&gt;• processing state is the pipeline source of truth" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="1560" y="260" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="p-step2" value="&lt;b&gt;Processing orchestrator (step 2)&lt;/b&gt;&lt;br&gt;[Out-of-slice boundary]&lt;br&gt;• consumes StepDone{REGISTER} on rag-orchestrator.fifo&lt;br&gt;• owns the processing record and every later transition&lt;br&gt;• see step2_lvl3_v1_processing-orchestrator" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="800" y="2340" width="380" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="x-workers" value="&lt;b&gt;Extraction / redaction / promotion workers&lt;/b&gt;&lt;br&gt;[Out-of-slice boundary]&lt;br&gt;• consume rag-pdf.fifo, rag-pii.fifo, rag-temp-reg.fifo&lt;br&gt;• see their own Level 3 drawings" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="1640" y="2340" width="300" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="p-region" value="&lt;b&gt;AWS Region eu-central-1&lt;/b&gt;&lt;br&gt;[Region]&lt;br&gt;• 3 AZs: a, b, c&lt;br&gt;• Route 53 private hosted zone rag.internal + ACM certificate on the private API: target-state/deferred (not built in v1)&lt;br&gt;• passive copy eu-central-2 is target-state (ADR-0021)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="2020" y="360" width="380" height="70" as="geometry" />
         </mxCell>
         <mxCell id="p-vpc" value="&lt;b&gt;VPC 10.40.0.0/16&lt;/b&gt;&lt;br&gt;[Amazon VPC]&lt;br&gt;• DNS support and hostnames&lt;br&gt;• no IGW, no NAT" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="390" width="380" height="100" as="geometry" />
+          <mxGeometry x="2020" y="450" width="380" height="60" as="geometry" />
         </mxCell>
         <mxCell id="p-subnets" value="&lt;b&gt;Private subnets, 3 AZs&lt;/b&gt;&lt;br&gt;[Subnets]&lt;br&gt;• app 10.40.0.0/20, 10.40.16.0/20, 10.40.32.0/20&lt;br&gt;• data 10.40.64.0/22, 10.40.68.0/22, 10.40.72.0/22&lt;br&gt;• endpoints 10.40.80.0/24, 10.40.81.0/24, 10.40.82.0/24&lt;br&gt;• public and isolated subnets: N/A; all private" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="510" width="380" height="120" as="geometry" />
+          <mxGeometry x="2020" y="530" width="380" height="90" as="geometry" />
         </mxCell>
         <mxCell id="p-endpoints" value="&lt;b&gt;VPC endpoints&lt;/b&gt;&lt;br&gt;[Gateway + Interface]&lt;br&gt;• s3, dynamodb (gateway)&lt;br&gt;• execute-api, logs, monitoring, sts, kms, sqs (interface)&lt;br&gt;• one route table per AZ" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="650" width="380" height="110" as="geometry" />
+          <mxGeometry x="2020" y="640" width="380" height="70" as="geometry" />
         </mxCell>
-        <mxCell id="p-sg" value="&lt;b&gt;Security groups and IAM&lt;/b&gt;&lt;br&gt;[SG · IAM]&lt;br&gt;• rag-file-service-prod SG egress 443 to endpoint SG + OpenSearch SG&lt;br&gt;• execution role: s3, dynamodb, opensearch, logs, sqs actions per rag-* ARN; permission boundary&lt;br&gt;• Secrets Manager rag/prod/oidc/rag-bff for the Keycloak client secret, cached 5 min&lt;br&gt;• no custom NACLs" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="780" width="380" height="90" as="geometry" />
+        <mxCell id="p-sg" value="&lt;b&gt;Security groups and IAM&lt;/b&gt;&lt;br&gt;[SG · IAM]&lt;br&gt;• rag-file-service-prod SG egress 443 to endpoint SG + OpenSearch SG&lt;br&gt;• execution role: s3, dynamodb, opensearch, logs, sqs actions per rag-* ARN; permission boundary&lt;br&gt;• retry: dynamodb get/update rag-temp-meta + rag-documents; sqs send rag-pdf/pii/temp-reg.fifo&lt;br&gt;• registration: sqs send rag-orchestrator.fifo under the rag-ingest service token&lt;br&gt;• Secrets Manager rag/prod/oidc/rag-ingest and rag/prod/oidc/rag-file-service client secrets; entitlement cache 60 s, JWKS cache 600 s&lt;br&gt;• no custom NACLs" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="2020" y="730" width="380" height="130" as="geometry" />
         </mxCell>
         <mxCell id="p-kms" value="&lt;b&gt;AWS KMS alias/rag-prod&lt;/b&gt;&lt;br&gt;[Multi-Region key]&lt;br&gt;• SSE-KMS on S3, DynamoDB, OpenSearch and logs&lt;br&gt;• rotation on" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="890" width="380" height="90" as="geometry" />
+          <mxGeometry x="2020" y="880" width="380" height="60" as="geometry" />
         </mxCell>
         <mxCell id="p-obs" value="&lt;b&gt;CloudWatch + OpenTelemetry&lt;/b&gt;&lt;br&gt;[Observability]&lt;br&gt;• JSON logs, metrics, traces&lt;br&gt;• alarms: 5xx, throttles, audit write" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="1000" width="380" height="100" as="geometry" />
+          <mxGeometry x="2020" y="960" width="380" height="60" as="geometry" />
         </mxCell>
         <mxCell id="p-backup" value="&lt;b&gt;AWS Backup&lt;/b&gt;&lt;br&gt;[Target-state · deferred]&lt;br&gt;• 3 h snapshots, RPO 3 h, RTO 8 h&lt;br&gt;• not built in v1 (DECISIONS.md)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="1120" width="380" height="90" as="geometry" />
+          <mxGeometry x="2020" y="1040" width="380" height="60" as="geometry" />
         </mxCell>
         <mxCell id="p-idp" value="&lt;b&gt;Corporate IdP / Keycloak&lt;/b&gt;&lt;br&gt;[OIDC · external]&lt;br&gt;• directory groups and roles&lt;br&gt;• JWKS and token exchange" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="1230" width="380" height="110" as="geometry" />
+          <mxGeometry x="2020" y="1120" width="380" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="p-step2" value="&lt;b&gt;Step-2 processing + indexing&lt;/b&gt;&lt;br&gt;[Out-of-slice boundary]&lt;br&gt;• metadata trigger → processing orchestrator&lt;br&gt;• document.processed manifest → indexing coordinator" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="400" y="1780" width="380" height="100" as="geometry" />
+        <mxCell id="p-egress" value="&lt;b&gt;Private IdP/directory path&lt;/b&gt;&lt;br&gt;[OPEN DECISION · private connectivity]&lt;br&gt;• Direct Connect or VPN attachment via Transit Gateway, or private link/interface endpoint&lt;br&gt;• no IGW/NAT/internet&lt;br&gt;• DNS resolver + certificate trust to be recorded&lt;br&gt;• SG rag-file-service-prod egress 443 to this path only" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="2020" y="1290" width="380" height="100" as="geometry" />
         </mxCell>
-        <mxCell id="p-na" value="&lt;b&gt;Mapping, legend and N/A&lt;/b&gt;&lt;br&gt;&lt;b&gt;L2→L3 mapping:&lt;/b&gt; web UI → actor+ingress (out of slice); API gateway → r-apigw/r-authorizer; BFF+file registration → rag-file-service-prod; raw store → rag-raw-docs-prod; metadata store → rag-documents-prod; audit → rag-audit-prod; rag-files → OpenSearch. Out of slice: orchestrator, extraction workers, temp/processed/quarantine/archived stores, PII registry/NER, step-2 indexing.&lt;br&gt;&lt;b&gt;Legend:&lt;/b&gt; solid = synchronous call; dashed = event/queue; right panel = platform annotation.&lt;br&gt;&lt;b&gt;N/A/deferred:&lt;/b&gt; no LB/CDN (CDN target-state); no TGW/peering in this slice; no public/isolated subnets; no model endpoint; no cache in this slice; SIEM export target-state; backup/DR target-state.&lt;br&gt;&lt;b&gt;Browser PUT exception:&lt;/b&gt; the browser writes the binary directly to rag-raw-docs-prod with the presigned URL (15 min, 50 MB); this is the only client-to-store path and is recorded here rather than drawn as an edge across the platform panel." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
-          <mxGeometry x="2380" y="1480" width="380" height="330" as="geometry" />
+        <mxCell id="p-queues" value="&lt;b&gt;Worker queues and service tokens&lt;/b&gt;&lt;br&gt;[SQS FIFO · IAM]&lt;br&gt;• rag-orchestrator.fifo: registration and workers → orchestrator; DLQ after 3&lt;br&gt;• rag-pdf.fifo / rag-pii.fifo / rag-temp-reg.fifo: orchestrator → worker; DLQ after 3&lt;br&gt;• retry re-enqueues the failed step's queue with a timestamp-suffixed dedup id (outside the 5-minute window)&lt;br&gt;• ingestion hops use the rag-ingest service identity (client credentials), no OBO user token; the uploader id stays in the message" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="2020" y="1410" width="380" height="110" as="geometry" />
         </mxCell>
-        <mxCell id="e-actor-vpn" value="connect over corporate VPN&#10;[TLS 1.2]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="actor-records" target="ingress-vpn">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="p-na" value="&lt;b&gt;Mapping, legend and N/A&lt;/b&gt;&lt;br&gt;&lt;b&gt;L2→L3 mapping:&lt;/b&gt; web UI → actor+ingress (out of slice); API gateway → r-apigw/r-authorizer; BFF+file registration → rag-file-service-prod; raw store → rag-raw-docs-prod; metadata store → rag-documents-prod; temp metadata store → rag-temp-meta (retry); audit → rag-audit-prod; rag-files → OpenSearch. Registration hands StepDone{REGISTER} to the processing orchestrator; the orchestrator and extraction workers are out of this slice.&lt;br&gt;&lt;b&gt;Legend:&lt;/b&gt; solid = synchronous call; dashed = event/queue; right panel = platform annotation.&lt;br&gt;&lt;b&gt;N/A/deferred:&lt;/b&gt; no LB/CDN (CDN target-state); no TGW/peering in this slice; no public/isolated subnets; no model endpoint; no cache in this slice; SIEM export target-state; backup/DR target-state; no retry of the REGISTER step from this endpoint (409); the L2 Archived store and the processed → archived move are not built in v1 (DECISIONS.md).&lt;br&gt;&lt;b&gt;Browser PUT exception:&lt;/b&gt; the browser writes the binary directly to rag-raw-docs-prod with the presigned URL (15 min, 50 MB); this is the only client-to-store path and is recorded here rather than drawn as an edge across the platform panel." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="2020" y="1540" width="380" height="200" as="geometry" />
         </mxCell>
-        <mxCell id="e-vpn-waf" value="forward private traffic&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="ingress-vpn" target="ingress-waf">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e-actor-vpn" value="connect over corporate VPN&#10;[TLS 1.2]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.3636;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="actor-records" target="ingress-vpn">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-waf-apigw" value="forward private traffic&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ingress-waf" target="r-apigw">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="e-vpn-waf" value="forward private traffic&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="ingress-vpn" target="ingress-waf">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-waf-apigw" value="forward private traffic&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5333;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5455;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="ingress-waf" target="r-apigw">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-apigw-auth" value="authorize request (≤60 s cache)&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-apigw" target="r-authorizer">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-apigw-lambda" value="invoke rag-file-service-prod&#10;[AWS invoke]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-apigw" target="r-lambda">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-lambda-handler" value="run handler&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.3333;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.4444;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-lambda" target="r-handler">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-handler-dto" value="validate body&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.4444;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.3077;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-handler" target="r-dto">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-dto-mapper" value="typed command/query&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.4737;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.4737;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-dto" target="r-mapper">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-handler-errors" value="map AppError&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-handler" target="r-errors">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-mapper-dispatch" value="1 dispatch request&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.1053;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.9333;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-mapper" target="b-dispatch">
+          <mxGeometry x="0.09333" y="0" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="545" y="290" />
-              <mxPoint x="190" y="290" />
+              <mxPoint x="1750" y="910" />
+              <mxPoint x="1270" y="910" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-apigw-auth" value="authorize request (≤60 s cache)&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="r-apigw" target="r-authorizer">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e-dispatch-entitle" value="2 resolve entitlements (≤60 s,&#10;fail-closed)&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.4444;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-dispatch" target="b-entitle">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-apigw-lambda" value="invoke rag-file-service-prod&#10;[AWS invoke]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="r-apigw" target="r-lambda">
-          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="300" y="390" /><mxPoint x="340" y="390" /></Array></mxGeometry>
-        </mxCell>
-        <mxCell id="e-lambda-handler" value="run handler&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="r-lambda" target="r-handler">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e-handler-dto" value="validate body&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="r-handler" target="r-dto">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e-dto-mapper" value="typed command/query&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="r-dto" target="r-mapper">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e-handler-errors" value="map AppError&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="r-handler" target="r-errors">
-          <mxGeometry relative="1" as="geometry" />
-        </mxCell>
-        <mxCell id="e-mapper-dispatch" value="1 dispatch request&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="r-mapper" target="b-dispatch">
-          <mxGeometry relative="1" as="geometry">
+        <mxCell id="e-dispatch-upload" value="create upload&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.0667;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.9333;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-dispatch" target="b-upload">
+          <mxGeometry x="0.10000" y="0" relative="1" as="geometry">
             <Array as="points">
-              <mxPoint x="1170" y="600" />
-              <mxPoint x="780" y="600" />
+              <mxPoint x="1010" y="1160" />
+              <mxPoint x="800" y="1160" />
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-dispatch-entitle" value="2 resolve entitlements (≤60 s, fail-closed)&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="b-dispatch" target="b-entitle">
-          <mxGeometry relative="1" as="geometry" />
+        <mxCell id="e-dispatch-document" value="R1 list/get/update&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.3000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.7143;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-dispatch" target="b-document">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-dispatch-upload" value="3 create upload&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.3;entryX=0.5;entryY=0;" edge="1" parent="1" source="b-dispatch" target="b-upload">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="630" y="710" /><mxPoint x="195" y="710" /><mxPoint x="195" y="830" /></Array></mxGeometry>
+        <mxCell id="e-dispatch-archive" value="A1 archive&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8667;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.1739;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-dispatch" target="b-archive">
+          <mxGeometry x="0.02000" y="-34" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1250" y="1160" />
+              <mxPoint x="1260" y="1160" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-dispatch-document" value="R1 list/get/update&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=0.5;entryY=0;" edge="1" parent="1" source="b-dispatch" target="b-document">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="620" y="730" /><mxPoint x="455" y="730" /><mxPoint x="455" y="830" /></Array></mxGeometry>
+        <mxCell id="e-upload-validate" value="validate PDF/size/ACL&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.4000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5217;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-upload" target="b-validate">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-dispatch-archive" value="A1 archive&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.7;entryX=0.5;entryY=0;" edge="1" parent="1" source="b-dispatch" target="b-archive">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="610" y="750" /><mxPoint x="715" y="750" /><mxPoint x="715" y="830" /></Array></mxGeometry>
+        <mxCell id="e-upload-presign" value="build presign policy&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.9333;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0870;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-upload" target="b-presign">
+          <mxGeometry x="0.01818" y="51" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="800" y="1440" />
+              <mxPoint x="830" y="1440" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-upload-validate" value="4 validate PDF/size/ACL&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.35;exitY=1;entryX=0.3478;entryY=0;" edge="1" parent="1" source="b-upload" target="b-validate">
-          <mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="160" y="970" /><mxPoint x="160" y="1030" /></Array></mxGeometry>
+        <mxCell id="e-upload-docs" value="PutItem UPLOADING&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8667;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.2600;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-upload" target="d-repositories">
+          <mxGeometry x="0.00000" y="56" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-upload-presign" value="5 build presign policy&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.65;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="b-upload" target="b-presign">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="230" y="1005" /><mxPoint x="455" y="1005" /><mxPoint x="455" y="1030" /></Array></mxGeometry>
+        <mxCell id="e-document-docs" value="GetItem / UpdateItem / Query GSI1&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-document" target="d-repositories">
+          <mxGeometry x="0.22727" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1020" y="1450" />
+              <mxPoint x="1060" y="1450" />
+              <mxPoint x="1060" y="1820" />
+              <mxPoint x="1020" y="1820" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-upload-docs" value="6 PutItem UPLOADING&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0;exitY=0.5;entryX=0.0547;entryY=0;" edge="1" parent="1" source="b-upload" target="d-repositories">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="60" y="900" /><mxPoint x="60" y="1180" /><mxPoint x="150" y="1180" /><mxPoint x="150" y="1270" /></Array></mxGeometry>
+        <mxCell id="e-registration-docs" value="set REGISTERED&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.6000;exitDx=0;exitDy=0;entryX=0.1600;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-registration" target="d-repositories">
+          <mxGeometry x="-0.38235" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="1280" />
+              <mxPoint x="450" y="1555" />
+              <mxPoint x="680" y="1555" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-document-search" value="build name query&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.35;entryX=0.2174;entryY=1;" edge="1" parent="1" source="b-document" target="b-search">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="590" y="879" /><mxPoint x="590" y="1150" /><mxPoint x="650" y="1150" /><mxPoint x="650" y="1130" /></Array></mxGeometry>
+        <mxCell id="e-entitle-idp" value="resolve entitlements (≤60 s, fail-closed)&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.7500;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.2000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-entitle" target="p-egress">
+          <mxGeometry x="-0.51923" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1990" y="1070" />
+              <mxPoint x="1990" y="1310" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-document-docs" value="GetItem / UpdateItem / Query GSI1&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.75;entryX=0.1719;entryY=0;" edge="1" parent="1" source="b-document" target="d-repositories">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="575" y="935" /><mxPoint x="575" y="1190" /><mxPoint x="300" y="1190" /><mxPoint x="300" y="1270" /></Array></mxGeometry>
+        <mxCell id="e-presign-raw" value="generate_presigned_url (local signing)&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.4783;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.4000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-presign" target="d-repositories">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-registration-search" value="index filename metadata&#10;[in-process]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.3;entryX=0.7826;entryY=0;" edge="1" parent="1" source="b-registration" target="b-search">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="1145" y="995" /><mxPoint x="780" y="995" /><mxPoint x="780" y="1030" /></Array></mxGeometry>
+        <mxCell id="e-audit-audit" value="PutObject If-None-Match: *&#10;(create/update/archive/register)&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.8667;exitDx=0;exitDy=0;entryX=0.0400;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-audit" target="d-repositories">
+          <mxGeometry x="0.01395" y="-77" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="560" y="1600" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-registration-docs" value="9 set REGISTERED&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.7;entryX=0.375;entryY=0;" edge="1" parent="1" source="b-registration" target="d-repositories">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="1125" y="935" /><mxPoint x="1125" y="1260" /><mxPoint x="560" y="1260" /><mxPoint x="560" y="1270" /></Array></mxGeometry>
+        <mxCell id="e-repo-docs" value="DynamoDB Get/Update/Query&#10;[DynamoDB]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.1400;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-repositories" target="d-documents-store">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-entitle-idp" value="resolve entitlements (≤60 s, fail-closed)&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="b-entitle" target="p-egress">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="2360" y="735" /><mxPoint x="2360" y="1410" /><mxPoint x="2380" y="1410" /></Array></mxGeometry>
+        <mxCell id="e-repo-raw" value="S3 Get/Put/Head objects&#10;[S3]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.0000;exitY=0.3636;exitDx=0;exitDy=0;entryX=1.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-repositories" target="d-raw-store">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-search-index" value="multi_match + tenant/ACL filters&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.4453;entryY=0;" edge="1" parent="1" source="b-search" target="d-repositories">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="715" y="1130" /><mxPoint x="715" y="1230" /><mxPoint x="650" y="1230" /><mxPoint x="650" y="1270" /></Array></mxGeometry>
+        <mxCell id="e-repo-index" value="OpenSearch index/update/multi_match&#10;[OpenSearch]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.4900;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-repositories" target="d-index-store">
+          <mxGeometry x="-0.06667" y="94" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1010" y="2040" />
+              <mxPoint x="1000" y="2040" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-presign-raw" value="generate_presigned_url&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0.34375;entryY=0;" edge="1" parent="1" source="b-presign" target="d-repositories">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="580" y="1080" /><mxPoint x="580" y="1210" /><mxPoint x="520" y="1210" /><mxPoint x="520" y="1270" /></Array></mxGeometry>
+        <mxCell id="e-repo-audit" value="PutObject WORM audit&#10;[S3 WORM]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8200;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-repositories" target="d-audit-store">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-audit-audit" value="PutObject If-None-Match: * (create/update/archive/register)&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.6016;entryY=0;" edge="1" parent="1" source="b-audit" target="d-repositories">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="975" y="1130" /><mxPoint x="975" y="1240" /><mxPoint x="850" y="1240" /><mxPoint x="850" y="1270" /></Array></mxGeometry>
+        <mxCell id="e-raw-registration" value="8 S3 ObjectCreated → EventBridge rule →&#10;rag-file-reg&#10;[event · queue message]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=1;dashPattern=6 4;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.4688;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-raw-store" target="b-registration">
+          <mxGeometry x="-0.54769" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="220" y="1640" />
+              <mxPoint x="150" y="1640" />
+              <mxPoint x="150" y="1370" />
+              <mxPoint x="220" y="1370" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-repo-docs" value="DynamoDB calls&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.1;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="d-repositories" target="d-documents-store">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="208" y="1390" /><mxPoint x="208" y="1420" /><mxPoint x="230" y="1420" /><mxPoint x="230" y="1450" /></Array></mxGeometry>
+        <mxCell id="e-docs-step2" value="registration sends StepDone{REGISTER} to&#10;rag-orchestrator.fifo with the rag-ingest service&#10;token&#10;[SQS FIFO]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=1;dashPattern=6 4;exitX=0.4700;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-repositories" target="p-step2">
+          <mxGeometry x="0.34706" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="990" y="2030" />
+              <mxPoint x="840" y="2030" />
+              <mxPoint x="840" y="2310" />
+              <mxPoint x="990" y="2310" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-repo-raw" value="S3 calls&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.35;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="d-repositories" target="d-raw-store">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="528" y="1390" /><mxPoint x="528" y="1425" /><mxPoint x="560" y="1425" /><mxPoint x="560" y="1450" /></Array></mxGeometry>
+        <mxCell id="e-retry-repo" value="conditional reset + re-enqueue&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.3667;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-retry" target="d-retry-repo">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-repo-index" value="OpenSearch calls&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.65;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="d-repositories" target="d-index-store">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="912" y="1390" /><mxPoint x="912" y="1430" /><mxPoint x="890" y="1430" /><mxPoint x="890" y="1450" /></Array></mxGeometry>
+        <mxCell id="e-retry-meta" value="UpdateItem reset_for_retry&#10;[DynamoDB]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.4000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-retry-repo" target="d-temp-meta-store">
+          <mxGeometry x="0.00000" y="-68" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-repo-audit" value="S3 WORM calls&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.9;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="d-repositories" target="d-audit-store">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="1232" y="1390" /><mxPoint x="1232" y="1435" /><mxPoint x="1220" y="1435" /><mxPoint x="1220" y="1450" /></Array></mxGeometry>
+        <mxCell id="e-retry-workers" value="re-enqueue the failed step (rag-pdf/pii/temp-reg.fifo)&#10;[SQS FIFO]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=1;dashPattern=6 4;exitX=0.5667;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.4333;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-retry-repo" target="x-workers">
+          <mxGeometry x="0.29286" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1770" y="2050" />
+              <mxPoint x="1860" y="2050" />
+              <mxPoint x="1860" y="2310" />
+              <mxPoint x="1770" y="2310" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-raw-registration" value="8 S3 ObjectCreated → EventBridge rule → rag-file-reg&#10;[event · queue message]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.7308;entryY=0;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="d-raw-store" target="b-registration">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="560" y="1650" /><mxPoint x="2340" y="1650" /><mxPoint x="2340" y="820" /><mxPoint x="1050" y="820" /><mxPoint x="1050" y="830" /></Array></mxGeometry>
+        <mxCell id="e-egress-idp" value="private directory path (open decision)&#10;[private connectivity]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=1;dashPattern=6 4;exitX=0.5000;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="p-egress" target="p-idp">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
         </mxCell>
-        <mxCell id="e-docs-step2" value="target-state: metadata trigger → processing orchestrator; v1 does not emit it&#10;[event] (out of this slice)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=6 4;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="d-documents-store" target="p-step2">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points"><mxPoint x="195" y="1590" /><mxPoint x="195" y="1740" /><mxPoint x="590" y="1740" /><mxPoint x="590" y="1780" /></Array></mxGeometry>
+        <mxCell id="e-registration-raw" value="HeadObject + sha256 verify&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.7333;exitDx=0;exitDy=0;entryX=0.1200;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-registration" target="d-repositories">
+          <mxGeometry x="0.06579" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="430" y="1300" />
+              <mxPoint x="430" y="1570" />
+              <mxPoint x="640" y="1570" />
+            </Array>
+          </mxGeometry>
         </mxCell>
-        <mxCell id="p-egress" value="&lt;b&gt;Private IdP/directory path&lt;/b&gt;&lt;br&gt;[OPEN DECISION · private connectivity]&lt;br&gt;• Direct Connect or VPN attachment via Transit Gateway, or private link/interface endpoint&lt;br&gt;• no IGW/NAT/internet&lt;br&gt;• DNS resolver + certificate trust to be recorded&lt;br&gt;• SG rag-file-service-prod egress 443 to this path only" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1"><mxGeometry x="2380" y="1360" width="380" height="100" as="geometry" /></mxCell><mxCell id="e-egress-idp" value="private directory path (open decision)&#10;[private connectivity]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;entryX=0.5;entryY=1;dashed=1;dashPattern=6 4;" edge="1" parent="1" source="p-egress" target="p-idp"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="2570" y="1360" /><mxPoint x="2570" y="1340" /></Array></mxGeometry></mxCell><mxCell id="e-registration-raw" value="HeadObject + sha256 verify&#10;[https]" style="edgeStyle=orthogonalEdgeStyle;rounded=1;curved=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0.71875;entryY=0;" edge="1" parent="1" source="b-registration" target="d-repositories"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1130" y="980" /><mxPoint x="1130" y="1260" /><mxPoint x="1000" y="1260" /><mxPoint x="1000" y="1270" /></Array></mxGeometry></mxCell></root>
+        <mxCell id="e-dispatch-retry" value="route the retry request&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.9333;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.0909;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-dispatch" target="b-retry">
+          <mxGeometry x="0.02273" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1270" y="1150" />
+              <mxPoint x="1620" y="1150" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-archive-repo" value="archived flag + archive audit&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5217;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.8200;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-archive" target="d-repositories">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-registration-audit" value="audit entry&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.6562;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5238;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-registration" target="b-audit">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-document-search" value="build name query&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8929;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.1304;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-document" target="b-search">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-registration-search" value="index filename in rag-files&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.8667;exitDx=0;exitDy=0;entryX=0.0800;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-registration" target="d-repositories">
+          <mxGeometry x="-0.46154" y="-65" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="410" y="1320" />
+              <mxPoint x="410" y="1585" />
+              <mxPoint x="600" y="1585" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-search-index" value="multi_match on rag-files&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5217;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.7000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-search" target="d-repositories">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+      </root>
     </mxGraphModel>
   </diagram>
 </mxfile>

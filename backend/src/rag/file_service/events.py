@@ -14,6 +14,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 HEALTH_RESOURCE = "/health"
 _DOCUMENT_ITEM_SEGMENTS = 2
+_RETRY_SEGMENTS = 3
+_RETRY_RESOURCE = "/documents/{docId}/retry"
 
 
 class ApiGatewayEvent(BaseModel):
@@ -34,6 +36,8 @@ class ApiGatewayEvent(BaseModel):
     def route_resource(self) -> str:
         if self.resource:
             resource = _normalise(self.resource)
+            if resource.startswith("/documents/") and resource.endswith("/retry"):
+                return _RETRY_RESOURCE
             if (
                 resource.startswith("/documents/")
                 and resource != "/documents/{docId}"
@@ -42,6 +46,12 @@ class ApiGatewayEvent(BaseModel):
                 return "/documents/{docId}"
             return resource
         segments = [part for part in (self.path or "").split("/") if part]
+        if (
+            len(segments) == _RETRY_SEGMENTS
+            and segments[0] == "documents"
+            and segments[2] == "retry"
+        ):
+            return _RETRY_RESOURCE
         if len(segments) == _DOCUMENT_ITEM_SEGMENTS and segments[0] == "documents":
             return "/documents/{docId}"
         return "/" + "/".join(segments) if segments else "/"
@@ -73,6 +83,12 @@ class ApiGatewayEvent(BaseModel):
                 return value
         segments = [part for part in (self.path or "").split("/") if part]
         if len(segments) == _DOCUMENT_ITEM_SEGMENTS and segments[0] == "documents":
+            return segments[1]
+        if (
+            len(segments) == _RETRY_SEGMENTS
+            and segments[0] == "documents"
+            and segments[2] == "retry"
+        ):
             return segments[1]
         return None
 

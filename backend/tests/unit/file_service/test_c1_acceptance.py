@@ -11,6 +11,7 @@ from fakes import (
     FakeDocuments,
     FakeFileIndex,
     FakeMonotonic,
+    FakeProcessing,
     FakeRaw,
     FixedDateTime,
     RecordingUnitOfWork,
@@ -21,6 +22,7 @@ from rag.file_service.business.archive import ArchiveService
 from rag.file_service.business.dispatch import RequestDispatcher
 from rag.file_service.business.documents import DocumentService
 from rag.file_service.business.entitlement import EntitlementResolver
+from rag.file_service.business.retry import RetryService
 from rag.file_service.business.upload import UploadService
 from rag.file_service.cache import EntitlementCache
 from rag.file_service.repositories.directory import DirectoryUser
@@ -46,8 +48,13 @@ class TrackingFactory:
         return unit
 
 
+async def _service_token() -> str:
+    return "rag-ingest-token"
+
+
 def _build(records: list[Any] | None = None, *, clock: FakeMonotonic | None = None):
     documents = FakeDocuments(records or [])
+    processing = FakeProcessing()
     file_index = FakeFileIndex()
     directory = FakeDirectory(
         {
@@ -74,6 +81,12 @@ def _build(records: list[Any] | None = None, *, clock: FakeMonotonic | None = No
         ),
         documents=DocumentService(documents, file_index, clock=FixedDateTime(NOW)),
         archive=ArchiveService(documents, file_index=file_index, clock=FixedDateTime(NOW)),
+        retries=RetryService(
+            documents,
+            processing,
+            service_token=_service_token,
+            clock=FixedDateTime(NOW),
+        ),
         entitlements=EntitlementResolver(directory, cache=cache),
         unit_of_work_factory=factory,
     )

@@ -5,6 +5,8 @@ import type {
   DocumentGet,
   DocumentStatus,
   DocumentUpdateRequest,
+  ProcessingStep,
+  RetryResponse,
 } from "../api/types";
 import { toStringArray } from "../auth/claims";
 
@@ -75,6 +77,10 @@ export function resetMockState(): void {
 
 export function getMockDocuments(): DocumentGet[] {
   return store.map((document) => ({ ...document }));
+}
+
+export function setMockDocuments(documents: DocumentGet[]): void {
+  store = documents.map((document) => ({ ...document }));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -355,4 +361,40 @@ export function registerMockUpload(
     );
   }
   return "registered";
+}
+
+const RETRY_STATUS: Record<ProcessingStep, DocumentStatus> = {
+  REGISTER: "REGISTERED",
+  EXTRACT: "EXTRACTING",
+  REDACT: "REDACTING",
+  PROMOTE: "REDACTING",
+};
+
+export function retryMockDocument(docId: string): RetryResponse | null {
+  const current = store.find((document) => document.docId === docId);
+  if (!current || current.status !== "QUARANTINED") {
+    return null;
+  }
+  const status = current.currentStep
+    ? RETRY_STATUS[current.currentStep]
+    : "REGISTERED";
+  const updatedAt = new Date().toISOString();
+  const next: DocumentGet = {
+    ...current,
+    status,
+    reasonCode: null,
+    attempts: (current.attempts ?? 0) + 1,
+    updatedAt,
+  };
+  store = store.map((document) =>
+    document.docId === docId ? next : document,
+  );
+  return {
+    docId: next.docId,
+    version: next.version,
+    status,
+    currentStep: next.currentStep,
+    attempts: next.attempts ?? 0,
+    updatedAt,
+  };
 }

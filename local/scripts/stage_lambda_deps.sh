@@ -118,5 +118,20 @@ if [[ -d "$layer_stage/rag" ]]; then
   exit 1
 fi
 
+# The PDF worker calls tiktoken at cold start; without a pre-seeded BPE cache it
+# downloads cl100k_base at runtime, which the no-egress Lambda cannot do.
+tiktoken_cache="$layer_root/tiktoken-cache"
+mkdir -p "$tiktoken_cache"
+if ! (cd "$backend" && TIKTOKEN_CACHE_DIR="$tiktoken_cache" "$poetry" run python -c \
+  'import tiktoken; tiktoken.get_encoding("cl100k_base")'); then
+  echo "lambda-deps: could not pre-seed the tiktoken cache into $tiktoken_cache" >&2
+  exit 1
+fi
+if [[ -z "$(find "$tiktoken_cache" -type f -print -quit)" ]]; then
+  echo "lambda-deps: the tiktoken cache is empty: $tiktoken_cache" >&2
+  exit 1
+fi
+
 touch "$stamp"
 echo "lambda-deps: staged $layer_stage"
+echo "lambda-deps: staged the tiktoken cache $tiktoken_cache"

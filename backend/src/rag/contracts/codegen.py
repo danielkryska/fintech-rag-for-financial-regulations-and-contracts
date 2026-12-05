@@ -329,8 +329,13 @@ def render_typescript(schemas: dict[str, dict[str, Any]]) -> str:
             lines.append("")
             continue
         required = set(schema.get("required", []))
+        properties = schema.get("properties", {})
+        if not properties:
+            lines.append(f"export type {title} = Record<string, never>;")
+            lines.append("")
+            continue
         lines.append(f"export interface {title} {{")
-        for name, prop in schema["properties"].items():
+        for name, prop in properties.items():
             optional = "?" if name not in required else ""
             lines.append(f"  {name}{optional}: {_ts_type(prop, schemas)};")
         lines.extend(["}", ""])

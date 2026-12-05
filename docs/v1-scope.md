@@ -12,9 +12,10 @@ truth. The **local prototype profile** is described by
 queues, security rules, and evaluation method on local stand-in infrastructure at zero cost.
 
 A difference between the two profiles is a **local stand-in**, recorded once in ADR-0023 and
-pointed at from the affected ADR. A capability that v1 does not build at all is **deferred**. Every
-deliberate cut is in the table below; a later change replaces a stand-in or builds a deferred item
-without touching the interface its callers already use.
+pointed at from the affected ADR. A capability that v1 does not build at all is **deferred**. A cut
+that a later chunk replaces within v1 is an **interim cut**. Both are recorded below; a later change
+replaces a stand-in, builds a deferred item, or lands the interim cut's replacement without touching
+the interface its callers already use.
 
 ## Deferred capabilities
 
@@ -46,6 +47,19 @@ capability can land without redesign, and the trigger that makes it worth buildi
 | Evaluation user as a production service account | `deferred` | [ADR-0018](../ADR/0018-offline-evaluation-harness-and-ci-regression-gate.md) | `eval-bot` uses the local-only `rag-eval-user` password grant | CI runs against a hosted environment |
 | Managed OpenSearch domain (the production target state; local runs the OpenSearch container) | `deferred` | [ADR-0010](../ADR/0010-hybrid-retrieval-engine-and-index-topology.md), [ADR-0023](../ADR/0023-local-prototype-profile.md) | The index topology, mapping, and query shape are the production ones; local runs the OpenSearch container | The first production deployment |
 | Production models for generation (the approved DeepSeek endpoint) | `deferred` | [ADR-0001](../ADR/0001-llm-hosting-and-selection.md) | The local profile runs Ollama through the same OpenAI-standard client (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`), with the same prompts, contracts, routing table, and streaming path | Production credentials |
+
+## Interim chunk cuts
+
+An interim cut is replaced inside v1 and keeps the interface its replacement uses. It is not a
+deferred capability.
+
+| Cut | Status | Target ADR | What it already reuses | Replaced by |
+| --- | --- | --- | --- | --- |
+| PII redaction before the processed store and the index | `cut in C2` | [ADR-0004](../ADR/0004-pii-redaction-and-rehydration.md) | The PII worker queue and stage boundary; `RAG_PII_STAGE=passthrough` copies the extracted chunks to the PII path byte for byte; promotion, the manifest, the audit entry, and `FileProcessed` are real | C3 redaction stage |
+
+C2 output must never be indexed. The embed-and-index consumer (C4) is wired only after C3 replaces
+the pass-through, so `FileProcessed` has no consumer in C2; the processed chunks stay in the WORM
+`rag-processed` store and out of the index. The ADR-0010 indexing path is wired in C4.
 
 ## What is realised locally
 

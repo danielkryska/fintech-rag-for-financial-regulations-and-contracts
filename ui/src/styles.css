@@ -256,6 +256,19 @@ th {
   color: #9b1c1c;
 }
 
+.status-meaning {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.75rem;
+  color: #52606d;
+}
+
+.processing-step,
+.issue-reason {
+  color: #52606d;
+  font-size: 0.9rem;
+}
+
 .state {
   padding: 1.25rem 0;
   color: #52606d;

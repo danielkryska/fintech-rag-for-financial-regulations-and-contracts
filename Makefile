@@ -24,7 +24,7 @@ TF_ENV ?= envs/$(ENV)
 TF_ROOTS := network/$(TF_ENV) infrastructure/$(TF_ENV)
 TF_LOCAL_ENV := AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 AWS_EC2_METADATA_DISABLED=true TF_IN_AUTOMATION=1
 
-.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts lint test tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png
+.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png
 
 help: ## Show the available targets.
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -56,11 +56,15 @@ check-poetry:
 contracts: check-poetry ## Regenerate contract DTOs and the TypeScript types.
 	cd backend && "$(POETRY)" run python -m rag.contracts.codegen
 
-lint: check-poetry ## Run backend lint and type checks (UI when it exists).
+fixtures: check-poetry ## Regenerate the synthetic manual-upload fixtures.
+	cd backend && "$(POETRY)" run python scripts/fixtures/generate_all.py
+
+lint: check-poetry ## Run backend and UI lint and type checks.
 	cd backend && "$(POETRY)" run ruff check .
 	cd backend && "$(POETRY)" run ruff format --check .
 	cd backend && "$(POETRY)" run mypy src
 	@if [ -f ui/package.json ]; then cd ui && npm run lint; else echo "ui/package.json not present yet; skipping UI lint"; fi
+	@if [ -f ui/package.json ]; then cd ui && npm run typecheck; else echo "ui/package.json not present yet; skipping UI typecheck"; fi
 
 test: check-poetry ## Run backend unit tests (integration and UI excluded unless present).
 	cd backend && "$(POETRY)" run pytest -m "not integration"
@@ -107,18 +111,22 @@ tf-plan: bootstrap lambda-build ## Plan the infrastructure root with local TF_VA
 	@set -a; . "$(ENV_FILE)"; set +a; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
+		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
+		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) plan -input=false
 
 tf-apply: bootstrap lambda-build ## Apply the infrastructure root with local TF_VAR secrets.
 	@set -a; . "$(ENV_FILE)"; set +a; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
+		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
+		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) apply -auto-approve -input=false
 
 identity-check: ## Verify the Keycloak realm, users, clients, mappers, and token lifetimes.
