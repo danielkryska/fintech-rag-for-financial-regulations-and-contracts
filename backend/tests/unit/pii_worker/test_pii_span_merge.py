@@ -13,16 +13,40 @@ def _span(
     return DetectedSpan(start=start, end=end, type=entity_type, score=1.0, layer=layer)
 
 
-def test_a_rule_span_wins_an_overlap_with_an_ner_span() -> None:
+def test_a_rule_span_wins_a_fully_covered_ner_span() -> None:
     text = "mail anna@example.ch now"
     email = _span(5, 20, EntityType.EMAIL, Layer.RULE)
-    ner_org = _span(5, 25, EntityType.ORGANIZATION, Layer.NER)
+    ner_org = _span(5, 20, EntityType.ORGANIZATION, Layer.NER)
 
     mentions = merge_spans(text, [[email], [ner_org]])
 
     assert len(mentions) == 1
     assert mentions[0].type is EntityType.EMAIL
     assert mentions[0].text == "anna@example.ch"
+
+
+def test_a_rule_span_clips_a_longer_ner_span_instead_of_losing_the_name() -> None:
+    text = "Jean Dupont jean.dupont@example.ch"
+    email_start = text.index("jean.")
+    email = _span(email_start, len(text), EntityType.EMAIL, Layer.RULE)
+    ner_person = _span(0, len(text), EntityType.PERSON, Layer.NER)
+
+    mentions = merge_spans(text, [[email], [ner_person]])
+
+    assert [(mention.type, mention.text) for mention in mentions] == [
+        (EntityType.PERSON, "Jean Dupont "),
+        (EntityType.EMAIL, "jean.dupont@example.ch"),
+    ]
+
+
+def test_a_punctuation_only_residual_is_dropped() -> None:
+    text = "a@b.ch -"
+    email = _span(0, 6, EntityType.EMAIL, Layer.RULE)
+    ner_org = _span(0, 9, EntityType.ORGANIZATION, Layer.NER)
+
+    mentions = merge_spans(text, [[email], [ner_org]])
+
+    assert [mention.type for mention in mentions] == [EntityType.EMAIL]
 
 
 def test_a_longer_rule_span_wins_its_overlap() -> None:

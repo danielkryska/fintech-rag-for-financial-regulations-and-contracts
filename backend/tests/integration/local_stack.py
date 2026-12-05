@@ -28,6 +28,7 @@ from rag.file_service.models import DocumentRecord, ProcessingRecord
 from rag.file_service.repositories.documents import DocumentsRepository
 from rag.file_service.repositories.file_index import FileIndexRepository
 from rag.file_service.repositories.processing import ProcessingRepository
+from rag.pii_worker.repositories.registry_store import DynamoEntityRegistryRepository
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 ENV_FILE = REPO_ROOT / "local" / ".env.local"
@@ -43,6 +44,10 @@ DEFAULT_TEMP_META_TABLE = "rag-temp-meta-local"
 DEFAULT_PROCESSED_BUCKET = "rag-processed-local"
 DEFAULT_QUARANTINE_BUCKET = "rag-quarantine-local"
 DEFAULT_FILE_INDEX = "rag-files"
+DEFAULT_PII_MAP_TABLE = "rag-pii-map-local"
+DEFAULT_PII_KEY_ALIAS = "alias/rag-pii-map-local"
+DEFAULT_PII_LOG_GROUP = "/aws/lambda/rag-pii-worker-local"
+DEFAULT_PII_ECS_LOG_GROUP = "/aws/ecs/rag-pii-worker-local"
 
 TOKEN_CLIENT_ID = "rag-eval-user"
 API_TIMEOUT = 30.0
@@ -87,6 +92,8 @@ class Stack:
     passwords: dict[str, str]
     settings: Settings
     aws: AwsSessionFactory
+    pii_log_group: str
+    pii_ecs_log_group: str
 
     def token(self, user: str) -> str:
         """Mint a fresh password-grant token.
@@ -235,6 +242,96 @@ class Stack:
 
         return asyncio.run(head())
 
+    def read_object(self, bucket: str, key: str) -> bytes:
+
+        async def read() -> bytes:
+            async with self.aws.client("s3") as client:
+                response = await client.get_object(Bucket=bucket, Key=key)
+                body = response["Body"]
+                try:
+                    data: bytes = await body.read()
+                finally:
+                    body.close()
+            return data
+
+        return asyncio.run(read())
+
+    def processing_record(self, doc_id: str, version: int = 1) -> ProcessingRecord | None:
+        repository = ProcessingRepository(
+            self.aws,
+            self.settings.temp_meta_table,
+            ttl_days=1,
+        )
+        return asyncio.run(repository.get(doc_id, version))
+
+    def scan_pii_items(self) -> list[dict[str, Any]]:
+
+        async def scan() -> list[dict[str, Any]]:
+            items: list[dict[str, Any]] = []
+            async with self.aws.client("dynamodb") as client:
+                response = await client.scan(TableName=self.settings.pii_map_table)
+                items.extend(response.get("Items", []))
+                while response.get("LastEvaluatedKey"):
+                    response = await client.scan(
+                        TableName=self.settings.pii_map_table,
+                        ExclusiveStartKey=response["LastEvaluatedKey"],
+                    )
+                    items.extend(response.get("Items", []))
+            return items
+
+        return asyncio.run(scan())
+
+    def pii_registry(self) -> DynamoEntityRegistryRepository:
+        return DynamoEntityRegistryRepository(
+            self.aws,
+            table_name=self.settings.pii_map_table,
+            key_alias=self.settings.pii_key_alias,
+        )
+
+    def clear_pii_registry(self) -> None:
+        """Reset the local PII map so a run starts without stale entities."""
+
+        async def clear() -> None:
+            async with self.aws.client("dynamodb") as client:
+                response = await client.scan(TableName=self.settings.pii_map_table)
+                items = list(response.get("Items", []))
+                while response.get("LastEvaluatedKey"):
+                    response = await client.scan(
+                        TableName=self.settings.pii_map_table,
+                        ExclusiveStartKey=response["LastEvaluatedKey"],
+                    )
+                    items.extend(response.get("Items", []))
+                for item in items:
+                    await client.delete_item(
+                        TableName=self.settings.pii_map_table,
+                        Key={"PK": item["PK"], "SK": item["SK"]},
+                    )
+
+        asyncio.run(clear())
+
+    def log_events(self, log_group: str, *, start_ms: int) -> list[dict[str, Any]]:
+
+        async def read() -> list[dict[str, Any]]:
+            events: list[dict[str, Any]] = []
+            async with self.aws.client("logs") as client:
+                response = await client.filter_log_events(
+                    logGroupName=log_group,
+                    startTime=start_ms,
+                    limit=1000,
+                )
+                events.extend(response.get("events", []))
+                while response.get("nextToken"):
+                    response = await client.filter_log_events(
+                        logGroupName=log_group,
+                        startTime=start_ms,
+                        limit=1000,
+                        nextToken=response["nextToken"],
+                    )
+                    events.extend(response.get("events", []))
+            return [event for event in events if int(event.get("timestamp", 0)) >= start_ms]
+
+        return asyncio.run(read())
+
     def wait_for_document(
         self,
         doc_id: str,
@@ -344,6 +441,8 @@ def build_stack() -> Stack:
         processed_bucket=env("RAG_PROCESSED_BUCKET", DEFAULT_PROCESSED_BUCKET),
         quarantine_bucket=env("RAG_QUARANTINE_BUCKET", DEFAULT_QUARANTINE_BUCKET),
         file_index_name=env("RAG_FILE_INDEX", DEFAULT_FILE_INDEX),
+        pii_map_table=env("RAG_PII_MAP_TABLE", DEFAULT_PII_MAP_TABLE),
+        pii_key_alias=env("RAG_PII_KEY_ALIAS", DEFAULT_PII_KEY_ALIAS),
     )
     aws = AwsSessionFactory(settings)
     configured_api_base = os.environ.get("RAG_API_BASE_URL") or file_env.get("RAG_API_BASE_URL")
@@ -359,6 +458,8 @@ def build_stack() -> Stack:
         passwords={user: env(env_name, "") for user, env_name in PASSWORD_ENV.items()},
         settings=settings,
         aws=aws,
+        pii_log_group=env("RAG_PII_LOG_GROUP", DEFAULT_PII_LOG_GROUP),
+        pii_ecs_log_group=env("RAG_PII_ECS_LOG_GROUP", DEFAULT_PII_ECS_LOG_GROUP),
     )
 
 

@@ -109,7 +109,7 @@ def test_only_the_chunk_text_changes() -> None:
     assert redacted_chunk == {key: value for key, value in original_chunk.items() if key != "text"}
 
 
-def test_the_same_input_produces_the_same_output_bytes() -> None:
+def test_worker_output_bytes_are_identical_for_the_same_input() -> None:
     text = "Anna Meier paid CH93 0076 2011 6238 5295 7."
     source = pii_chunk_artifact([text])
 
@@ -122,6 +122,10 @@ def test_the_same_input_produces_the_same_output_bytes() -> None:
         outputs.append(store.puts[OUTPUT_KEY])
 
     assert outputs[0] == outputs[1]
+    assert b"<Person_1>" in outputs[0]
+    assert b"<Iban_1>" in outputs[0]
+    assert b"Anna Meier" not in outputs[0]
+    assert b"CH93" not in outputs[0]
 
 
 def test_an_existing_output_makes_a_redelivery_a_no_op() -> None:
@@ -295,16 +299,84 @@ def test_a_non_redaction_job_is_rejected() -> None:
 
 def test_no_detected_value_reaches_the_log(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.DEBUG)
-    seeded = "Anna Meier paid CH93 0076 2011 6238 5295 7 on 01.02.1980 (date of birth)."
+    seeded = (
+        "Anna Beispiel paid CH93 0076 2011 6238 5295 7 and 756.1234.5678.97 "
+        "from +41 44 000 00 00, anna.beispiel@example.test, born 01.02.1980, "
+        "at Acme AG in Zürich."
+    )
+    spans = [
+        _ner_span(0, 13, EntityType.PERSON),
+        _ner_span(
+            seeded.index("Acme AG"),
+            seeded.index("Acme AG") + len("Acme AG"),
+            EntityType.ORGANIZATION,
+        ),
+        _ner_span(
+            seeded.index("Zürich"),
+            seeded.index("Zürich") + len("Zürich"),
+            EntityType.ADDRESS,
+        ),
+    ]
     store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact([seeded])})
-    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
-    registry = FakeEntityRegistry(created_placeholders=["Person_1", "Iban_1", "BirthDate_1"])
+    ner = FakeNerRepository([spans])
+
+    asyncio.run(
+        _worker(store, ner, FakeEntityRegistry(), FakeQueue()).handle_message(message(job_body()))
+    )
+
+    for raw in (
+        "Anna Beispiel",
+        "CH93",
+        "756.1234.5678.97",
+        "+41 44",
+        "anna.beispiel",
+        "01.02.1980",
+        "Acme AG",
+        "Zürich",
+    ):
+        assert raw not in caplog.text
+    assert "redaction_counts" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["Anna Beispiel", "Jean Dupont", "Mario Rossi", "Jan Nowak"],
+)
+def test_a_multilingual_name_is_redacted(name: str) -> None:
+    text = f"Customer {name} signed."
+    start = text.index(name)
+    store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact([text])})
+    ner = FakeNerRepository([[_ner_span(start, start + len(name), EntityType.PERSON)]])
+    registry = FakeEntityRegistry(created_placeholders=["Person_1"])
 
     asyncio.run(_worker(store, ner, registry, FakeQueue()).handle_message(message(job_body())))
 
-    assert "Anna Meier" not in caplog.text
-    assert "CH93" not in caplog.text
-    assert "01.02.1980" not in caplog.text
+    assert _output_text(store) == "Customer <Person_1> signed."
+    assert name not in _output_text(store)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Die Richtlinie gilt ab dem 1. Januar 2025.",
+        "La politique s'applique à partir du 1er janvier 2025.",
+        "La politica si applica dal 1 gennaio 2025.",
+        "Polityka ma zastosowanie od 1 stycznia 2025.",
+    ],
+)
+def test_non_pii_language_text_is_left_unchanged(text: str) -> None:
+    store = FakeArtifactStore({SOURCE_KEY: pii_chunk_artifact([text])})
+    registry = FakeEntityRegistry()
+
+    asyncio.run(
+        _worker(store, FakeNerRepository(), registry, FakeQueue()).handle_message(
+            message(job_body())
+        )
+    )
+
+    assert _output_text(store) == text
+    assert registry.lookups == []
+    assert registry.created == []
 
 
 def test_new_entity_carries_only_the_type_value_and_keys() -> None:

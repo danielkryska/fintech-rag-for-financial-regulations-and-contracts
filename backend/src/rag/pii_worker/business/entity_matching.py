@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from collections.abc import Sequence
 from enum import StrEnum
@@ -24,7 +25,9 @@ def mention_keys(mention: Mention) -> frozenset[str]:
     if mention.type in NAME_TYPES:
         stems = name_stems(mention.text) or (normalize(mention.text),)
         return frozenset(_typed_key(mention.type, stem) for stem in stems if stem)
-    return frozenset({_typed_key(mention.type, _identifier_value(mention))})
+    # Structured identifiers are hashed for the lookup index, so GSI1 never holds
+    # the plaintext value; the reversible form lives only in the AES-GCM ciphertext.
+    return frozenset({_hashed_key(mention.type, _identifier_value(mention))})
 
 
 def narrow(
@@ -45,6 +48,11 @@ def narrow(
 
 def _typed_key(entity_type: EntityType, value: str) -> str:
     return f"{entity_type.value.casefold()}:{value}"
+
+
+def _hashed_key(entity_type: EntityType, value: str) -> str:
+    digest = hashlib.sha256(value.encode("utf-8")).hexdigest()
+    return _typed_key(entity_type, digest)
 
 
 def _identifier_value(mention: Mention) -> str:
