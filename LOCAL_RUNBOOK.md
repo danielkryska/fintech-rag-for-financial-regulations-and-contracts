@@ -12,8 +12,10 @@ Podman), GNU Make, Python 3.12 with Poetry, and Node.js 22.
    `make tf-network`, then `make tf-apply`. `make tf-apply` stages the Lambda dependencies, lets
    Terraform pack the handler and layer artifacts, and creates the API Gateway routes;
    `make identity-check` verifies the Keycloak realm, clients, and users. It also creates the
-   `rag-pii-map-local` entity registry and the `alias/rag-pii-map-local` key, and wires the PII
-   worker's `NER_URL`, `PII_MAP_TABLE`, and `PII_KEY_ALIAS` from `local/.env.local`.
+   `rag-pii-map-local` entity registry and the `alias/rag-pii-map-local` key. Terraform supplies
+   the local PII Lambda's `NER_URL`, `PII_MAP_TABLE`, and `PII_KEY_ALIAS` from `terraform.tfvars`
+   and module outputs; `local/.env.local` carries the matching values for host-facing runs such as
+   the integration tests.
 4. Run the backend gates with `make lint` and `make test` (they also run the UI lint, type check,
    and tests when `ui/package.json` exists). `make test` excludes the `integration` marker; the
    integration tests need the running stack from step 3.
