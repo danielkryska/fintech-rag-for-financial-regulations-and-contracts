@@ -105,6 +105,31 @@ services:
     networks:
       - rag
 
+  ner-service:
+    build:
+      context: ./ner-service
+    image: rag-ner-service:local
+    container_name: rag-ner-service
+    restart: *restart
+    # Host-facing only; workers reach it as http://ner-service:8000.
+    ports:
+      - "127.0.0.1:${NER_PORT:-8000}:8000"
+    healthcheck:
+      # Podman's OCI image format drops the Dockerfile HEALTHCHECK.
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 30s
+    networks:
+      - rag
+
   jaeger:
     image: jaegertracing/all-in-one:1.76.0
     container_name: rag-jaeger

@@ -18,6 +18,10 @@ opensearch_url               = "http://opensearch:9200"
 otel_endpoint                = "http://otel-collector:4317"
 enable_file_reg_event_source = true
 
+# Compose-internal NER service; MiniStack Lambda runs on the same network.
+ner_url             = "http://ner-service:8000"
+ner_timeout_seconds = 10
+
 # Secret containers only; values are set out of band (locally from .env.local).
 secrets = {
   "oidc/rag-bff"          = "Keycloak confidential client secret for rag-bff"

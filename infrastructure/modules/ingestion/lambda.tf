@@ -75,6 +75,17 @@ locals {
     OTEL_TRACES_ENABLED         = "true"
     OTEL_METRICS_ENABLED        = "true"
   }
+
+  pii_worker_environment = merge(local.common_environment, {
+    TEMP_CHUNKS_BUCKET     = aws_s3_bucket.temp_chunks.id
+    ORCHESTRATOR_QUEUE_URL = aws_sqs_queue.workflow["orchestrator"].id
+    AUDIT_BUCKET           = var.audit_bucket
+    NER_URL                = var.ner_url
+    NER_TIMEOUT_SECONDS    = tostring(var.ner_timeout_seconds)
+    PII_MAP_TABLE          = aws_dynamodb_table.pii_map.name
+    PII_KEY_ALIAS          = var.pii_key_alias
+    OTEL_SERVICE_NAME      = "rag-pii-worker"
+  })
 }
 
 resource "aws_lambda_function" "orchestrator" {
@@ -186,12 +197,7 @@ resource "aws_lambda_function" "pii" {
   layers           = [aws_lambda_layer_version.runtime.arn]
 
   environment {
-    variables = merge(local.common_environment, {
-      TEMP_CHUNKS_BUCKET     = aws_s3_bucket.temp_chunks.id
-      ORCHESTRATOR_QUEUE_URL = aws_sqs_queue.workflow["orchestrator"].id
-      RAG_PII_STAGE          = var.pii_stage
-      OTEL_SERVICE_NAME      = "rag-pii-worker"
-    })
+    variables = local.pii_worker_environment
   }
 
   dynamic "vpc_config" {
@@ -279,6 +285,8 @@ resource "aws_lambda_event_source_mapping" "pdf" {
 }
 
 resource "aws_lambda_event_source_mapping" "pii" {
+  count = var.emulator ? 1 : 0
+
   event_source_arn        = aws_sqs_queue.workflow["pii"].arn
   function_name           = aws_lambda_function.pii.arn
   enabled                 = true

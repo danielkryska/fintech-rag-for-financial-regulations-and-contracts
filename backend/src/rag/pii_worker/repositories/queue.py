@@ -1,8 +1,7 @@
 """SQS publisher for the orchestrator's step-completion queue.
 
-The pass-through worker never advances the pipeline itself; it reports the
-redaction outcome and the orchestrator owns every state transition and the
-quarantine path.
+The redaction worker reports the step outcome; the orchestrator owns every
+state transition and the quarantine path.
 """
 
 from __future__ import annotations

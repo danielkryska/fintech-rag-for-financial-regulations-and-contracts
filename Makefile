@@ -24,7 +24,7 @@ TF_ENV ?= envs/$(ENV)
 TF_ROOTS := network/$(TF_ENV) infrastructure/$(TF_ENV)
 TF_LOCAL_ENV := AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 AWS_EC2_METADATA_DISABLED=true TF_IN_AUTOMATION=1
 
-.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png
+.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test ner-check tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png
 
 help: ## Show the available targets.
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -69,6 +69,17 @@ lint: check-poetry ## Run backend and UI lint and type checks.
 test: check-poetry ## Run backend unit tests (integration and UI excluded unless present).
 	cd backend && "$(POETRY)" run pytest -m "not integration"
 	@if [ -f ui/package.json ]; then cd ui && npm test -- --run; else echo "ui/package.json not present yet; skipping UI tests"; fi
+
+ner-check: ## Lint and test the local NER service in its own virtualenv.
+	@if [ ! -x local/ner-service/.venv/Scripts/python.exe ] && [ ! -x local/ner-service/.venv/bin/python ]; then \
+		echo "creating local/ner-service/.venv"; \
+		python -m venv local/ner-service/.venv; \
+		if [ -x local/ner-service/.venv/Scripts/python.exe ]; then NER_PY=local/ner-service/.venv/Scripts/python.exe; else NER_PY=local/ner-service/.venv/bin/python; fi; \
+		"$$NER_PY" -m pip install --quiet --upgrade pip; \
+		"$$NER_PY" -m pip install --quiet -r local/ner-service/requirements-dev.txt; \
+	fi
+	@cd local/ner-service && { if [ -x .venv/Scripts/python.exe ]; then NER_PY=.venv/Scripts/python.exe; else NER_PY=.venv/bin/python; fi; \
+		"$$NER_PY" -m ruff check . && "$$NER_PY" -m ruff format --check . && "$$NER_PY" -m mypy app.py && "$$NER_PY" -m pytest -q; }
 
 drawings-png: ## Re-export every architecture drawing to PNG within the draw.io canvas limit.
 	./scripts/export-drawings.sh

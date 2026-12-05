@@ -110,3 +110,33 @@ variable "enable_file_reg_event_source" {
   type        = bool
   default     = true
 }
+
+variable "ner_url" {
+  description = "Base URL of the NER provider the PII worker calls."
+  type        = string
+  default     = "http://ner-service:8000"
+}
+
+variable "ner_timeout_seconds" {
+  description = "HTTP timeout for one NER request."
+  type        = number
+  default     = 10
+}
+
+variable "ner_model_image_uri" {
+  description = "SageMaker NER container image; empty uses the NER ECR repository."
+  type        = string
+  default     = ""
+}
+
+variable "ner_instance_type" {
+  description = "SageMaker instance type for the NER endpoint."
+  type        = string
+  default     = "ml.m5.large"
+}
+
+variable "pii_worker_image_tag" {
+  description = "Image tag deployed to the PII redaction ECS service."
+  type        = string
+  default     = "latest"
+}

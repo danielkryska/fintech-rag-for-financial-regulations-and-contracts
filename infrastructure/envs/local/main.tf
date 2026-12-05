@@ -79,11 +79,21 @@ module "ingestion" {
   name_prefix                = local.name_prefix
   aws_region                 = var.region
   kms_key_arn                = module.shared.kms_key_arn
+  pii_kms_key_arn            = module.shared.pii_kms_key_arn
+  pii_key_alias              = module.shared.pii_kms_alias_name
   permission_boundary_arn    = module.shared.permission_boundary_arn
   log_retention_days         = var.log_retention_days
   vpc_id                     = local.network.vpc_id
   endpoint_security_group_id = local.network.endpoint_security_group_id
   lambda_subnet_ids          = local.network.app_subnet_ids
+  ecs_cluster_arn            = module.shared.ecs_cluster_arn
+  ecs_subnet_ids             = local.network.app_subnet_ids
+  emulator                   = var.use_localstack
+  ner_url                    = var.ner_url
+  ner_timeout_seconds        = var.ner_timeout_seconds
+  ner_model_image_uri        = var.ner_model_image_uri
+  ner_instance_type          = var.ner_instance_type
+  pii_worker_image_tag       = var.pii_worker_image_tag
   s3_vpc_endpoint_id         = coalesce(local.network.s3_endpoint_id, "")
   enforce_vpce               = var.enforce_vpce
   tags                       = local.tags
@@ -99,7 +109,6 @@ module "ingestion" {
   access_logs_bucket         = module.shared.access_logs_bucket_name
   worm_retention_days        = var.worm_retention_days
   temp_meta_ttl_days         = 7
-  pii_stage                  = "passthrough"
 }
 
 module "query" {
@@ -433,4 +442,39 @@ output "pii_log_group_name" {
 output "temp_reg_log_group_name" {
   description = "Promotion worker CloudWatch log group name."
   value       = module.ingestion.temp_reg_log_group_name
+}
+
+output "pii_map_table_name" {
+  description = "PII entity registry table name."
+  value       = module.ingestion.pii_map_table_name
+}
+
+output "pii_map_table_arn" {
+  description = "PII entity registry table ARN."
+  value       = module.ingestion.pii_map_table_arn
+}
+
+output "pii_worker_ecr_repository_url" {
+  description = "PII redaction worker image repository."
+  value       = module.ingestion.pii_worker_ecr_repository_url
+}
+
+output "pii_worker_ecs_service_name" {
+  description = "PII redaction ECS service name."
+  value       = module.ingestion.pii_worker_ecs_service_name
+}
+
+output "pii_worker_ecs_task_definition_arn" {
+  description = "PII redaction ECS task definition ARN."
+  value       = module.ingestion.pii_worker_ecs_task_definition_arn
+}
+
+output "ner_ecr_repository_url" {
+  description = "NER model image repository."
+  value       = module.ingestion.ner_ecr_repository_url
+}
+
+output "ner_endpoint_name" {
+  description = "SageMaker NER endpoint name in prod; null locally."
+  value       = module.ingestion.ner_endpoint_name
 }

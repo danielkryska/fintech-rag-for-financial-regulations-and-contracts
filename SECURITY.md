@@ -38,7 +38,7 @@ Security groups (in each module's security_groups.tf)
 • alb-edge (internal ALB): ingress 443 from var.client_vpn_cidr; egress 8080 to edge-stream.
 • ecs-<service>: ingress only from its ALB SG (edge stream) or none (workers); egress 443 to endpoints, 6379 to Valkey.
 IAM
-• One execution role per Lambda function or ECS task, in the slice's iam.tf. Actions are listed per resource ARN; no * resources, except ec2:*NetworkInterface* actions that AWS requires for VPC Lambdas.
+• One execution role per Lambda function or ECS task, in the slice's iam.tf. Actions are listed per resource ARN; no * resources, with two documented exceptions. ec2:*NetworkInterface* actions are required for VPC Lambdas. ecr:GetAuthorizationToken is required by the ECS task execution and SageMaker endpoint roles to pull images; the API is account-level, so AWS does not support resource-scoped permissions and the statement must use resources = ["*"].
 • Every role has the permission boundary rag-boundary-<env> from modules/shared/iam.tf. The boundary denies iam:*, organizations:*, kms:ScheduleKeyDeletion and any S3 or DynamoDB action outside rag-*.
 • S3 bucket policies deny aws:SecureTransport = false, and deny requests where aws:SourceVpce isn't the S3 endpoint. The second statement sits behind var.enforce_vpce (true in prod, false locally, because the emulator has no endpoint ids).
 Encryption (ADR-0007)

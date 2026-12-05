@@ -5,6 +5,7 @@ locals {
 }
 
 data "aws_region" "current" {}
+data "aws_partition" "current" {}
 
 # The default key policy would let only account principals use the key. Services
 # that act as their own principal (CloudWatch Logs, S3 server access logging,
@@ -104,11 +105,111 @@ resource "aws_kms_alias" "main" {
   target_key_id = aws_kms_key.main.key_id
 }
 
+# The account statement is the KMS administrator delegation. Data use is limited
+# to the PII redaction, hydration, and answer task roles; no ingestion or
+# orchestrator role is named, and the role list is matched by principal ARN.
+data "aws_iam_policy_document" "pii_key" {
+  statement {
+    sid    = "EnableAccountAdministration"
+    effect = "Allow"
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+
+    actions = [
+      "kms:CancelKeyDeletion",
+      "kms:Create*",
+      "kms:Delete*",
+      "kms:Describe*",
+      "kms:Disable*",
+      "kms:Enable*",
+      "kms:Get*",
+      "kms:List*",
+      "kms:Put*",
+      "kms:Revoke*",
+      "kms:ScheduleKeyDeletion",
+      "kms:TagResource",
+      "kms:UntagResource",
+      "kms:Update*",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "PiiRolesOnly"
+    effect = "Allow"
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+
+    actions = [
+      "kms:Decrypt",
+      "kms:GenerateDataKey",
+    ]
+    resources = ["*"]
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values = [
+        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-worker-${var.env}",
+        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-worker-task-${var.env}",
+        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-hydration-*-${var.env}",
+        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-answer-*-${var.env}",
+      ]
+    }
+  }
+
+  # DynamoDB SSE with a customer managed key authorizes the caller, not a
+  # service principal, and needs the wider DynamoDB encryption action set.
+  statement {
+    sid    = "PiiRolesDynamoDb"
+    effect = "Allow"
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+
+    actions = [
+      "kms:CreateGrant",
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:Encrypt",
+      "kms:GenerateDataKey*",
+      "kms:ReEncrypt*",
+    ]
+    resources = ["*"]
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values = [
+        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-worker-${var.env}",
+        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-worker-task-${var.env}",
+        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-hydration-*-${var.env}",
+        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-answer-*-${var.env}",
+      ]
+    }
+
+    condition {
+      test     = "StringLike"
+      variable = "kms:ViaService"
+      values   = ["dynamodb.*.amazonaws.com"]
+    }
+  }
+}
+
 resource "aws_kms_key" "pii" {
   description             = "PII token map key (${var.env})"
   deletion_window_in_days = var.kms_deletion_window_in_days
   enable_key_rotation     = true
   multi_region            = var.env == "prod"
+  policy                  = data.aws_iam_policy_document.pii_key.json
 
   tags = merge(local.tags, {
     Name = "${var.name_prefix}-pii-map-${var.env}"

@@ -152,3 +152,43 @@ output "worker_security_group_id" {
   description = "Ingestion worker security group id."
   value       = aws_security_group.worker.id
 }
+
+output "pii_map_table_name" {
+  description = "PII entity registry table name."
+  value       = aws_dynamodb_table.pii_map.name
+}
+
+output "pii_map_table_arn" {
+  description = "PII entity registry table ARN."
+  value       = aws_dynamodb_table.pii_map.arn
+}
+
+output "pii_worker_security_group_id" {
+  description = "PII redaction task security group id in prod; null locally."
+  value       = try(aws_security_group.pii_worker[0].id, null)
+}
+
+output "pii_worker_ecr_repository_url" {
+  description = "PII redaction worker image repository."
+  value       = aws_ecr_repository.pii_worker.repository_url
+}
+
+output "pii_worker_ecs_service_name" {
+  description = "PII redaction ECS service name in prod; null locally."
+  value       = try(aws_ecs_service.pii_worker[0].name, null)
+}
+
+output "pii_worker_ecs_task_definition_arn" {
+  description = "PII redaction ECS task definition ARN in prod; null locally."
+  value       = try(aws_ecs_task_definition.pii_worker[0].arn, null)
+}
+
+output "ner_ecr_repository_url" {
+  description = "NER model image repository."
+  value       = aws_ecr_repository.ner.repository_url
+}
+
+output "ner_endpoint_name" {
+  description = "SageMaker NER endpoint name in prod; null locally."
+  value       = try(aws_sagemaker_endpoint.ner[0].name, null)
+}

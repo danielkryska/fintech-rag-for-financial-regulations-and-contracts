@@ -5,8 +5,13 @@ from typing import Any
 
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.messaging import IncomingMessage
+from rag.commons.uow import AuditEntry
+from rag.pii_worker.business.models import DetectedSpan
 from rag.pii_worker.repositories.artifact_store import ArtifactStoreRepository
+from rag.pii_worker.repositories.audit import PiiAuditRepository
+from rag.pii_worker.repositories.ner import NerRepository
 from rag.pii_worker.repositories.queue import OrchestratorQueueRepository
+from rag.pii_worker.repositories.registry import NewEntity, RegistryEntity
 
 
 class FakeArtifactStore(ArtifactStoreRepository):
@@ -50,6 +55,17 @@ class FakeQueue(OrchestratorQueueRepository):
         if self.send_error is not None:
             raise self.send_error
         self.messages.append(message)
+
+
+class FakeAuditRepository(PiiAuditRepository):
+    def __init__(self, *, write_error: Exception | None = None) -> None:
+        self.entries: list[AuditEntry] = []
+        self.write_error = write_error
+
+    async def write(self, entry: AuditEntry) -> None:
+        if self.write_error is not None:
+            raise self.write_error
+        self.entries.append(entry)
 
 
 def chunk_artifact() -> bytes:
@@ -123,3 +139,101 @@ def message(body: str, *, token: str | None = "ingest-token") -> IncomingMessage
         body=body,
         attributes=attributes,
     )
+
+
+class FakeNerRepository(NerRepository):
+    def __init__(
+        self,
+        spans: list[list[DetectedSpan]] | None = None,
+        *,
+        error: Exception | None = None,
+    ) -> None:
+        self.spans = spans
+        self.error = error
+        self.texts: list[str] = []
+
+    async def detect(self, texts: Any) -> list[list[DetectedSpan]]:
+        self.texts = list(texts)
+        if self.error is not None:
+            raise self.error
+        if self.spans is not None:
+            return self.spans
+        return [[] for _ in self.texts]
+
+
+class FakeEntityRegistry:
+    def __init__(
+        self,
+        candidates: list[RegistryEntity] | None = None,
+        *,
+        created_placeholders: list[str] | None = None,
+        lookup_error: Exception | None = None,
+        create_error: Exception | None = None,
+    ) -> None:
+        self.candidates = list(candidates or [])
+        self.created_placeholders = created_placeholders
+        self.lookup_error = lookup_error
+        self.create_error = create_error
+        self.lookups: list[tuple[str, tuple[str, ...]]] = []
+        self.create_tenants: list[str] = []
+        self.created: list[NewEntity] = []
+
+    async def lookup(self, tenant: str, keys: Any) -> list[RegistryEntity]:
+        self.lookups.append((tenant, tuple(keys)))
+        if self.lookup_error is not None:
+            raise self.lookup_error
+        key_set = set(keys)
+        return [candidate for candidate in self.candidates if candidate.keys & key_set]
+
+    async def find_or_create(self, tenant: str, entities: Any) -> list[RegistryEntity]:
+        self.create_tenants.append(tenant)
+        self.created.extend(entities)
+        if self.create_error is not None:
+            raise self.create_error
+        placeholders = self.created_placeholders or [
+            f"{entity.type.value}_{index + 1}" for index, entity in enumerate(entities)
+        ]
+        return [
+            RegistryEntity(
+                entity_id=f"entity-{index}",
+                placeholder=placeholder,
+                keys=entity.keys,
+            )
+            for index, (entity, placeholder) in enumerate(zip(entities, placeholders, strict=True))
+        ]
+
+
+def pii_chunk_artifact(
+    texts: list[str],
+    *,
+    doc_id: str = "doc-1",
+    version: int = 1,
+    tenant: str = "acme",
+) -> bytes:
+    chunks = [
+        {
+            "id": f"{index:016x}",
+            "docId": doc_id,
+            "version": version,
+            "sectionPath": ["1 Introduction"],
+            "part": index,
+            "partCount": len(texts),
+            "isParent": False,
+            "parentId": None,
+            "prevId": None,
+            "nextId": None,
+            "pageStart": 1,
+            "pageEnd": 1,
+            "sourceOffsets": [0, len(text)],
+            "text": text,
+        }
+        for index, text in enumerate(texts)
+    ]
+    payload = {
+        "docId": doc_id,
+        "version": version,
+        "tenant": tenant,
+        "chunkCount": len(texts),
+        "chunks": chunks,
+    }
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
