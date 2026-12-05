@@ -218,6 +218,7 @@ class ProcessingRepository:
                 ":updatedAt": self._serializer.serialize(to_iso(at)),
                 ":ttl": self._serializer.serialize(_ttl(at, self._ttl_days)),
                 ":expected": self._serializer.serialize(str(expected_step)),
+                ":quarantined": self._serializer.serialize(str(FileStatus.QUARANTINED)),
             },
             names={
                 "#completed": "completedSteps",

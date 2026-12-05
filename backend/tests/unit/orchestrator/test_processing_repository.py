@@ -143,6 +143,7 @@ def test_mark_completed_sets_processed_and_clears_the_state() -> None:
     assert completed is True
     _, kwargs = client.calls[0]
     assert kwargs["ExpressionAttributeValues"][":processed"] == {"S": "PROCESSED"}
+    assert kwargs["ExpressionAttributeValues"][":quarantined"] == {"S": "QUARANTINED"}
     assert "completedSteps" in str(kwargs["ExpressionAttributeNames"])
     assert "REMOVE #reasonCode" in kwargs["UpdateExpression"]
 
