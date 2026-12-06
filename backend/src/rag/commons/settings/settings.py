@@ -25,6 +25,8 @@ MAX_UPLOAD_URL_TTL_SECONDS = 900
 MAX_UPLOAD_BYTES = 52_428_800
 DEFAULT_TEMP_META_TTL_DAYS = 7
 MAX_TEMP_META_TTL_DAYS = 30
+DEFAULT_NER_TIMEOUT_SECONDS = 10.0
+MAX_NER_TIMEOUT_SECONDS = 60.0
 
 
 def _env(
@@ -85,7 +87,10 @@ class Settings(BaseModel):
     temp_reg_queue_url: str = ""
     orchestrator_queue_url: str = ""
     temp_meta_ttl_days: int = DEFAULT_TEMP_META_TTL_DAYS
-    pii_stage: str = "unset"
+    pii_map_table: str = "rag-pii-map"
+    pii_key_alias: str = "alias/rag-pii-map"
+    ner_url: str = ""
+    ner_timeout_seconds: float = DEFAULT_NER_TIMEOUT_SECONDS
     processed_event_bus: str = ""
 
     otlp_endpoint: str | None = None
@@ -141,6 +146,11 @@ class Settings(BaseModel):
     def _cap_temp_meta_ttl(cls, value: int) -> int:
         return min(max(value, 1), MAX_TEMP_META_TTL_DAYS)
 
+    @field_validator("ner_timeout_seconds")
+    @classmethod
+    def _cap_ner_timeout(cls, value: float) -> float:
+        return min(max(value, 0.1), MAX_NER_TIMEOUT_SECONDS)
+
     @field_validator("otlp_protocol", mode="before")
     @classmethod
     def _normalise_protocol(cls, value: Any) -> Any:
@@ -150,13 +160,6 @@ class Settings(BaseModel):
                 return "http"
             if normalised.startswith("grpc"):
                 return "grpc"
-        return value
-
-    @field_validator("pii_stage", mode="before")
-    @classmethod
-    def _normalise_pii_stage(cls, value: Any) -> Any:
-        if isinstance(value, str):
-            return value.strip().lower() or "unset"
         return value
 
     @property
@@ -220,7 +223,10 @@ class Settings(BaseModel):
         put("temp_reg_queue_url", "TEMP_REG_QUEUE_URL")
         put("orchestrator_queue_url", "ORCHESTRATOR_QUEUE_URL")
         put("temp_meta_ttl_days", "TEMP_META_TTL_DAYS")
-        put("pii_stage", "RAG_PII_STAGE")
+        put("pii_map_table", "PII_MAP_TABLE")
+        put("pii_key_alias", "PII_KEY_ALIAS")
+        put("ner_url", "NER_URL")
+        put("ner_timeout_seconds", "NER_TIMEOUT_SECONDS")
         put("processed_event_bus", "PROCESSED_EVENT_BUS")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")

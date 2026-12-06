@@ -1,9 +1,10 @@
-"""Build a text PDF seeded with invented people, IBANs, emails, and phones.
+"""Build a text PDF seeded with invented people, identifiers, and contact details.
 
-C2 redaction is a pass-through, so this file reaches ``PROCESSED`` unchanged.
-C3 uses it to check that names and identifiers are replaced with placeholders.
 Every value is fabricated; the example domains (``example.test``) and the
-non-routable phone ranges make that explicit.
+non-routable phone ranges make that explicit. The IBAN and Swiss AHV carry valid
+check digits, so the C3 integration proves the rule detectors replace them (an
+invalid identifier would correctly stay untouched). The fixture also seeds
+German, French, Italian, and Polish names and a birth date.
 """
 
 from __future__ import annotations
@@ -17,10 +18,11 @@ LINES = (
     "SYNTHETIC PII FIXTURE - NOT REAL DATA",
     "",
     "Customer record: Anna Beispiel",
-    "IBAN: CH00 0000 1111 2222 3333 4",
+    "IBAN: CH93 0076 2011 6238 5295 7",
     "Email: anna.beispiel@example.test",
     "Phone: +41 44 000 00 00",
-    "AHV: 756.0000.0000.00",
+    "AHV: 756.1234.5678.97",
+    "Date of birth: 01.02.1980",
     "",
     "Jean Dupont - jean.dupont@example.test - +33 1 00 00 00 00",
     "Mario Rossi - mario.rossi@example.test - +39 02 0000 0000",

@@ -18,6 +18,11 @@ output "pii_kms_key_arn" {
   value       = aws_kms_key.pii.arn
 }
 
+output "pii_kms_alias_name" {
+  description = "PII token map KMS alias."
+  value       = aws_kms_alias.pii.name
+}
+
 output "models_kms_key_arn" {
   description = "Model signing key ARN in prod; null locally."
   value       = try(aws_kms_key.models[0].arn, null)

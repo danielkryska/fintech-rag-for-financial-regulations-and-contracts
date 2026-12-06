@@ -12,10 +12,10 @@ truth. The **local prototype profile** is described by
 queues, security rules, and evaluation method on local stand-in infrastructure at zero cost.
 
 A difference between the two profiles is a **local stand-in**, recorded once in ADR-0023 and
-pointed at from the affected ADR. A capability that v1 does not build at all is **deferred**. A cut
-that a later chunk replaces within v1 is an **interim cut**. Both are recorded below; a later change
-replaces a stand-in, builds a deferred item, or lands the interim cut's replacement without touching
-the interface its callers already use.
+pointed at from the affected ADR. A capability that v1 does not build at all is **deferred** and is
+recorded below. A cut that a later chunk replaces within v1 is an **interim cut**. A later change
+replaces a stand-in, builds a deferred item, or lands an interim replacement without touching the
+interface its callers already use.
 
 ## Deferred capabilities
 
@@ -47,26 +47,27 @@ capability can land without redesign, and the trigger that makes it worth buildi
 | Evaluation user as a production service account | `deferred` | [ADR-0018](../ADR/0018-offline-evaluation-harness-and-ci-regression-gate.md) | `eval-bot` uses the local-only `rag-eval-user` password grant | CI runs against a hosted environment |
 | Managed OpenSearch domain (the production target state; local runs the OpenSearch container) | `deferred` | [ADR-0010](../ADR/0010-hybrid-retrieval-engine-and-index-topology.md), [ADR-0023](../ADR/0023-local-prototype-profile.md) | The index topology, mapping, and query shape are the production ones; local runs the OpenSearch container | The first production deployment |
 | Production models for generation (the approved DeepSeek endpoint) | `deferred` | [ADR-0001](../ADR/0001-llm-hosting-and-selection.md) | The local profile runs Ollama through the same OpenAI-standard client (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`), with the same prompts, contracts, routing table, and streaming path | Production credentials |
+| Production NER adapter (the SageMaker endpoint serves `/invocations` and is called with SigV4 `InvokeEndpoint`) | `deferred` | [ADR-0004](../ADR/0004-pii-redaction-and-rehydration.md) | The redaction worker's NER client contract; the local profile posts to `${NER_URL}/detect` on the compose `ner-service` | The first AWS deployment; the adapter presents the same detection contract behind the managed endpoint |
+| Production PII worker image build and ECS queue-consumer entrypoint | `deferred` | [ADR-0003](../ADR/0003-transformation-worker-model.md), [ADR-0004](../ADR/0004-pii-redaction-and-rehydration.md) | The ECS task definition and service are already defined in Terraform (gated off in the local profile); `rag-pii.fifo` and the redaction handler are real, and the local profile runs the same handler as a Lambda event source | A Dockerfile and entrypoint that consume `rag-pii.fifo`, plus an image build and push path; needed at the first production deployment or when a local run must exercise the Fargate path |
+| Language detection and placeholder renaming in the entity registry | `deferred` | [ADR-0004](../ADR/0004-pii-redaction-and-rehydration.md) | The registry carries `languages` and `previousPlaceholders` in its schema; v1 writes both empty and placeholders are stable `<Type_n>` tokens | A translated or renamed corpus needs language-aware matching |
 
 ## Interim chunk cuts
 
-An interim cut is replaced inside v1 and keeps the interface its replacement uses. It is not a
-deferred capability.
-
-| Cut | Status | Target ADR | What it already reuses | Replaced by |
-| --- | --- | --- | --- | --- |
-| PII redaction before the processed store and the index | `cut in C2` | [ADR-0004](../ADR/0004-pii-redaction-and-rehydration.md) | The PII worker queue and stage boundary; `RAG_PII_STAGE=passthrough` copies the extracted chunks to the PII path byte for byte; promotion, the manifest, the audit entry, and `FileProcessed` are real | C3 redaction stage |
-
-C2 output must never be indexed. The embed-and-index consumer (C4) is wired only after C3 replaces
-the pass-through, so `FileProcessed` has no consumer in C2; the processed chunks stay in the WORM
-`rag-processed` store and out of the index. The ADR-0010 indexing path is wired in C4.
+An interim cut is a temporary v1 stage that a later chunk replaces before release, keeping the
+interface its callers use. It is not a deferred capability. No interim cut is open: PII redaction is
+unconditional, and there is no pass-through stage. The PII worker detects and replaces personal data
+with tenant-scoped placeholders before promotion, so `rag-processed` holds placeholders only. Until
+C4 wires the embed-and-index consumer, `FileProcessed` has no consumer and the processed chunks stay
+in the WORM `rag-processed` store, out of the index (the ADR-0010 indexing path lands in C4).
 
 ## What is realised locally
 
 The local profile runs the same code, Terraform, contracts, stores, queues, security rules, and
 evaluation method as the target; only the realisation of each capability differs. The stand-in for
 each capability, what is identical in both profiles, and what is not proven locally are recorded
-once in ADR-0023's realisation matrix; this document does not repeat it. The
+once in ADR-0023's realisation matrix. One runtime detail sits below that matrix: the target runs
+the PII redaction worker as an ECS service, while the local emulator runs the same handler as a
+Lambda event source on `rag-pii.fifo` (the Option C stand-in from ADR-0023). The
 [local drawings](../architecture/local/README.md) are realisation copies of the AWS Level 2
 drawings: every production container, queue, and store keeps its name, and only the stand-in boxes
 are swapped.
@@ -105,3 +106,7 @@ report marks those values "method validated; quality gate pending on production 
 (ADR-0023)" and the time to first token "measured and reported, never gated (ADR-0023)". A local
 run fails when any every-profile check fails, and its profile-dependent group is `deferred`, never
 `PASS`.
+
+Detection precision is not a v1 gate: the rule detectors and the NER model may over-redact on real
+text, which is a safe-direction error (it never leaks PII) and is not gated. Recall and precision
+are reviewed when the detectors are calibrated on production models.
