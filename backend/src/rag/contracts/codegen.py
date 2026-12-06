@@ -112,9 +112,18 @@ def _py_type(prop: dict[str, Any], schemas: dict[str, dict[str, Any]], refs: set
     prop_type = prop.get("type")
     if prop_type in _PY_PRIMITIVES:
         return _PY_PRIMITIVES[prop_type]
-    if prop_type == "array":
-        return f"list[{_py_type(prop['items'], schemas, refs)}]"
+    if prop_type in {"array", "object"}:
+        inner = prop["items"] if prop_type == "array" else _additional_properties(prop)
+        rendered = _py_type(inner, schemas, refs)
+        return f"list[{rendered}]" if prop_type == "array" else f"dict[str, {rendered}]"
     raise ValueError(f"unsupported property schema: {prop!r}")
+
+
+def _additional_properties(prop: dict[str, Any]) -> dict[str, Any]:
+    additional = prop.get("additionalProperties")
+    if not isinstance(additional, dict):
+        raise ValueError(f"object property needs an additionalProperties schema: {prop!r}")
+    return additional
 
 
 def _constraints(prop: dict[str, Any]) -> dict[str, str]:
@@ -303,6 +312,8 @@ def _ts_base_type(prop: dict[str, Any], schemas: dict[str, dict[str, Any]]) -> s
         return _TS_PRIMITIVES[prop_type]
     if prop_type == "array":
         return f"{_ts_type(prop['items'], schemas)}[]"
+    if prop_type == "object":
+        return f"Record<string, {_ts_type(_additional_properties(prop), schemas)}>"
     raise ValueError(f"unsupported TypeScript property schema: {prop!r}")
 
 

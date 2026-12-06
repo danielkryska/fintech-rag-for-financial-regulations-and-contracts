@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/embed-job.schema.json",
+  "title": "EmbedJob",
+  "description": "One batch of at most 64 child chunk ids for the embedding worker. The worker reads the redacted chunk texts from chunksKey, embeds cache misses through the profile's model, writes the cache items, and forwards the same ids as an IndexWriteJob. The job carries ids only; vectors never travel in a message.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "docId",
+    "version",
+    "tenant",
+    "embeddingModel",
+    "chunksKey",
+    "chunkIds",
+    "batchIndex",
+    "batchCount"
+  ],
+  "properties": {
+    "docId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Stable document identifier."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Document version whose chunks are embedded."
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Tenant that owns the document."
+    },
+    "embeddingModel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "description": "Profile embedding model id: amazon.titan-embed-text-v2:0 on AWS or bge-m3 locally. Vectors from different models are never mixed (ADR-0009)."
+    },
+    "chunksKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Object key of the processed-store chunks.json that holds the redacted texts."
+    },
+    "chunkIds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{16}$"
+      },
+      "description": "Child chunk ids in this batch; parent chunks are never embedded."
+    },
+    "batchIndex": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "One-based position of this batch among the document's embedding batches."
+    },
+    "batchCount": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Total embedding batches for the document, so the downstream index writer knows the last batch."
+    }
+  },
+  "examples": [
+    {
+      "docId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "version": 1,
+      "tenant": "acme",
+      "embeddingModel": "amazon.titan-embed-text-v2:0",
+      "chunksKey": "processed/acme/0192f3a4-5b6c-7d8e-9f00-112233445566/v1/chunks.json",
+      "chunkIds": [
+        "0000000000000001",
+        "0000000000000002"
+      ],
+      "batchIndex": 1,
+      "batchCount": 3
+    },
+    {
+      "docId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "version": 1,
+      "tenant": "acme",
+      "embeddingModel": "bge-m3",
+      "chunksKey": "processed/acme/0192f3a4-5b6c-7d8e-9f00-112233445566/v1/chunks.json",
+      "chunkIds": [
+        "0000000000000001",
+        "0000000000000002"
+      ],
+      "batchIndex": 3,
+      "batchCount": 3
+    }
+  ]
+}

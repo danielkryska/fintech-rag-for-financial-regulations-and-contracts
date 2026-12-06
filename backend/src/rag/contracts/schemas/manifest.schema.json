@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/manifest.schema.json",
+  "title": "Manifest",
+  "description": "Processed-store manifest for one document version, written when the version reaches PROCESSED. Consumers fetch it by the pointer in FileProcessedEvent and use it to plan embedding and indexing.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "docId",
+    "version",
+    "tenant",
+    "aclGroups",
+    "docClass",
+    "chunkCount",
+    "contentHashes"
+  ],
+  "properties": {
+    "docId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Stable document identifier."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Processed document version."
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Tenant that owns the document."
+    },
+    "aclGroups": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "type": "string",
+        "pattern": "^/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+      },
+      "description": "Groups entitled to see the document; indexing copies this filter onto every chunk."
+    },
+    "docClass": {
+      "type": "string",
+      "enum": [
+        "general",
+        "regulated",
+        "client"
+      ],
+      "description": "Risk classification of the document; indexing copies it onto every chunk."
+    },
+    "chunkCount": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Number of child chunks to embed and index; parent chunks are excluded."
+    },
+    "contentHashes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{64}$"
+      },
+      "description": "Child chunk id to the SHA-256 of its redacted text after NFC normalisation and whitespace collapsing. C4 uses the same hash as the embedding-cache key; unchanged text reuses the cached vector."
+    }
+  },
+  "examples": [
+    {
+      "docId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "version": 1,
+      "tenant": "acme",
+      "aclGroups": [
+        "/acme/geneva",
+        "/acme/risk"
+      ],
+      "docClass": "regulated",
+      "chunkCount": 2,
+      "contentHashes": {
+        "0000000000000001": "3f8c2f0b1d6a9e4c7b5a2d1e0f9c8b7a6d5e4f3c2b1a0f9e8d7c6b5a4f3e2d1c",
+        "0000000000000002": "9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b"
+      }
+    }
+  ]
+}

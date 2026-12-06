@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/index-write-job.schema.json",
+  "title": "IndexWriteJob",
+  "description": "One batch of child chunk ids for the index writer. The writer reads text and chunk metadata from chunksKey, tenant/ACL/class filters from manifestKey, and vectors from the embedding cache by content hash. The job carries ids only; vectors never travel in a message.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "docId",
+    "version",
+    "tenant",
+    "embeddingModel",
+    "chunksKey",
+    "manifestKey",
+    "chunkIds",
+    "batchIndex",
+    "batchCount"
+  ],
+  "properties": {
+    "docId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Stable document identifier."
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Document version whose chunks are indexed."
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Tenant that owns the document."
+    },
+    "embeddingModel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+      "description": "Model that produced the cached vectors; the cache key uses EMB#<embeddingModel>#<contentHash>."
+    },
+    "chunksKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Object key of the processed-store chunks.json that holds text, parent, prev, next, and page metadata."
+    },
+    "manifestKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "description": "Object key of the processed-store manifest.json that holds aclGroups, docClass, and the content hashes."
+    },
+    "chunkIds": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-f0-9]{16}$"
+      },
+      "description": "Child chunk ids in this batch; vectors are fetched from the cache, never carried here."
+    },
+    "batchIndex": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "One-based position of this batch among the document's write batches. batchIndex equals batchCount on the document's last batch, which refreshes with wait_for so INDEXED means searchable."
+    },
+    "batchCount": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Total write batches for the document."
+    }
+  },
+  "examples": [
+    {
+      "docId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "version": 1,
+      "tenant": "acme",
+      "embeddingModel": "amazon.titan-embed-text-v2:0",
+      "chunksKey": "processed/acme/0192f3a4-5b6c-7d8e-9f00-112233445566/v1/chunks.json",
+      "manifestKey": "processed/acme/0192f3a4-5b6c-7d8e-9f00-112233445566/v1/manifest.json",
+      "chunkIds": [
+        "0000000000000001",
+        "0000000000000002"
+      ],
+      "batchIndex": 3,
+      "batchCount": 3
+    }
+  ]
+}
