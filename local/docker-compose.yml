@@ -18,6 +18,10 @@ services:
       # LocalStack-compatible switch for OpenSearch data-plane emulation.
       OPENSEARCH_DATAPLANE: "1"
       DEBUG: "0"
+    # MiniStack runs the Lambda in-process, so the embedding worker reaches host
+    # Ollama through the Docker host gateway (ADR-0023).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       # Docker keeps /var/run/docker.sock; bootstrap points this at the Podman socket
       # inside its machine when Docker is not installed. Override in local/.env.local.

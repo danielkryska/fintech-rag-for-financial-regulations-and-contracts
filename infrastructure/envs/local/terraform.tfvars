@@ -18,6 +18,13 @@ opensearch_url               = "http://opensearch:9200"
 otel_endpoint                = "http://otel-collector:4317"
 enable_file_reg_event_source = true
 
+# MiniStack runs the worker in its container, so host Ollama is reached through
+# the Docker host gateway; the model id is selected per environment in the module.
+embedding_base_url           = "http://host.docker.internal:11434/v1"
+embedding_api_key            = "local-embedding-key"
+embedding_timeout_seconds    = 30
+embedding_cost_per_1k_tokens = 0
+
 # Compose-internal NER service; MiniStack Lambda runs on the same network.
 ner_url             = "http://ner-service:8000"
 ner_timeout_seconds = 10
