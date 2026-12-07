@@ -119,6 +119,7 @@ flowchart TD
 - **Negative:** 1024d index storage; a re-embedding run is a corpus-wide operation to plan; vectors are never shared between profiles.
 - **Follow-ups:** vector index sizing per platform (owner: retrieval ADR-0010); re-embedding drill (owner: operations); per-profile re-benchmark against SR-1 (owner: evaluation harness).
 - **Local realisation:** see ADR-0023 (local prototype profile). This decision is unchanged.
+- **Illustrative flow:** the exemplar flow and diagram above are superseded by ADR-0024 (embedding cache ownership); the model and dimension decision is unchanged.
 
 ## Neglected
 

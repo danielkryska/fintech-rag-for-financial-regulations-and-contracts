@@ -1,0 +1,205 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="step2-lvl3-v1-embedding-worker" name="L3 Embedding worker (AWS)">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2340" pageHeight="2110" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b style=&quot;font-size:18px&quot;&gt;C4 Level 3 - Embedding worker (step 2, aws, v1, Confirmed)&lt;/b&gt;&lt;br&gt;Date: 2026-12-06 · Status: Confirmed · Realises the Embedding worker container of the confirmed step2_lvl2_v6_embed-and-index (architecture/c4/); drawing 2 of 3 for the embed-and-index slice (the indexing coordinator and index writer are separate drawings)&lt;br&gt;Requirements: NFR-03, NFR-04 (adapter interface; local stand-in ADR-0023), NFR-06 (tenant on the job; ADR-0024 cache key is tenant-free), NFR-07 · FR-02 is an upstream hand-off (step 1 chunking); FR-03 and FR-04 are downstream (drawing 3 / query path); NFR-09 is target-state · ADRs: 0002 orchestration, 0003 worker model, 0005 chunking, 0006 lifecycle, 0007 encryption, 0009 embedding model, 0010 hybrid retrieval, 0011 permissions, 0017 observability, 0020 residency, 0021 backup, 0023 local profile, 0024 cache ownership&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Three bands: Representation (SQS handler, composition root, contracts DTOs, commons) → Business logic (one EmbeddingService, one unit of work) → Repository (processed read, embedding cache, model adapter, index-writer queue). The model adapter is a repository, not a fourth band; the Bedrock endpoint is an external system. Queues and DLQs appear on edges only.&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Naming: these AWS-specific drawings follow the repository's step&amp;lt;K&amp;gt;_lvl3_v&amp;lt;N&amp;gt;_&amp;lt;container&amp;gt; convention (exception to the command's lvl3_v&amp;lt;K&amp;gt;_aws_* spelling).&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="1800" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="x-upstream" value="&lt;b&gt;Indexing coordinator&lt;/b&gt;&lt;br&gt;[Upstream · out of slice]&lt;br&gt;• sends one EmbedJob per ≤64 child ids on rag-embedding-prod.fifo; group id docId&lt;br&gt;• see step2_lvl3_v1_indexing-coordinator" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="70" y="190" width="360" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="band-representation" value="&lt;b&gt;Representation (SQS handler,&lt;br&gt;composition root, contracts DTOs, commons)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="320" width="1800" height="440" as="geometry" />
+        </mxCell>
+        <mxCell id="band-business" value="&lt;b&gt;Business logic (embedding service,&lt;br&gt;unit of work)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="880" width="1800" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="band-repository" value="&lt;b&gt;Repository (processed read, embedding cache,&lt;br&gt;model adapter, index-writer queue)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=bottom;align=left;spacingLeft=10;spacingBottom=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1400" width="1800" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="r-lambda" value="&lt;b&gt;rag-embedding-worker-&amp;lt;env&amp;gt;&lt;/b&gt;&lt;br&gt;[AWS Lambda function]&lt;br&gt;• handler rag.embedding_worker.main.lambda_handler&lt;br&gt;• timeout 60 s, 1024 MB, python3.12&lt;br&gt;• SQS event source rag-embedding-prod.fifo, batch_size = 1, ReportBatchItemFailures&lt;br&gt;• VPC app subnets in prod" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="30" y="80" width="250" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="r-main" value="&lt;b&gt;main.py&lt;/b&gt;&lt;br&gt;[Python 3.12 handler]&lt;br&gt;• consumes the rag-embedding-prod.fifo delivery; one EmbedJob per invocation&lt;br&gt;• transient model/cache error → batchItemFailures; permanent error → ack&lt;br&gt;• the FIFO queue redrives up to maxReceiveCount, then the DLQ&lt;br&gt;• binds doc_id/tenant/version log fields" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="400" y="80" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="r-app" value="&lt;b&gt;app.py&lt;/b&gt;&lt;br&gt;[Python · composition root]&lt;br&gt;• builds the processed-store, cache, model-adapter and index-writer-queue repositories&lt;br&gt;• builds EmbeddingService and its unit of work once per warm Lambda&lt;br&gt;• Settings.from_env(); no I/O at import" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="800" y="80" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="r-commons" value="&lt;b&gt;commons&lt;/b&gt;&lt;br&gt;[Python shared package]&lt;br&gt;• settings, messaging (EmbedJob, IndexWriteJob, Manifest)&lt;br&gt;• uow (UnitOfWork), auth (IAM execution role; no client secret or user token), telemetry&lt;br&gt;• no payload, chunk text or PII in logs&lt;br&gt;• iso_time (ISO 8601 UTC timestamps) for data-access records" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="1240" y="80" width="340" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="r-contracts" value="&lt;b&gt;rag.contracts DTOs&lt;/b&gt;&lt;br&gt;[Pydantic v2 models]&lt;br&gt;• EmbedJob: docId, version, tenant, embeddingModel, chunksKey, chunkIds 1..64, batchIndex, batchCount&lt;br&gt;• Manifest: aclGroups, docClass, chunkCount, contentHashes child id → SHA-256&lt;br&gt;• IndexWriteJob: EmbedJob fields + manifestKey; chunk ids only, no vector field&lt;br&gt;• ids only; vectors never travel in a message" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5F2A5;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="400" y="280" width="460" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="b-service" value="&lt;b&gt;business/embedder.py · EmbeddingService&lt;/b&gt;&lt;br&gt;[Python · one regular service]&lt;br&gt;• parses EmbedJob; docId/version/tenant validated&lt;br&gt;• reads the chunk document from rag-processed-prod at chunksKey; only the job's child chunk ids; redacted text only&lt;br&gt;• builds the embedding text as the section path, a blank line, then the redacted core text (without the overlap head and tail); one pooled vector per input&lt;br&gt;• content hash = SHA-256 of the embedding text (section path + blank line + redacted core text without overlap) after NFC normalisation and whitespace collapsing; manifest.contentHashes use the same shared function (promotion builder aligned in this chunk), so no two different embedding texts share a key&lt;br&gt;• cache-first: GetItem EMB#&amp;lt;embeddingModel&amp;gt;#&amp;lt;contentHash&amp;gt; in rag-chunks; a hit costs no model call&lt;br&gt;• embeds misses only, 16 texts per model call, 1024 dims, normalised; adapter chosen by profile&lt;br&gt;• derives manifestKey from the chunksKey prefix (replace chunks.json with manifest.json) because EmbedJob does not carry it&lt;br&gt;• stages the new cache items and one IndexWriteJob (chunk ids + manifestKey only); batchIndex == batchCount marks the last batch&lt;br&gt;• emits metrics: cache hit rate, embedding calls, tokens and cost per document, latency, failures; a model or cache failure is transient → batchItemFailures" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="30" y="80" width="500" height="320" as="geometry" />
+        </mxCell>
+        <mxCell id="b-uow" value="&lt;b&gt;uow.py · EmbeddingUnitOfWork&lt;/b&gt;&lt;br&gt;[Python · one unit of work]&lt;br&gt;• collects the new cache items and the outgoing IndexWriteJob in memory&lt;br&gt;• commit writes the cache items idempotently by EMB# key, then sends IndexWriteJob to rag-index-writer-prod.fifo&lt;br&gt;• MessageGroupId = docId; dedup id docId:v&amp;lt;version&amp;gt;:batch&amp;lt;index&amp;gt;:attempt:&amp;lt;n&amp;gt; (does not replace cache-first; a retry re-reads the cache)&lt;br&gt;• any exception rolls back; the FIFO message is retried and the DLQ carries poison" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="650" y="80" width="380" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="note-idempotency" value="&lt;b&gt;Model adapter, cache ownership and idempotency&lt;/b&gt;&lt;br&gt;• one ModelAdapter interface; AWS adapter invokes Bedrock amazon.titan-embed-text-v2:0 (1024 dims, normalised); local adapter calls bge-m3 on the OpenAI/Ollama-compatible endpoint (unit-normalised, ADR-0023); one model per environment, vectors never mixed (ADR-0009)&lt;br&gt;• the embedding worker is the single cache owner and writer (ADR-0024); the index writer reads the cache read-only; a hit never calls the model&lt;br&gt;• embedding text = section path, blank line, redacted core text (without overlap); content hash = SHA-256 of that embedding text after NFC + whitespace collapse; manifest.contentHashes use the same shared function (promotion builder aligned in this chunk), so no two different embedding texts share a key&lt;br&gt;• manifestKey is derived from the chunksKey prefix (replace chunks.json with manifest.json); IndexWriteJob carries chunk ids + manifestKey, never vectors&lt;br&gt;• redelivery re-reads the cache; a model/cache failure is transient → batchItemFailures; the per-attempt dedup id does not replace cache-first" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="1080" y="80" width="620" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="d-processed-repo" value="&lt;b&gt;repositories/processed_store.py · ProcessedChunksRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• GetObject rag-processed-prod at chunksKey; parse the chunk document&lt;br&gt;• only the EmbedJob's child chunk ids are selected; redacted text only&lt;br&gt;• NOT_FOUND is permanent (ack); throttling is transient (batchItemFailures)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="420" y="40" width="300" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="d-cache-repo" value="&lt;b&gt;repositories/embedding_cache.py · EmbeddingCacheRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• GetItem rag-chunks EMB#&amp;lt;embeddingModel&amp;gt;#&amp;lt;contentHash&amp;gt;&lt;br&gt;• PutItem the new item idempotently by the same key; vector stored as float32 binary&lt;br&gt;• a hit returns the vector and skips the model call; ownership per ADR-0024" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="770" y="40" width="340" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="d-model-adapter" value="&lt;b&gt;repositories/model_adapter.py · ModelAdapter&lt;/b&gt;&lt;br&gt;[Python data access · one interface]&lt;br&gt;• AWS: Bedrock amazon.titan-embed-text-v2:0, 1024 dims, normalised output&lt;br&gt;• local: bge-m3 on the OpenAI/Ollama-compatible endpoint, unit-normalised (ADR-0023)&lt;br&gt;• 16 texts per call; one pooled vector per input; vectors never mixed (ADR-0009)&lt;br&gt;• throttling or endpoint failure is transient" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="30" y="40" width="340" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="d-index-writer-repo" value="&lt;b&gt;repositories/index_writer_queue.py · IndexWriterQueueRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• send IndexWriteJob to rag-index-writer-prod.fifo (one per batch)&lt;br&gt;• MessageGroupId = docId; dedup id docId:v&amp;lt;version&amp;gt;:batch&amp;lt;index&amp;gt;:attempt:&amp;lt;n&amp;gt;&lt;br&gt;• trace context on message attributes; FIFO ordering per document" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="1180" y="40" width="300" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="d-processed-store" value="&lt;b&gt;rag-processed-prod&lt;/b&gt;&lt;br&gt;[Amazon S3 Object Lock]&lt;br&gt;• COMPLIANCE prod / GOVERNANCE local; WORM, versioned, SSE-KMS, BPA&lt;br&gt;• processed/&amp;lt;tenant&amp;gt;/&amp;lt;docId&amp;gt;/v&amp;lt;version&amp;gt;/chunks.json + manifest.json&lt;br&gt;• read-only here; the temp-registration worker writes it" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="420" y="270" width="340" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="d-cache-store" value="&lt;b&gt;rag-chunks&lt;/b&gt;&lt;br&gt;[Amazon DynamoDB]&lt;br&gt;• cache items EMB#&amp;lt;embeddingModel&amp;gt;#&amp;lt;contentHash&amp;gt;; vector as float32 binary&lt;br&gt;• SSE-KMS, PITR; the chunk records are the text source of truth (ADR-0010)&lt;br&gt;• the worker writes only EMB# items; the index writer reads them and writes chunk records" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="770" y="270" width="340" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="x-bedrock" value="&lt;b&gt;Amazon Bedrock&lt;/b&gt;&lt;br&gt;[External · managed model endpoint]&lt;br&gt;• amazon.titan-embed-text-v2:0, 1024 dims, normalised&lt;br&gt;• private access through the bedrock-runtime VPC endpoint&lt;br&gt;• the local bge-m3 adapter is ADR-0023 and is not a target box" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="70" y="1850" width="360" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="x-downstream" value="&lt;b&gt;Index writer&lt;/b&gt;&lt;br&gt;[Downstream · out of slice]&lt;br&gt;• consumes rag-index-writer-prod.fifo; writes rag-chunks records and the OpenSearch index&lt;br&gt;• reads cached vectors by content hash; drawing 3 of 3" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="1850" width="360" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p-region" value="&lt;b&gt;AWS Region eu-central-1&lt;/b&gt;&lt;br&gt;[Region · ADR-0020]&lt;br&gt;• 3 AZs: a, b, c in prod; 1 AZ locally&lt;br&gt;• one pinned region; passive copy eu-central-2 is target-state (ADR-0021)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="320" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p-vpc" value="&lt;b&gt;VPC 10.40.0.0/16&lt;/b&gt;&lt;br&gt;[Amazon VPC]&lt;br&gt;• DNS support and hostnames on&lt;br&gt;• no IGW, no NAT; the worker egresses only through endpoints" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="400" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p-subnets" value="&lt;b&gt;Private subnets, 3 AZs&lt;/b&gt;&lt;br&gt;[Subnets]&lt;br&gt;• app 10.40.0.0/20, 10.40.16.0/20, 10.40.32.0/20&lt;br&gt;• data 10.40.64.0/22, 10.40.68.0/22, 10.40.72.0/22&lt;br&gt;• endpoints 10.40.80.0/24, 10.40.81.0/24, 10.40.82.0/24&lt;br&gt;• public and isolated subnets: N/A" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="480" width="380" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p-endpoints" value="&lt;b&gt;VPC endpoints&lt;/b&gt;&lt;br&gt;[Gateway + Interface]&lt;br&gt;• s3, dynamodb (gateway)&lt;br&gt;• sqs, kms, sts, logs, monitoring, bedrock-runtime (interface, private DNS)&lt;br&gt;• endpoint SG ingress 443 from the worker SG only" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="590" width="380" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p-sg" value="&lt;b&gt;Security group and IAM&lt;/b&gt;&lt;br&gt;[SG · IAM]&lt;br&gt;• rag-embedding-worker SG egress 443 to the endpoint SG only&lt;br&gt;• role rag-embedding-worker-&amp;lt;env&amp;gt; + permission boundary&lt;br&gt;• sqs receive rag-embedding-prod.fifo, send rag-index-writer-prod.fifo&lt;br&gt;• dynamodb get/put rag-chunks EMB#*; s3 get rag-processed-prod processed/*&lt;br&gt;• bedrock InvokeModel on the model ARN; kms, logs; no client secret; no custom NACLs" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="710" width="380" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="p-kms" value="&lt;b&gt;AWS KMS alias/rag-&amp;lt;env&amp;gt;&lt;/b&gt;&lt;br&gt;[Multi-Region key in prod]&lt;br&gt;• SSE-KMS on S3, DynamoDB, SQS and log groups&lt;br&gt;• rotation on; TLS 1.2+ on every hop (ADR-0007)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="860" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p-obs" value="&lt;b&gt;CloudWatch + OpenTelemetry&lt;/b&gt;&lt;br&gt;[Observability · ADR-0017]&lt;br&gt;• /aws/lambda/rag-embedding-worker-&amp;lt;env&amp;gt;, 90-day retention, KMS&lt;br&gt;• JSON logs with doc_id/tenant/version; no chunk text or manifest payload&lt;br&gt;• metrics: cache hit rate, embedding calls, tokens and cost per document, latency, failures, dead letters&lt;br&gt;• OTLP export to CloudWatch / the collector" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="940" width="380" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p-queues" value="&lt;b&gt;SQS topology&lt;/b&gt;&lt;br&gt;[FIFO consumer and producer · SSE-KMS]&lt;br&gt;• consume rag-embedding-prod.fifo: visibility 360 s, retention 4 d, batch_size = 1, ReportBatchItemFailures, group id docId; DLQ rag-embedding-prod-dlq.fifo, maxReceiveCount 3, retention 14 d&lt;br&gt;• produce rag-index-writer-prod.fifo: visibility 360 s, content-based dedup off, group id docId, dedup id per batch/attempt; DLQ rag-index-writer-prod-dlq.fifo, maxReceiveCount 3, retention 14 d&lt;br&gt;• redrive-allow policy on every DLQ; alert on DLQ depth &amp;gt; 0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="1060" width="380" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="p-model" value="&lt;b&gt;Amazon Bedrock model endpoint&lt;/b&gt;&lt;br&gt;[bedrock-runtime · on-demand]&lt;br&gt;• amazon.titan-embed-text-v2:0 through the bedrock-runtime VPC interface endpoint (private DNS)&lt;br&gt;• 1024 dims, normalised; one pooled vector per input&lt;br&gt;• on-demand throughput and quotas; throttling is transient and retried&lt;br&gt;• one model per environment; vectors never mixed (ADR-0009); no GPU pool in AWS" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="1200" width="380" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p-runtime" value="&lt;b&gt;Lambda layer and libraries&lt;/b&gt;&lt;br&gt;[Runtime · one model client interface]&lt;br&gt;• boto3/botocore, Pydantic v2 contracts, OpenTelemetry SDK&lt;br&gt;• BedrockTitanAdapter (AWS) and OllamaBgeM3Adapter (local, ADR-0023)&lt;br&gt;• no OpenSearch client in this slice" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="1330" width="380" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p-na" value="&lt;b&gt;Mapping, legend and N/A&lt;/b&gt;&lt;br&gt;&lt;b&gt;L2→L3 (confirmed step2_lvl2_v6 embed container):&lt;/b&gt; Embedding worker → rag-embedding-worker-&amp;lt;env&amp;gt; Lambda + EmbeddingService + unit of work (this drawing) • read chunks → GetObject rag-processed-prod at chunksKey (this drawing) • cache lookup/write → rag-chunks EMB#&amp;lt;embeddingModel&amp;gt;#&amp;lt;contentHash&amp;gt; items (this drawing; ADR-0024) • embed misses → ModelAdapter → Amazon Bedrock titan v2 (AWS) or bge-m3 (local, ADR-0023) (this drawing) • send chunk ids → IndexWriteJob on rag-index-writer-prod.fifo with chunk ids + derived manifestKey (this drawing) • write chunk record / read cached vector → index writer (drawing 3) • upsert text + vectors + metadata → index writer/OpenSearch (drawing 3) • reprocess / old-version replacement → index writer (drawing 3) • index lag / model-version / evaluation reporting → target-state (ADR-0017/0018), drawing 3 / evaluation • model change → full re-embedding runbook + evaluation (target-state, ADR-0009/0018).&lt;br&gt;&lt;b&gt;Legend:&lt;/b&gt; solid = synchronous/in-process call; dashed = event/queue; right panel = platform annotation (not a fourth band).&lt;br&gt;&lt;b&gt;N/A:&lt;/b&gt; no LB/API Gateway/WAF (SQS-invoked); no OpenSearch/index write in this slice (drawing 3); no audit write in this slice; no Route 53 hosted zones or ACM certificates; no Secrets Manager (IAM role only); no Step Functions; no GPU pool in AWS (Bedrock is managed; the local bge-m3 stand-in is ADR-0023 and is not a target box); backup/replication and SIEM export target-state; no chunk-text logging; chunk windowing is not exercised in v1 (ADR-0005 caps chunks at 1,024 tokens); windowing is target-state." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="1440" width="380" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="e-trigger" value="deliver EmbedJob&#10;(rag-embedding-prod.fifo)&#10;[SQS FIFO]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=1;dashPattern=6 4;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.7200;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="x-upstream" target="r-lambda">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-lambda-main" value="invoke handler&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.46153846153846156;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5454545454545454;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-lambda" target="r-main">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-main-app" value="build the application&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5500;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-main" target="r-app">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-app-commons" value="load settings, telemetry&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.4167;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-app" target="r-commons">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-main-contracts" value="parse EmbedJob&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.4444;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.2609;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-main" target="r-contracts">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-app-service" value="construct the service and UoW&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.6600;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-app" target="b-service">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="960" y="780" />
+              <mxPoint x="400" y="780" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-service-contracts" value="build IndexWriteJob, read chunk metadata&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5800;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.3478;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-service" target="r-contracts">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="360" y="740" />
+              <mxPoint x="600" y="740" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-service-uow" value="stage cache + job, commit&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.28125;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5625;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-service" target="b-uow">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-service-processed" value="read chunk document&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.7600;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.3000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-service" target="d-processed-repo">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="1370" />
+              <mxPoint x="550" y="1370" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-service-cache" value="lookup cache item&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.59375;exitDx=0;exitDy=0;entryX=0.0588;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-service" target="d-cache-repo">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="830" y="1150" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-service-model" value="embed misses, 16 texts per call&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.4000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5882;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-service" target="d-model-adapter">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-uow-cache" value="PutItem EMB# idempotent&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5526;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.2647;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-uow" target="d-cache-repo">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-uow-index-writer" value="add IndexWriteJob&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8158;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-uow" target="d-index-writer-repo">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1000" y="1380" />
+              <mxPoint x="1370" y="1380" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-processed-store" value="GetObject chunks.json&#10;[S3]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.3000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.2647;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-processed-repo" target="d-processed-store">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-cache-store" value="GetItem / PutItem EMB#&#10;[DynamoDB]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.2647;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.2647;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-cache-repo" target="d-cache-store">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-model-bedrock" value="InvokeModel, 16 texts per call&#10;[HTTPS · AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=0;exitX=0.5882;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5556;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-model-adapter" target="x-bedrock">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-index-writer-downstream" value="send IndexWriteJob&#10;(rag-index-writer-prod.fifo, group docId)&#10;[SQS FIFO]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=1;dashPattern=6 4;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.4167;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-index-writer-repo" target="x-downstream">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

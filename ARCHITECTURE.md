@@ -77,10 +77,11 @@ Every accepted decision is recorded in [ADR/](ADR/README.md) through `/create-ad
 | 0021 | Backup system: active-passive copies, multi-region keys, and restore drills | Cross-cutting | Accepted | 2026-11-29 |
 | 0022 | Risk-tier classification for low-risk queries | Cross-cutting | Proposed | 2026-11-29 |
 | 0023 | Local prototype profile | Cross-cutting | Proposed | 2026-12-03 |
+| 0024 | Embedding cache ownership and placement | Cross-cutting | Accepted | 2026-12-06 |
 
 ## Open decisions
 
-ADR-0022 is Proposed until EVAL-05 is measured; ADR-0023 is Proposed and records the local prototype profile; ADR-0001–0021 are Accepted. New high-level decisions are resolved through `/create-adr`; a working preference is not a decision. C4 Levels 1 and 2 are drawn with `/create-c4`; platform-specific realisations are drawn by the platform architects after the high-level ADRs and Levels 1 and 2 are confirmed.
+ADR-0022 is Proposed until EVAL-05 is measured; ADR-0023 is Proposed and records the local prototype profile; ADR-0001–0021 and ADR-0024 are Accepted. New high-level decisions are resolved through `/create-adr`; a working preference is not a decision. C4 Levels 1 and 2 are drawn with `/create-c4`; platform-specific realisations are drawn by the platform architects after the high-level ADRs and Levels 1 and 2 are confirmed.
 
 ## Process models
 
