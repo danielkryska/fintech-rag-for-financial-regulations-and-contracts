@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from functools import lru_cache
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, SecretStr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 DEFAULT_KEYCLOAK_URL = "http://localhost:8080"
 DEFAULT_OIDC_REALM = "rag"
@@ -92,6 +92,13 @@ class Settings(BaseModel):
     ner_url: str = ""
     ner_timeout_seconds: float = DEFAULT_NER_TIMEOUT_SECONDS
     processed_event_bus: str = ""
+    embedding_queue_url: str = ""
+    embedding_model: str = Field(
+        default="amazon.titan-embed-text-v2:0",
+        min_length=1,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+    )
 
     otlp_endpoint: str | None = None
     otlp_protocol: Literal["grpc", "http"] = "grpc"
@@ -109,6 +116,15 @@ class Settings(BaseModel):
         keycloak_url = str(data.get("keycloak_url") or DEFAULT_KEYCLOAK_URL)
         realm = str(data.get("oidc_realm") or DEFAULT_OIDC_REALM)
         return {**data, "oidc_issuer": f"{keycloak_url.rstrip('/')}/realms/{realm}"}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _derive_embedding_model(cls, data: Any) -> Any:
+        if not isinstance(data, Mapping) or data.get("embedding_model"):
+            return data
+        local = str(data.get("app_env") or "local") == "local"
+        model = "bge-m3" if local else "amazon.titan-embed-text-v2:0"
+        return {**data, "embedding_model": model}
 
     @field_validator("oidc_azp_allowlist", mode="before")
     @classmethod
@@ -228,6 +244,8 @@ class Settings(BaseModel):
         put("ner_url", "NER_URL")
         put("ner_timeout_seconds", "NER_TIMEOUT_SECONDS")
         put("processed_event_bus", "PROCESSED_EVENT_BUS")
+        put("embedding_queue_url", "EMBEDDING_QUEUE_URL")
+        put("embedding_model", "EMBEDDING_MODEL")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
         put("otlp_insecure", "OTEL_EXPORTER_OTLP_INSECURE")
