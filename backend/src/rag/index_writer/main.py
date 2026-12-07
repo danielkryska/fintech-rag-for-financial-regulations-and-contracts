@@ -1,0 +1,102 @@
+"""Representation: the Lambda entry point for the index writer.
+
+The worker consumes ``rag-index-writer.fifo`` with a batch size of one. One
+message is one ``IndexWriteJob``; a transient failure is reported as a batch
+item failure so SQS redelivers it, and a permanent failure is acknowledged.
+Logs carry document metadata and codes only, never chunk text or a vector.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import threading
+import time
+from collections.abc import Mapping
+from typing import Any
+
+from rag.commons.errors import AppError
+from rag.commons.messaging import IncomingMessage
+from rag.commons.settings import Settings
+from rag.commons.telemetry import bind_log_fields, document_log_fields, setup_logging
+from rag.contracts.dtos import IndexWriteJob
+from rag.index_writer.app import Application, build_application
+
+logger = logging.getLogger(__name__)
+
+STAGE = "index_writer"
+_application: Application | None = None
+_application_lock = threading.Lock()
+
+
+def build_from_settings(settings: Settings) -> Application:
+    setup_logging(settings.log_level, json_output=True)
+    return build_application(settings)
+
+
+def _get_application() -> Application:
+    global _application  # noqa: PLW0603 - one lazy singleton per warm Lambda
+    if _application is None:
+        with _application_lock:
+            if _application is None:
+                _application = build_from_settings(Settings.from_env())
+    return _application
+
+
+def lambda_handler(event: Any, context: Any) -> dict[str, Any]:
+    application = _get_application()
+    return asyncio.run(_handle(event, application))
+
+
+async def _handle(event: Any, application: Application) -> dict[str, Any]:
+    if not _is_sqs_event(event):
+        logger.info("index_writer outcome=ignored stage=%s", STAGE)
+        return {}
+    failures: list[dict[str, str]] = []
+    for record in event["Records"]:
+        if not isinstance(record, Mapping):
+            continue
+        message = IncomingMessage.from_sqs(record)
+        started = time.monotonic()
+        with bind_log_fields(**_message_log_fields(message)):
+            try:
+                await application.service.handle_message(message)
+            except AppError as exc:
+                outcome = "retry" if exc.is_transient else "ack"
+                logger.info(
+                    "index_writer message_id=%s outcome=%s code=%s latency_ms=%.2f",
+                    message.message_id,
+                    outcome,
+                    exc.code,
+                    (time.monotonic() - started) * 1000.0,
+                )
+                if exc.is_transient:
+                    failures.append({"itemIdentifier": message.message_id})
+            except Exception:  # an unexpected failure is retried, then redriven
+                logger.error(
+                    "index_writer message_id=%s outcome=retry code=INTERNAL latency_ms=%.2f",
+                    message.message_id,
+                    (time.monotonic() - started) * 1000.0,
+                )
+                failures.append({"itemIdentifier": message.message_id})
+            else:
+                logger.info(
+                    "index_writer message_id=%s outcome=ok latency_ms=%.2f",
+                    message.message_id,
+                    (time.monotonic() - started) * 1000.0,
+                )
+    return {"batchItemFailures": failures} if failures else {}
+
+
+def _is_sqs_event(event: Any) -> bool:
+    return isinstance(event, dict) and isinstance(event.get("Records"), list)
+
+
+def _message_log_fields(message: IncomingMessage) -> dict[str, Any]:
+    try:
+        job = message.parse_body(IndexWriteJob)
+    except Exception:  # metadata logging must never change the message outcome
+        return document_log_fields(stage=STAGE)
+    fields = document_log_fields(stage=STAGE, doc_id=job.docId, tenant=job.tenant)
+    fields["version"] = job.version
+    return fields

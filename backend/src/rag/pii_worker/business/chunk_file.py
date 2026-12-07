@@ -42,14 +42,23 @@ def load_chunk_document(
     return document, raw
 
 
-def write_chunk_document(raw: dict[str, Any], texts: list[str]) -> bytes:
+def write_chunk_document(
+    raw: dict[str, Any],
+    texts: list[str],
+    entity_ids_by_chunk: Sequence[Sequence[str]],
+) -> bytes:
     chunks = raw["chunks"]
-    if not isinstance(chunks, list) or len(chunks) != len(texts):
+    if (
+        not isinstance(chunks, list)
+        or len(chunks) != len(texts)
+        or len(chunks) != len(entity_ids_by_chunk)
+    ):
         raise ChunkFileInvalid("the chunk list changed while rewriting")
-    for chunk, text in zip(chunks, texts, strict=True):
+    for chunk, text, entity_ids in zip(chunks, texts, entity_ids_by_chunk, strict=True):
         if not isinstance(chunk, dict):
             raise ChunkFileInvalid("a chunk entry is not an object")
         chunk["text"] = text
+        chunk["entityIds"] = sorted(set(entity_ids))
     return json.dumps(raw, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 

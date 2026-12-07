@@ -30,6 +30,8 @@ MAX_NER_TIMEOUT_SECONDS = 60.0
 DEFAULT_EMBEDDING_TIMEOUT_SECONDS = 30.0
 MAX_EMBEDDING_TIMEOUT_SECONDS = 120.0
 DEFAULT_EMBEDDING_BASE_URL = "http://localhost:11434/v1"
+DEFAULT_OPENSEARCH_TIMEOUT_SECONDS = 10.0
+MAX_OPENSEARCH_TIMEOUT_SECONDS = 120.0
 
 
 def _env(
@@ -108,6 +110,13 @@ class Settings(BaseModel):
     embedding_cost_per_1k_tokens: float = Field(default=0.0, ge=0.0)
     chunks_table: str = "rag-chunks"
     index_writer_queue_url: str = ""
+    chunks_index_alias: str = "rag-chunks"
+    chunks_index_write_alias: str = "rag-chunks-write"
+    chunks_index_version: int = Field(default=1, ge=1)
+    index_template_path: str = ""
+    index_number_of_replicas: int | None = Field(default=None, ge=0)
+    index_old_version_retention_days: int = Field(default=7, ge=1)
+    opensearch_timeout_seconds: float = DEFAULT_OPENSEARCH_TIMEOUT_SECONDS
 
     otlp_endpoint: str | None = None
     otlp_protocol: Literal["grpc", "http"] = "grpc"
@@ -181,6 +190,11 @@ class Settings(BaseModel):
     def _cap_embedding_timeout(cls, value: float) -> float:
         return min(max(value, 0.1), MAX_EMBEDDING_TIMEOUT_SECONDS)
 
+    @field_validator("opensearch_timeout_seconds")
+    @classmethod
+    def _cap_opensearch_timeout(cls, value: float) -> float:
+        return min(max(value, 0.1), MAX_OPENSEARCH_TIMEOUT_SECONDS)
+
     @field_validator("otlp_protocol", mode="before")
     @classmethod
     def _normalise_protocol(cls, value: Any) -> Any:
@@ -203,6 +217,12 @@ class Settings(BaseModel):
         return self.oidc_token_url or (
             f"{self.oidc_issuer.rstrip('/')}/protocol/openid-connect/token"
         )
+
+    @property
+    def resolved_index_replicas(self) -> int:
+        if self.index_number_of_replicas is not None:
+            return self.index_number_of_replicas
+        return 2 if self.app_env == "prod" else 0
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:  # noqa: PLR0915
@@ -266,6 +286,13 @@ class Settings(BaseModel):
         put("embedding_cost_per_1k_tokens", "EMBEDDING_COST_PER_1K_TOKENS")
         put("chunks_table", "CHUNKS_TABLE")
         put("index_writer_queue_url", "INDEX_WRITER_QUEUE_URL")
+        put("chunks_index_alias", "CHUNKS_INDEX_ALIAS")
+        put("chunks_index_write_alias", "CHUNKS_INDEX_WRITE_ALIAS")
+        put("chunks_index_version", "CHUNKS_INDEX_VERSION")
+        put("index_template_path", "INDEX_TEMPLATE_PATH")
+        put("index_number_of_replicas", "INDEX_NUMBER_OF_REPLICAS")
+        put("index_old_version_retention_days", "INDEX_OLD_VERSION_RETENTION_DAYS")
+        put("opensearch_timeout_seconds", "OPENSEARCH_TIMEOUT_SECONDS")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
         put("otlp_insecure", "OTEL_EXPORTER_OTLP_INSECURE")
