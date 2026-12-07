@@ -61,7 +61,7 @@
         "type": "string",
         "pattern": "^[a-f0-9]{64}$"
       },
-      "description": "Child chunk id to the SHA-256 of its redacted text after NFC normalisation and whitespace collapsing. C4 uses the same hash as the embedding-cache key; unchanged text reuses the cached vector."
+      "description": "Child chunk id to the SHA-256 of its embedding text after NFC normalisation and whitespace collapsing. The embedding text is the section path, a blank line, then the redacted core text without the overlap head and tail. C4 uses the same hash as the embedding-cache key; unchanged text reuses the cached vector."
     }
   },
   "examples": [

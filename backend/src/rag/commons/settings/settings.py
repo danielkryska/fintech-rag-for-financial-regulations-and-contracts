@@ -27,6 +27,9 @@ DEFAULT_TEMP_META_TTL_DAYS = 7
 MAX_TEMP_META_TTL_DAYS = 30
 DEFAULT_NER_TIMEOUT_SECONDS = 10.0
 MAX_NER_TIMEOUT_SECONDS = 60.0
+DEFAULT_EMBEDDING_TIMEOUT_SECONDS = 30.0
+MAX_EMBEDDING_TIMEOUT_SECONDS = 120.0
+DEFAULT_EMBEDDING_BASE_URL = "http://localhost:11434/v1"
 
 
 def _env(
@@ -99,6 +102,12 @@ class Settings(BaseModel):
         max_length=128,
         pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$",
     )
+    embedding_base_url: str = DEFAULT_EMBEDDING_BASE_URL
+    embedding_api_key: SecretStr | None = None
+    embedding_timeout_seconds: float = DEFAULT_EMBEDDING_TIMEOUT_SECONDS
+    embedding_cost_per_1k_tokens: float = Field(default=0.0, ge=0.0)
+    chunks_table: str = "rag-chunks"
+    index_writer_queue_url: str = ""
 
     otlp_endpoint: str | None = None
     otlp_protocol: Literal["grpc", "http"] = "grpc"
@@ -166,6 +175,11 @@ class Settings(BaseModel):
     @classmethod
     def _cap_ner_timeout(cls, value: float) -> float:
         return min(max(value, 0.1), MAX_NER_TIMEOUT_SECONDS)
+
+    @field_validator("embedding_timeout_seconds")
+    @classmethod
+    def _cap_embedding_timeout(cls, value: float) -> float:
+        return min(max(value, 0.1), MAX_EMBEDDING_TIMEOUT_SECONDS)
 
     @field_validator("otlp_protocol", mode="before")
     @classmethod
@@ -246,6 +260,12 @@ class Settings(BaseModel):
         put("processed_event_bus", "PROCESSED_EVENT_BUS")
         put("embedding_queue_url", "EMBEDDING_QUEUE_URL")
         put("embedding_model", "EMBEDDING_MODEL")
+        put("embedding_base_url", "EMBEDDING_BASE_URL", "LLM_BASE_URL")
+        put("embedding_api_key", "EMBEDDING_API_KEY", "LLM_API_KEY")
+        put("embedding_timeout_seconds", "EMBEDDING_TIMEOUT_SECONDS")
+        put("embedding_cost_per_1k_tokens", "EMBEDDING_COST_PER_1K_TOKENS")
+        put("chunks_table", "CHUNKS_TABLE")
+        put("index_writer_queue_url", "INDEX_WRITER_QUEUE_URL")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
         put("otlp_insecure", "OTEL_EXPORTER_OTLP_INSECURE")

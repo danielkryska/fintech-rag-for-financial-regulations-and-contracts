@@ -85,11 +85,13 @@ def _section_chunks(
     ]
     token_cursor = 0
     char_cursor = 0
-    for part, (start, end) in enumerate(windows, start=1):
+    for index, (start, end) in enumerate(windows):
+        part = index + 1
         if start > token_cursor:
             char_cursor += len(counter.decode(tokens[token_cursor:start]))
             token_cursor = start
-        text = counter.decode(tokens[start:end])
+        window_tokens = tokens[start:end]
+        text = counter.decode(window_tokens)
         page_start, page_end = section.page_span(char_cursor, char_cursor + len(text))
         chunks.append(
             Chunk(
@@ -106,9 +108,27 @@ def _section_chunks(
                 page_start=page_start,
                 page_end=page_end,
                 text=text,
+                core=_core_offsets(windows, index, window_tokens, text, counter),
             )
         )
     return chunks
+
+
+def _core_offsets(
+    windows: Sequence[tuple[int, int]],
+    index: int,
+    window_tokens: Sequence[int],
+    text: str,
+    counter: TokenCounter,
+) -> tuple[int, int]:
+    head_tokens = windows[index - 1][1] - windows[index][0] if index else 0
+    tail_tokens = windows[index][1] - windows[index + 1][0] if index + 1 < len(windows) else 0
+    start = len(counter.decode(window_tokens[:head_tokens])) if head_tokens else 0
+    if tail_tokens:
+        end = len(text) - len(counter.decode(window_tokens[-tail_tokens:]))
+    else:
+        end = len(text)
+    return start, end
 
 
 def _windows(tokens: Sequence[int]) -> list[tuple[int, int]]:

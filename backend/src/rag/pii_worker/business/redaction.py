@@ -16,6 +16,7 @@ from rag.contracts.dtos import ProcessingJob, ProcessingStep
 from rag.pii_worker.business.chunk_file import (
     ChunkFileInvalid,
     load_chunk_document,
+    remap_core_offsets,
     write_chunk_document,
 )
 from rag.pii_worker.business.completion import emit_step_done
@@ -124,6 +125,7 @@ class PiiRedactionWorker:
 
         counts: Counter[str] = Counter()
         redacted_texts: list[str] = []
+        replacements_by_chunk: list[list[tuple[int, int, str]]] = []
         cursor = 0
         for group, text in zip(prepared, texts, strict=True):
             replacements: list[tuple[int, int, str]] = []
@@ -135,8 +137,10 @@ class PiiRedactionWorker:
                 if not placeholder.startswith("<Review_"):
                     counts[mention.mention.type.value] += 1
                 cursor += 1
+            replacements_by_chunk.append(replacements)
             redacted_texts.append(replace_mentions(text, replacements))
         try:
+            remap_core_offsets(raw, replacements_by_chunk, redacted_texts)
             output = write_chunk_document(raw, redacted_texts)
         except ChunkFileInvalid:
             emit_step_done(job, "failed", CHUNKS_INVALID, None, message, unit_of_work)

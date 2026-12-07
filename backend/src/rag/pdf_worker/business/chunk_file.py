@@ -22,7 +22,7 @@ def build_chunk_file(
 
 
 def _chunk_json(chunk: Chunk) -> dict[str, object]:
-    return {
+    payload: dict[str, object] = {
         "id": chunk.id,
         "docId": chunk.doc_id,
         "version": chunk.version,
@@ -37,3 +37,6 @@ def _chunk_json(chunk: Chunk) -> dict[str, object]:
         "pageEnd": chunk.page_end,
         "text": chunk.text,
     }
+    if chunk.core is not None:
+        payload["core"] = [chunk.core[0], chunk.core[1]]
+    return payload

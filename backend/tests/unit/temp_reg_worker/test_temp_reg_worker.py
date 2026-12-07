@@ -20,11 +20,11 @@ from temp_reg_fakes import (
     message,
 )
 
+from rag.commons.embedding_text import content_hash, embedding_content_hash
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.contracts.dtos import DocumentStatus, FileProcessedEvent, ProcessingStep, StepDone
 from rag.temp_reg_worker.business.manifest import (
     build_manifest,
-    content_hash,
     manifest_bytes,
     parse_chunk_document,
     processed_chunks_key,
@@ -101,8 +101,12 @@ def test_success_promotes_the_version() -> None:
         "docClass": "regulated",
         "chunkCount": 2,
         "contentHashes": {
-            "0000000000000001": content_hash("First child text."),
-            "0000000000000002": content_hash("Second child text."),
+            "0000000000000001": embedding_content_hash(
+                ("1 Introduction",), "First child text.", None
+            ),
+            "0000000000000002": embedding_content_hash(
+                ("1 Introduction",), "Second child text.", None
+            ),
         },
     }
     assert documents.records[("doc-1", 1)].status is DocumentStatus.PROCESSED

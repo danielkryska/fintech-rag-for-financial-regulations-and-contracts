@@ -497,3 +497,51 @@ def test_duplicate_registry_candidates_do_not_create_a_false_tie() -> None:
     asyncio.run(_worker(store, ner, registry, FakeQueue()).handle_message(message(job_body())))
 
     assert _output_text(store) == "<Person_1>"
+
+
+def test_section_path_and_core_offsets_survive_redaction() -> None:
+    raw = json.loads(pii_chunk_artifact(["A child chunk with synthetic content."]))
+    raw["chunks"][0]["core"] = [0, 12]
+    source = json.dumps(raw, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    store = FakeArtifactStore({SOURCE_KEY: source})
+
+    asyncio.run(
+        _worker(store, FakeNerRepository(), FakeEntityRegistry(), FakeQueue()).handle_message(
+            message(job_body())
+        )
+    )
+
+    payload = json.loads(store.puts[OUTPUT_KEY])
+    assert payload["chunks"][0]["sectionPath"] == ["1 Introduction"]
+    assert payload["chunks"][0]["core"] == [0, 12]
+
+
+def test_core_offsets_are_remapped_through_redaction() -> None:
+    text = "Anna Meier paid the fee"
+    raw = json.loads(pii_chunk_artifact([text]))
+    raw["chunks"][0]["core"] = [5, len(text)]
+    source = json.dumps(raw, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    store = FakeArtifactStore({SOURCE_KEY: source})
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    registry = FakeEntityRegistry(created_placeholders=["Person_999"])
+
+    asyncio.run(_worker(store, ner, registry, FakeQueue()).handle_message(message(job_body())))
+
+    payload = json.loads(store.puts[OUTPUT_KEY])
+    assert payload["chunks"][0]["text"] == "<Person_999> paid the fee"
+    assert payload["chunks"][0]["core"] == [0, 25]
+
+
+def test_a_single_window_core_maps_to_the_whole_redacted_text() -> None:
+    text = "Anna Meier paid the fee"
+    raw = json.loads(pii_chunk_artifact([text]))
+    raw["chunks"][0]["core"] = [0, len(text)]
+    source = json.dumps(raw, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    store = FakeArtifactStore({SOURCE_KEY: source})
+    ner = FakeNerRepository([[_ner_span(0, 10, EntityType.PERSON)]])
+    registry = FakeEntityRegistry(created_placeholders=["Person_999"])
+
+    asyncio.run(_worker(store, ner, registry, FakeQueue()).handle_message(message(job_body())))
+
+    payload = json.loads(store.puts[OUTPUT_KEY])
+    assert payload["chunks"][0]["core"] == [0, len(payload["chunks"][0]["text"])]

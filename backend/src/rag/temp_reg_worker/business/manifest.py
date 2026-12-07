@@ -1,32 +1,27 @@
 """Deterministic manifest and processed-key layout for the processed store.
 
-``contentHashes`` maps every child chunk id to the SHA-256 of its redacted text
-after Unicode NFC normalisation and whitespace collapsing. C4 reuses the same
-hash as its embedding-cache key, so re-ingesting unchanged text reuses the
-cached vector. Parent chunks are kept in ``chunks.json`` but are not embedded and
+``contentHashes`` maps every child chunk id to the content hash of its embedding
+text, as defined by :mod:`rag.commons.embedding_text`: the section path, a blank
+line, then the redacted core text without the overlap head and tail, SHA-256
+after NFC normalisation and whitespace collapsing. C4 reuses the same hash as
+its embedding-cache key, so re-ingesting unchanged text reuses the cached
+vector. Parent chunks are kept in ``chunks.json`` but are not embedded and
 therefore get no hash.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
-import unicodedata
 from typing import Any
 
 from pydantic import ValidationError
 
+from rag.commons.embedding_text import embedding_content_hash
 from rag.temp_reg_worker.models import ChunkDocument, DocumentInfo
 
 
 class ChunksUnreadable(Exception):
     """The pii artifact is not a chunk document for this version."""
-
-
-def content_hash(text: str) -> str:
-    normalised = unicodedata.normalize("NFC", text)
-    collapsed = " ".join(normalised.split())
-    return hashlib.sha256(collapsed.encode("utf-8")).hexdigest()
 
 
 def parse_chunk_document(data: bytes) -> ChunkDocument:
@@ -54,7 +49,10 @@ def build_manifest(document: DocumentInfo, chunks: ChunkDocument) -> dict[str, A
         "aclGroups": list(document.acl_groups),
         "docClass": document.doc_class,
         "chunkCount": len(children),
-        "contentHashes": {chunk.id: content_hash(chunk.text) for chunk in children},
+        "contentHashes": {
+            chunk.id: embedding_content_hash(chunk.section_path, chunk.text, chunk.core)
+            for chunk in children
+        },
     }
 
 
