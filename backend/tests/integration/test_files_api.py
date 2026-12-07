@@ -22,7 +22,9 @@ pytestmark = pytest.mark.integration
 GENEVA = "/acme/geneva"
 ZURICH = "/acme/zurich"
 # Registration is a transient state now that C2 advances the version through the pipeline.
-POST_REGISTRATION = frozenset({"REGISTERED", "EXTRACTING", "REDACTING", "PROCESSED"})
+POST_REGISTRATION = frozenset(
+    {"REGISTERED", "EXTRACTING", "REDACTING", "PROCESSED", "INDEXING", "INDEXED"}
+)
 
 
 def _create_body(  # noqa: PLR0913 - one contract body's fields

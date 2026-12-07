@@ -90,6 +90,8 @@ class ProcessingDocumentsRepository:
                 ":none": self._serializer.serialize(None),
                 ":updatedAt": self._serializer.serialize(to_iso(at)),
                 ":false": self._serializer.serialize(False),
+                ":indexing": self._serializer.serialize(str(FileStatus.INDEXING)),
+                ":indexed": self._serializer.serialize(str(FileStatus.INDEXED)),
             },
             names={
                 "#status": "status",
@@ -101,9 +103,13 @@ class ProcessingDocumentsRepository:
                 "#archived": "archived",
                 "#version": "version",
             },
+            # The indexing coordinator can move PROCESSED -> INDEXING before a
+            # late pipeline StepDone mirrors its final state; a pipeline mirror
+            # must never overwrite a document the index has already claimed.
             condition=(
                 "attribute_exists(PK) AND #version = :version "
-                "AND (attribute_not_exists(#archived) OR #archived = :false)"
+                "AND (attribute_not_exists(#archived) OR #archived = :false) "
+                "AND #status <> :indexing AND #status <> :indexed"
             ),
             extra_values={":version": self._serializer.serialize(document.version)},
         )

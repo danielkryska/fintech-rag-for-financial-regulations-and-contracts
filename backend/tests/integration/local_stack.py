@@ -19,6 +19,7 @@ from typing import Any
 from uuid import uuid4
 
 import httpx
+from boto3.dynamodb.types import Binary, TypeDeserializer
 from botocore.exceptions import ClientError
 
 from rag.commons.aws import AwsSessionFactory
@@ -48,6 +49,13 @@ DEFAULT_PII_MAP_TABLE = "rag-pii-map-local"
 DEFAULT_PII_KEY_ALIAS = "alias/rag-pii-map-local"
 DEFAULT_PII_LOG_GROUP = "/aws/lambda/rag-pii-worker-local"
 DEFAULT_PII_ECS_LOG_GROUP = "/aws/ecs/rag-pii-worker-local"
+DEFAULT_CHUNKS_TABLE = "rag-chunks-local"
+DEFAULT_CHUNKS_INDEX_ALIAS = "rag-chunks"
+DEFAULT_CHUNKS_INDEX_WRITE_ALIAS = "rag-chunks-write"
+DEFAULT_CHUNKS_INDEX_VERSION = 1
+DEFAULT_EMBEDDING_LOG_GROUP = "/aws/lambda/rag-embedding-worker-local"
+DEFAULT_COORDINATOR_LOG_GROUP = "/aws/lambda/rag-indexing-coordinator-local"
+DEFAULT_INDEX_WRITER_LOG_GROUP = "/aws/lambda/rag-index-writer-local"
 
 TOKEN_CLIENT_ID = "rag-eval-user"
 API_TIMEOUT = 30.0
@@ -67,8 +75,15 @@ MANUAL_FIXTURE_DIR = REPO_ROOT / "backend" / "tests" / "fixtures" / "manual" / "
 SYNTHETIC_PDF = (MANUAL_FIXTURE_DIR / "m6-pii-synthetic.pdf").read_bytes()
 
 
+_DESERIALIZER = TypeDeserializer()
+
+
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def _deserialize(item: dict[str, Any]) -> dict[str, Any]:
+    return {name: _DESERIALIZER.deserialize(value) for name, value in item.items()}
 
 
 def load_env_file(path: Path = ENV_FILE) -> dict[str, str]:
@@ -94,6 +109,9 @@ class Stack:
     aws: AwsSessionFactory
     pii_log_group: str
     pii_ecs_log_group: str
+    embedding_log_group: str
+    coordinator_log_group: str
+    index_writer_log_group: str
 
     def token(self, user: str) -> str:
         """Mint a fresh password-grant token.
@@ -263,6 +281,94 @@ class Stack:
             ttl_days=1,
         )
         return asyncio.run(repository.get(doc_id, version))
+
+    def document_item(self, doc_id: str, version: int = 1) -> dict[str, Any] | None:
+        async def get() -> dict[str, Any] | None:
+            async with self.aws.client("dynamodb") as client:
+                response = await client.get_item(
+                    TableName=self.settings.documents_table,
+                    Key={"PK": {"S": doc_id}, "SK": {"S": f"v{version}"}},
+                    ConsistentRead=True,
+                )
+            item = response.get("Item")
+            return _deserialize(item) if item else None
+
+        return asyncio.run(get())
+
+    def wait_for_indexed(
+        self,
+        doc_id: str,
+        version: int = 1,
+        *,
+        timeout: float = DOCUMENT_TIMEOUT,
+    ) -> dict[str, Any]:
+        deadline = time.monotonic() + timeout
+        last: dict[str, Any] | None = None
+        while time.monotonic() < deadline:
+            last = self.document_item(doc_id, version)
+            if last is not None:
+                status = last.get("status")
+                if status == "INDEXED":
+                    return last
+                if status == "QUARANTINED":
+                    break
+            time.sleep(POLL_SECONDS)
+        raise AssertionError(
+            f"document {doc_id} v{version} did not reach INDEXED within {timeout:.0f}s; "
+            f"last={None if last is None else last.get('status')}"
+        )
+
+    def chunk_items(self, doc_id: str, version: int = 1) -> list[dict[str, Any]]:
+        items: list[dict[str, Any]] = []
+
+        async def query() -> None:
+            kwargs: dict[str, Any] = {
+                "TableName": self.settings.chunks_table,
+                "IndexName": "GSI1",
+                "KeyConditionExpression": "GSI1PK = :pk",
+                "ExpressionAttributeValues": {":pk": {"S": f"D#{doc_id}#{version}"}},
+            }
+            while True:
+                async with self.aws.client("dynamodb") as client:
+                    response = await client.query(**kwargs)
+                items.extend(_deserialize(item) for item in response.get("Items", []))
+                last = response.get("LastEvaluatedKey")
+                if not last:
+                    return
+                kwargs["ExclusiveStartKey"] = last
+
+        asyncio.run(query())
+        return items
+
+    def cache_item(self, embedding_model: str, content_hash: str) -> dict[str, Any] | None:
+        async def get() -> dict[str, Any] | None:
+            async with self.aws.client("dynamodb") as client:
+                response = await client.get_item(
+                    TableName=self.settings.chunks_table,
+                    Key={"PK": {"S": f"EMB#{embedding_model}#{content_hash}"}},
+                    ConsistentRead=True,
+                )
+            item = response.get("Item")
+            if not item:
+                return None
+            row = _deserialize(item)
+            binary = row.get("vector")
+            row["vector"] = binary.value if isinstance(binary, Binary) else binary
+            return row
+
+        return asyncio.run(get())
+
+    def opensearch_request(
+        self,
+        method: str,
+        path: str,
+        *,
+        json: Any = None,
+    ) -> httpx.Response:
+        base = (self.settings.opensearch_url or "").rstrip("/")
+        if not base:
+            raise AssertionError("OPENSEARCH_URL is not configured")
+        return httpx.request(method, f"{base}{path}", json=json, timeout=API_TIMEOUT)
 
     def scan_pii_items(self) -> list[dict[str, Any]]:
 
@@ -443,6 +549,14 @@ def build_stack() -> Stack:
         file_index_name=env("RAG_FILE_INDEX", DEFAULT_FILE_INDEX),
         pii_map_table=env("RAG_PII_MAP_TABLE", DEFAULT_PII_MAP_TABLE),
         pii_key_alias=env("RAG_PII_KEY_ALIAS", DEFAULT_PII_KEY_ALIAS),
+        chunks_table=env("RAG_CHUNKS_TABLE", DEFAULT_CHUNKS_TABLE),
+        chunks_index_alias=env("RAG_CHUNKS_INDEX_ALIAS", DEFAULT_CHUNKS_INDEX_ALIAS),
+        chunks_index_write_alias=env(
+            "RAG_CHUNKS_INDEX_WRITE_ALIAS", DEFAULT_CHUNKS_INDEX_WRITE_ALIAS
+        ),
+        chunks_index_version=int(
+            env("RAG_CHUNKS_INDEX_VERSION", str(DEFAULT_CHUNKS_INDEX_VERSION))
+        ),
     )
     aws = AwsSessionFactory(settings)
     configured_api_base = os.environ.get("RAG_API_BASE_URL") or file_env.get("RAG_API_BASE_URL")
@@ -460,6 +574,9 @@ def build_stack() -> Stack:
         aws=aws,
         pii_log_group=env("RAG_PII_LOG_GROUP", DEFAULT_PII_LOG_GROUP),
         pii_ecs_log_group=env("RAG_PII_ECS_LOG_GROUP", DEFAULT_PII_ECS_LOG_GROUP),
+        embedding_log_group=env("RAG_EMBEDDING_LOG_GROUP", DEFAULT_EMBEDDING_LOG_GROUP),
+        coordinator_log_group=env("RAG_COORDINATOR_LOG_GROUP", DEFAULT_COORDINATOR_LOG_GROUP),
+        index_writer_log_group=env("RAG_INDEX_WRITER_LOG_GROUP", DEFAULT_INDEX_WRITER_LOG_GROUP),
     )
 
 
