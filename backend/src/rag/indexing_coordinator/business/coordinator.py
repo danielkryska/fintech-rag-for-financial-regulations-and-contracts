@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime
 
@@ -37,6 +38,14 @@ def chunks_key_for(manifest_key: str) -> str:
 def plan_batches(chunk_ids: Iterable[str]) -> list[list[str]]:
     ordered = sorted(chunk_ids)
     return [ordered[start : start + BATCH_SIZE] for start in range(0, len(ordered), BATCH_SIZE)]
+
+
+def _delivery_tag(message: IncomingMessage) -> str:
+    # The message id separates a new re-index event from the first ingestion;
+    # receive_count alone collides inside the FIFO deduplication window. The
+    # digest keeps the deduplication id inside the 128-character limit.
+    digest = hashlib.sha256(message.message_id.encode()).hexdigest()[:12]
+    return f"m{digest}:a{message.receive_count}"
 
 
 class IndexingCoordinatorService:
@@ -117,7 +126,7 @@ class IndexingCoordinatorService:
                     group_id=event.docId,
                     dedup_id=(
                         f"{event.docId}:v{event.version}:batch{batch_index}"
-                        f":attempt:{message.receive_count}"
+                        f":{_delivery_tag(message)}"
                     ),
                     attributes=message_attributes(message.bearer_token),
                 )

@@ -11,6 +11,7 @@ from index_writer_fakes import (
     MANIFEST_KEY,
     MODEL,
     PARENT_ID,
+    TENANT,
     VECTOR,
     VERSION,
     FakeChunkStore,
@@ -28,8 +29,10 @@ from index_writer_fakes import (
     message,
 )
 
+import rag.index_writer.business.writer as writer_module
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.index_writer.business.writer import IndexWriterService
+from rag.index_writer.models import DocumentMetadata
 
 
 def _service(  # noqa: PLR0913 - one fake per repository
@@ -334,6 +337,107 @@ def test_a_transient_manifest_read_failure_propagates() -> None:
 
     with pytest.raises(TransientError):
         _run(service)
+
+
+def test_the_current_document_acl_and_class_override_the_manifest() -> None:
+    document = make_chunk_document()
+    manifest = make_manifest(document)
+    cache = cache_with(document, manifest)
+    store = FakeChunkStore()
+    index = FakeOpenSearch()
+    metadata = DocumentMetadata(
+        doc_id=DOC_ID,
+        version=VERSION,
+        tenant=TENANT,
+        acl_groups=("/acme/zurich",),
+        doc_class="client",
+        archived=False,
+    )
+
+    _run(
+        _service(
+            document=document,
+            manifest=manifest,
+            cache=cache,
+            chunk_store=store,
+            opensearch=index,
+            documents=FakeDocuments(metadata=metadata),
+        ),
+        job_body(chunk_ids=[child_id(1)], batch_index=1, batch_count=2),
+    )
+
+    child = next(item for item in store.items if item.chunk_id == child_id(1))
+    assert child.acl_groups == ("/acme/zurich",)
+    assert child.doc_class == "client"
+    parent = next(item for item in store.items if item.chunk_id == PARENT_ID)
+    assert parent.acl_groups == ("/acme/zurich",)
+    assert parent.doc_class == "client"
+    action = index.bulk_calls[0][0][0]
+    assert action.document["aclGroups"] == ["/acme/zurich"]
+    assert action.document["docClass"] == "client"
+    assert action.document["contentHash"] == manifest.contentHashes[child_id(1)]
+
+
+def test_a_transient_document_read_propagates() -> None:
+    error = TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "ddb")
+    documents = FakeDocuments(get_error=error)
+
+    with pytest.raises(TransientError):
+        _run(_service(documents=documents))
+
+    assert documents.calls == []
+
+
+def test_a_missing_document_record_is_permanent() -> None:
+    documents = FakeDocuments(metadata=None)
+
+    with pytest.raises(PermanentError) as caught:
+        _run(_service(documents=documents))
+
+    assert caught.value.code is ErrorCode.NOT_FOUND
+    assert documents.calls == []
+
+
+def test_a_transient_failure_does_not_count_a_failed_document(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    failed: list[int] = []
+    monkeypatch.setattr(writer_module, "record_document_failed", lambda: failed.append(1))
+
+    with pytest.raises(TransientError):
+        _run(_service(cache=FakeEmbeddingCache()))
+
+    assert failed == []
+
+
+def test_a_permanent_failure_counts_a_failed_document(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    failed: list[int] = []
+    monkeypatch.setattr(writer_module, "record_document_failed", lambda: failed.append(1))
+
+    with pytest.raises(PermanentError):
+        _run(_service(manifest=make_manifest(doc_id="other")))
+
+    assert failed == [1]
+
+
+def test_cache_reads_are_bounded() -> None:
+    texts = tuple(f"Child text {index}" for index in range(20))
+    document = make_chunk_document(texts=texts)
+    manifest = make_manifest(document)
+    cache = cache_with(document, manifest)
+
+    _run(
+        _service(document=document, manifest=manifest, cache=cache),
+        job_body(
+            chunk_ids=[child_id(index) for index in range(1, 21)],
+            batch_index=1,
+            batch_count=1,
+        ),
+    )
+
+    assert 1 < cache.max_active <= 8
 
 
 def test_chunk_text_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:

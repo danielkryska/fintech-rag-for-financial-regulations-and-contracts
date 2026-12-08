@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any
 
@@ -101,10 +102,11 @@ def message(
     *,
     receive_count: int = 1,
     token: str | None = "ingest-token",  # noqa: S107 - a synthetic test token
+    message_id: str = "msg-1",
 ) -> IncomingMessage:
     attributes = {"Authorization": f"Bearer {token}"} if token is not None else {}
     return IncomingMessage(
-        message_id="msg-1",
+        message_id=message_id,
         receipt_handle="rh-1",
         body=body,
         attributes=attributes,
@@ -147,12 +149,20 @@ class FakeCache(EmbeddingCacheRepository):
         self.gets: list[tuple[str, str]] = []
         self.puts: list[CacheEntry] = []
         self.trace: list[str] = []
+        self.active = 0
+        self.max_active = 0
 
     async def get(self, embedding_model: str, content_hash: str) -> tuple[float, ...] | None:
         self.gets.append((embedding_model, content_hash))
-        if self.get_error is not None:
-            raise self.get_error
-        return self.entries.get(cache_key(embedding_model, content_hash))
+        self.active += 1
+        self.max_active = max(self.max_active, self.active)
+        try:
+            await asyncio.sleep(0)
+            if self.get_error is not None:
+                raise self.get_error
+            return self.entries.get(cache_key(embedding_model, content_hash))
+        finally:
+            self.active -= 1
 
     async def put(self, entry: CacheEntry) -> None:
         self.trace.append("put")

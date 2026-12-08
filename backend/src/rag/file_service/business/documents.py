@@ -6,19 +6,26 @@ from datetime import UTC, datetime
 
 from rag.commons.auth import Entitlements
 from rag.commons.errors import ErrorCode, PermanentError
+from rag.commons.iso_time import to_iso
+from rag.commons.messaging import OutgoingMessage
 from rag.commons.uow import AuditEntry, UnitOfWork
 from rag.contracts.dtos import (
     DocumentGet,
     DocumentList,
     DocumentSearchQuery,
+    DocumentStatus,
     DocumentUpdateRequest,
+    FileProcessedEvent,
+    Manifest,
 )
-from rag.file_service.business.indexing import index_best_effort
+from rag.file_service.business.indexing import index_best_effort, processed_manifest_key
 from rag.file_service.business.search import filter_visible
 from rag.file_service.mappers import to_document_get, to_document_list
 from rag.file_service.models import RECORDS_ADMIN_ROLE, DocumentRecord
 from rag.file_service.repositories.documents import DocumentsRepository
 from rag.file_service.repositories.file_index import FileIndexRepository
+from rag.file_service.repositories.processed import ProcessedManifestRepository
+from rag.file_service.repositories.queue import INDEXING_QUEUE
 from rag.file_service.validation import require_acl_subset, sanitise_filename
 
 Clock = Callable[[], datetime]
@@ -34,10 +41,12 @@ class DocumentService:
         documents: DocumentsRepository,
         file_index: FileIndexRepository,
         *,
+        processed: ProcessedManifestRepository | None = None,
         clock: Clock = _utcnow,
     ) -> None:
         self._documents = documents
         self._file_index = file_index
+        self._processed = processed
         self._clock = clock
 
     async def list_visible(
@@ -83,25 +92,31 @@ class DocumentService:
         doc_class = record.doc_class
         acl_groups = record.acl_groups
         changed = False
+        acl_changed = False
+        class_changed = False
         if request.filename is not None:
             filename = sanitise_filename(request.filename)
             changed = True
         if request.docClass is not None:
             doc_class = request.docClass
+            class_changed = request.docClass != record.doc_class
             changed = True
         if request.aclGroups is not None:
             require_acl_subset(request.aclGroups, entitlements.groups)
             acl_groups = tuple(request.aclGroups)
+            acl_changed = acl_groups != record.acl_groups
             changed = True
         if not changed or not fields:
             return to_document_get(record)
 
+        manifest = await self._manifest_for_reindex(record, acl_changed, class_changed)
+        now = self._clock()
         updated = replace(
             record,
             filename=filename,
             doc_class=doc_class,
             acl_groups=acl_groups,
-            updated_at=self._clock(),
+            updated_at=now,
         )
         written = await self._documents.update_metadata(
             updated,
@@ -109,7 +124,34 @@ class DocumentService:
         )
         if not written:
             raise PermanentError(ErrorCode.CONFLICT, "the document changed concurrently")
-        await index_best_effort(self._file_index, updated)
+
+        result = updated
+        reindexed = False
+        if manifest is not None and await self._documents.mark_indexing(updated, at=now):
+            unit_of_work.add_message(
+                OutgoingMessage(
+                    queue=INDEXING_QUEUE,
+                    body=FileProcessedEvent(
+                        docId=record.doc_id,
+                        version=record.version,
+                        tenant=record.tenant,
+                        manifestKey=processed_manifest_key(
+                            record.tenant,
+                            record.doc_id,
+                            record.version,
+                        ),
+                        chunkCount=manifest.chunkCount,
+                        processedAt=to_iso(now),
+                    ),
+                )
+            )
+            result = replace(updated, status=DocumentStatus.INDEXING)
+            reindexed = True
+
+        await index_best_effort(self._file_index, result)
+        counts = {"updated": 1}
+        if reindexed:
+            counts["reindexed"] = 1
         unit_of_work.add_audit(
             AuditEntry(
                 tenant=record.tenant,
@@ -117,10 +159,41 @@ class DocumentService:
                 outcome="ok",
                 doc_id=record.doc_id,
                 actor_id=entitlements.user_id,
-                counts={"updated": 1},
+                counts=counts,
             )
         )
-        return to_document_get(updated)
+        return to_document_get(result)
+
+    async def _manifest_for_reindex(
+        self,
+        record: DocumentRecord,
+        acl_changed: bool,
+        class_changed: bool,
+    ) -> Manifest | None:
+        if (
+            record.status is not DocumentStatus.INDEXED
+            or record.archived
+            or not (acl_changed or class_changed)
+        ):
+            return None
+        if self._processed is None:
+            raise PermanentError(
+                ErrorCode.CONFIGURATION,
+                "the processed store is not configured",
+            )
+        manifest = await self._processed.get(
+            processed_manifest_key(record.tenant, record.doc_id, record.version)
+        )
+        if (manifest.docId, manifest.version, manifest.tenant) != (
+            record.doc_id,
+            record.version,
+            record.tenant,
+        ):
+            raise PermanentError(
+                ErrorCode.VALIDATION_FAILED,
+                "the manifest does not match the document",
+            )
+        return manifest
 
     async def _load_entitled(
         self,

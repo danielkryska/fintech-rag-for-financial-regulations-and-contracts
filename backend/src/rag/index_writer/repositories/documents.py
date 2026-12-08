@@ -8,14 +8,16 @@ redelivery after a successful commit makes the conditional update a no-op.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
-from boto3.dynamodb.types import TypeSerializer
+from boto3.dynamodb.types import TypeDeserializer, TypeSerializer
 from botocore.exceptions import ClientError
 
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.errors import ErrorCode, TransientError
 from rag.commons.iso_time import to_iso
 from rag.contracts.dtos import DocumentStatus
+from rag.index_writer.models import DocumentMetadata
 
 TABLE_PK = "PK"
 TABLE_SK = "SK"
@@ -31,6 +33,33 @@ class IndexingDocumentsRepository:
         self._session = session
         self._table_name = table_name
         self._serializer = TypeSerializer()
+        self._deserializer = TypeDeserializer()
+
+    async def get(self, doc_id: str, version: int) -> DocumentMetadata | None:
+        try:
+            async with self._session.client("dynamodb") as client:
+                response: dict[str, Any] = await client.get_item(
+                    TableName=self._table_name,
+                    Key={
+                        TABLE_PK: self._serializer.serialize(doc_id),
+                        TABLE_SK: self._serializer.serialize(_sk(version)),
+                    },
+                    ConsistentRead=True,
+                )
+        except ClientError as exc:
+            raise _store_unavailable(exc) from exc
+        item = response.get("Item")
+        if not item:
+            return None
+        row = {name: self._deserializer.deserialize(value) for name, value in item.items()}
+        return DocumentMetadata(
+            doc_id=str(row["docId"]),
+            version=int(row["version"]),
+            tenant=str(row["tenant"]),
+            acl_groups=tuple(str(group) for group in row.get("aclGroups", [])),
+            doc_class=str(row["docClass"]),
+            archived=bool(row.get("archived", False)),
+        )
 
     async def mark_indexed(self, doc_id: str, version: int, *, at: datetime) -> bool:
         names = {

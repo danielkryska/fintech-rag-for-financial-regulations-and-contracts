@@ -155,8 +155,19 @@ def test_the_index_write_job_carries_ids_only_with_the_derived_manifest_key() ->
     sent = queue.messages[0]
     assert sent.queue == INDEX_WRITER_QUEUE
     assert sent.group_id == DOC_ID
-    assert sent.dedup_id == f"{DOC_ID}:v{VERSION}:batch1:attempt:2"
+    assert sent.dedup_id == f"{DOC_ID}:v{VERSION}:batch1:m3a0de37932e8:a2"
     assert sent.attributes["Authorization"] == "Bearer ingest-token"
+
+
+def test_a_reindex_delivery_gets_a_distinct_index_write_job() -> None:
+    store, cache, adapter, queue = _stack()
+    service = make_service(store, cache, adapter, queue)
+
+    asyncio.run(service.handle_message(message(job_body(), message_id="msg-1")))
+    asyncio.run(service.handle_message(message(job_body(), message_id="msg-2")))
+
+    assert len(queue.messages) == 2
+    assert queue.messages[0].dedup_id != queue.messages[1].dedup_id
 
 
 def test_duplicate_content_is_embedded_once() -> None:
@@ -314,6 +325,20 @@ def test_a_transient_cache_write_failure_sends_nothing() -> None:
 
 def test_the_index_job_matches_the_manifest_key_derivation() -> None:
     assert manifest_key_for(CHUNKS_KEY) == MANIFEST_KEY
+
+
+def test_cache_reads_are_bounded() -> None:
+    texts = tuple(f"Child text {index}" for index in range(20))
+    entries = {f"EMB#{MODEL}#{expected_hash(text)}": (0.5,) * 1024 for text in texts}
+    cache = FakeCache(entries)
+    store, cache, adapter, queue = _stack(texts=texts, cache=cache)
+
+    _run(
+        make_service(store, cache, adapter, queue),
+        body=job_body(chunk_ids=[child_id(index) for index in range(1, 21)]),
+    )
+
+    assert 1 < cache.max_active <= 8
 
 
 def test_chunk_text_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:

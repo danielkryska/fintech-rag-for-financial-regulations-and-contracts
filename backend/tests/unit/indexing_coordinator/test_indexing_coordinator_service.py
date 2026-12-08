@@ -38,10 +38,15 @@ def _run(
     *,
     body: str | None = None,
     receive_count: int = 1,
+    message_id: str = "msg-1",
 ) -> None:
     asyncio.run(
         service.handle_message(
-            message(body or event_body(make_event()), receive_count=receive_count)
+            message(
+                body or event_body(make_event()),
+                receive_count=receive_count,
+                message_id=message_id,
+            )
         )
     )
 
@@ -112,9 +117,9 @@ def test_messages_are_fifo_with_the_document_group_and_per_attempt_dedup() -> No
     assert [sent.queue for sent in queue.messages] == [EMBEDDING_QUEUE] * 3
     assert [sent.group_id for sent in queue.messages] == [DOC_ID] * 3
     assert [sent.dedup_id for sent in queue.messages] == [
-        "doc-1:v1:batch1:attempt:3",
-        "doc-1:v1:batch2:attempt:3",
-        "doc-1:v1:batch3:attempt:3",
+        "doc-1:v1:batch1:m3a0de37932e8:a3",
+        "doc-1:v1:batch2:m3a0de37932e8:a3",
+        "doc-1:v1:batch3:m3a0de37932e8:a3",
     ]
     assert all(isinstance(sent.body, EmbedJob) for sent in queue.messages)
 
@@ -263,7 +268,19 @@ def test_an_indexing_redelivery_replans_without_a_second_status_write() -> None:
     assert documents.indexing_calls == []
     assert documents.indexed_calls == []
     assert len(queue.messages) == 1
-    assert queue.messages[0].dedup_id == "doc-1:v1:batch1:attempt:2"
+    assert queue.messages[0].dedup_id == "doc-1:v1:batch1:m3a0de37932e8:a2"
+
+
+def test_a_reindex_event_is_not_deduplicated_against_the_first_ingestion() -> None:
+    store, documents, queue = _stack(document=make_document(status=DocumentStatus.INDEXING))
+    service = make_service(store, documents, queue)
+
+    _run(service, message_id="msg-1", receive_count=1)
+    _run(service, message_id="msg-2", receive_count=1)
+
+    assert len(queue.messages) == 2
+    assert queue.messages[0].dedup_id != queue.messages[1].dedup_id
+    assert queue.messages[1].dedup_id == "doc-1:v1:batch1:m95a0deee3cd5:a1"
 
 
 def test_a_send_failure_leaves_indexing_and_a_redelivery_replans() -> None:
@@ -283,7 +300,7 @@ def test_a_send_failure_leaves_indexing_and_a_redelivery_replans() -> None:
 
     assert documents.indexing_calls == [(DOC_ID, VERSION)]
     assert len(queue.messages) == 1
-    assert queue.messages[0].dedup_id == "doc-1:v1:batch1:attempt:2"
+    assert queue.messages[0].dedup_id == "doc-1:v1:batch1:m3a0de37932e8:a2"
 
 
 def test_an_unexpected_status_fails_closed() -> None:

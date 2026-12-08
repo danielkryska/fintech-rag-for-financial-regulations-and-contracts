@@ -19,8 +19,10 @@ from rag.file_service.repositories.audit import AuditRepository
 from rag.file_service.repositories.directory import DirectoryRepository
 from rag.file_service.repositories.documents import DocumentsRepository
 from rag.file_service.repositories.file_index import FileIndexRepository
+from rag.file_service.repositories.processed import ProcessedManifestRepository
 from rag.file_service.repositories.processing import ProcessingRepository
 from rag.file_service.repositories.queue import (
+    INDEXING_QUEUE,
     ORCHESTRATOR_QUEUE,
     PDF_QUEUE,
     PII_QUEUE,
@@ -62,8 +64,10 @@ def build_application(settings: Settings) -> Application:
             PDF_QUEUE: settings.pdf_queue_url,
             PII_QUEUE: settings.pii_queue_url,
             TEMP_REG_QUEUE: settings.temp_reg_queue_url,
+            INDEXING_QUEUE: settings.indexing_queue_url,
         },
     )
+    processed = ProcessedManifestRepository(session, settings.processed_bucket)
     directory = DirectoryRepository(settings)
     entitlements = EntitlementResolver(
         directory,
@@ -85,7 +89,7 @@ def build_application(settings: Settings) -> Application:
             upload_ttl_seconds=settings.upload_url_ttl_seconds,
             max_upload_bytes=settings.max_upload_bytes,
         ),
-        documents=DocumentService(documents, file_index),
+        documents=DocumentService(documents, file_index, processed=processed),
         archive=ArchiveService(documents, file_index=file_index),
         retries=RetryService(
             documents,

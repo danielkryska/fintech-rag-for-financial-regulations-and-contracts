@@ -102,9 +102,14 @@ def event_body(
     return json.dumps(payload)
 
 
-def message(body: str, *, receive_count: int = 1) -> IncomingMessage:
+def message(
+    body: str,
+    *,
+    receive_count: int = 1,
+    message_id: str = "msg-1",
+) -> IncomingMessage:
     return IncomingMessage(
-        message_id="msg-1",
+        message_id=message_id,
         receipt_handle="rh-1",
         body=body,
         receive_count=receive_count,

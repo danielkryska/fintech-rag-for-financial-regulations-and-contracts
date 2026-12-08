@@ -192,6 +192,47 @@ def test_registration_settings_read_the_orchestrator_queue_url() -> None:
     assert settings.orchestrator_queue_url.endswith("rag-orchestrator.fifo")
 
 
+def test_local_file_service_infra_derives_the_processed_bucket_and_indexing_queue() -> None:
+    settings = Settings.from_env(
+        {
+            "APP_ENV": "local",
+            "RAW_DOCS_BUCKET": "rag-raw-docs-local",
+            "ORCHESTRATOR_QUEUE_URL": "http://localhost:4566/000000000000/rag-orchestrator-local.fifo",
+        }
+    )
+
+    assert settings.processed_bucket == "rag-processed-local"
+    assert settings.indexing_queue_url == ("http://localhost:4566/000000000000/rag-indexing-local")
+
+
+def test_explicit_file_service_infra_wins_over_the_local_derivation() -> None:
+    settings = Settings.from_env(
+        {
+            "APP_ENV": "local",
+            "RAW_DOCS_BUCKET": "rag-raw-docs-local",
+            "PROCESSED_BUCKET": "custom-processed",
+            "ORCHESTRATOR_QUEUE_URL": "http://localhost:4566/000000000000/rag-orchestrator-local.fifo",
+            "INDEXING_QUEUE_URL": "http://localhost:4566/000000000000/custom-indexing",
+        }
+    )
+
+    assert settings.processed_bucket == "custom-processed"
+    assert settings.indexing_queue_url == "http://localhost:4566/000000000000/custom-indexing"
+
+
+def test_non_local_settings_do_not_derive_the_file_service_infra() -> None:
+    settings = Settings.from_env(
+        {
+            "APP_ENV": "prod",
+            "RAW_DOCS_BUCKET": "rag-raw-docs-prod",
+            "ORCHESTRATOR_QUEUE_URL": "https://sqs.example/rag-orchestrator-prod.fifo",
+        }
+    )
+
+    assert settings.processed_bucket == "rag-processed"
+    assert settings.indexing_queue_url == ""
+
+
 def test_promotion_settings_read_the_processed_store_and_event_bus() -> None:
     settings = Settings.from_env(
         {

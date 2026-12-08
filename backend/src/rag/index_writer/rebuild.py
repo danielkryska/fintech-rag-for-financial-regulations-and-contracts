@@ -9,6 +9,8 @@ the retention period before deleting it.
 
 from __future__ import annotations
 
+import argparse
+import asyncio
 from typing import Any
 
 from rag.commons.aws import AwsSessionFactory
@@ -77,6 +79,32 @@ async def rebuild_from_settings(
         new_version=new_version,
         embedding_model=embedding_model,
     )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Rebuild the chunks index into a new physical version.",
+    )
+    parser.add_argument("--new-version", type=int, required=True)
+    parser.add_argument("--embedding-model", default="")
+    args = parser.parse_args(argv)
+    settings = Settings.from_env()
+    result = asyncio.run(
+        rebuild_from_settings(
+            settings,
+            new_version=args.new_version,
+            embedding_model=args.embedding_model or settings.embedding_model,
+        )
+    )
+    print(
+        f"rebuilt {result.new_index} from the chunk store; aliases swapped; "
+        f"keep {result.old_index} for {result.keep_days} days"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
 
 
 def _string(item: dict[str, Any], name: str) -> str:

@@ -21,6 +21,7 @@ ORCHESTRATOR_QUEUE = "rag-orchestrator.fifo"
 PDF_QUEUE = "rag-pdf.fifo"
 PII_QUEUE = "rag-pii.fifo"
 TEMP_REG_QUEUE = "rag-temp-reg.fifo"
+INDEXING_QUEUE = "rag-indexing"
 WORKFLOW_QUEUES = frozenset({PDF_QUEUE, PII_QUEUE, TEMP_REG_QUEUE})
 
 

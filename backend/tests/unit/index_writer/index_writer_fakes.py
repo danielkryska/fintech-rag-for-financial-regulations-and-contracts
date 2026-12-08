@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import UTC, datetime
 from typing import Any
@@ -9,7 +10,7 @@ from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.messaging import IncomingMessage
 from rag.contracts.dtos import Manifest
 from rag.index_writer.business.writer import IndexWriterService
-from rag.index_writer.models import ChunkDocument, ChunkEntry, ChunkStoreItem
+from rag.index_writer.models import ChunkDocument, ChunkEntry, ChunkStoreItem, DocumentMetadata
 from rag.index_writer.repositories.chunk_store import ChunkStoreRepository
 from rag.index_writer.repositories.chunks import ProcessedChunksRepository
 from rag.index_writer.repositories.documents import IndexingDocumentsRepository
@@ -209,12 +210,20 @@ class FakeEmbeddingCache(EmbeddingVectorCacheRepository):
         self.vectors = dict(vectors or {})
         self.error = error
         self.gets: list[tuple[str, str]] = []
+        self.active = 0
+        self.max_active = 0
 
     async def get(self, embedding_model: str, content_hash: str) -> tuple[float, ...] | None:
         self.gets.append((embedding_model, content_hash))
-        if self.error is not None:
-            raise self.error
-        return self.vectors.get(cache_key(embedding_model, content_hash))
+        self.active += 1
+        self.max_active = max(self.max_active, self.active)
+        try:
+            await asyncio.sleep(0)
+            if self.error is not None:
+                raise self.error
+            return self.vectors.get(cache_key(embedding_model, content_hash))
+        finally:
+            self.active -= 1
 
 
 def cache_with(document: ChunkDocument, manifest: Manifest) -> FakeEmbeddingCache:
@@ -255,11 +264,37 @@ class FakeChunkStore(ChunkStoreRepository):
         return self.delete_unprocessed
 
 
+DEFAULT_METADATA = DocumentMetadata(
+    doc_id=DOC_ID,
+    version=VERSION,
+    tenant=TENANT,
+    acl_groups=tuple(ACL_GROUPS),
+    doc_class=DOC_CLASS,
+    archived=False,
+)
+
+
 class FakeDocuments(IndexingDocumentsRepository):
-    def __init__(self, *, result: bool = True, error: Exception | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        result: bool = True,
+        error: Exception | None = None,
+        metadata: DocumentMetadata | None = DEFAULT_METADATA,
+        get_error: Exception | None = None,
+    ) -> None:
         self.result = result
         self.error = error
+        self.metadata = metadata
+        self.get_error = get_error
         self.calls: list[tuple[str, int, datetime]] = []
+        self.reads: list[tuple[str, int]] = []
+
+    async def get(self, doc_id: str, version: int) -> DocumentMetadata | None:
+        self.reads.append((doc_id, version))
+        if self.get_error is not None:
+            raise self.get_error
+        return self.metadata
 
     async def mark_indexed(self, doc_id: str, version: int, *, at: datetime) -> bool:
         if self.error is not None:
@@ -303,6 +338,7 @@ def make_service(  # noqa: PLR0913, PLR0917 - one fake per repository
         manifest,
         processed,
         cache,
+        documents,
         lambda: IndexWriterUnitOfWork(chunk_store, opensearch, documents),
         clock=lambda: FIXED_NOW,
     )

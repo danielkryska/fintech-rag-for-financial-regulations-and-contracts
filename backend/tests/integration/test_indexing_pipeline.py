@@ -14,6 +14,7 @@ import hashlib
 import json
 import re
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -22,12 +23,22 @@ import httpx
 import pytest
 from local_stack import Stack
 
+from rag.commons.auth import Entitlements
+from rag.commons.errors import AppError
+from rag.contracts.dtos import DocumentStatus, DocumentUpdateRequest
 from rag.embedding_worker.repositories.model_adapter import OllamaBgeM3Adapter
+from rag.file_service.business.documents import DocumentService
+from rag.file_service.repositories.audit import AuditRepository
+from rag.file_service.repositories.documents import DocumentsRepository
+from rag.file_service.repositories.file_index import FileIndexRepository
+from rag.file_service.repositories.processed import ProcessedManifestRepository
+from rag.file_service.repositories.queue import INDEXING_QUEUE, RoutingQueueRepository
+from rag.file_service.uow import FileServiceUnitOfWork
 
 pytestmark = pytest.mark.integration
 
 FIXTURE_DIR = Path(__file__).resolve().parents[1] / "fixtures" / "manual" / "pdfs"
-GOLDEN_PDF = FIXTURE_DIR / "m6-pii-synthetic.pdf"
+GOLDEN_PDF = FIXTURE_DIR / "m7-c4-multisection.pdf"
 TENANT = "acme"
 GENEVA = "/acme/geneva"
 ZURICH = "/acme/zurich"
@@ -39,11 +50,10 @@ QUERY_K = 50
 
 _RUN_FIELDS = re.compile(r"chunks=(\d+) cache_hits=(\d+) cache_misses=(\d+) model_calls=(\d+)")
 _BM25_PHRASES = (
-    "SYNTHETIC PII FIXTURE",
-    "Customer record",
-    "Date of birth",
-    "invented for testing",
-    "All names, accounts, and contact details",
+    "Geneva custody ledger",
+    "Zurich retention schedule",
+    "Custody Identity Record",
+    "seven years before archival",
 )
 
 
@@ -82,6 +92,18 @@ def _archive(stack: Stack, doc_id: str) -> None:
         user="rita",
         json={"reasonCode": "TEST_CLEANUP"},
     )
+
+
+def _force_archive(stack: Stack, doc_id: str) -> None:
+    # The ACL test leaves the document under Zurich, which rita cannot archive
+    # through the API, so clean up through the repository.
+    async def run() -> None:
+        repository = DocumentsRepository(stack.aws, stack.settings.documents_table)
+        record = await repository.get_latest(doc_id)
+        if record is not None and not record.archived:
+            await repository.mark_archived(record, archived_at=datetime.now(UTC))
+
+    asyncio.run(run())
 
 
 def _manifest(stack: Stack, doc_id: str, version: int) -> dict[str, Any]:
@@ -179,11 +201,18 @@ def _assert_index_state(stack: Stack, doc_id: str, children: list[dict[str, Any]
     assert source["_source"]["contentHash"] == children[0]["contentHash"]
 
 
-def _acl_clauses(groups: tuple[str, ...]) -> list[dict[str, Any]]:
-    return [
+def _acl_clauses(
+    groups: tuple[str, ...],
+    *,
+    doc_id: str | None = None,
+) -> list[dict[str, Any]]:
+    clauses: list[dict[str, Any]] = [
         {"term": {"tenant": TENANT}},
         {"terms": {"aclGroups": list(groups)}},
     ]
+    if doc_id is not None:
+        clauses.append({"term": {"docId": doc_id}})
+    return clauses
 
 
 def _bm25_hits(
@@ -191,14 +220,15 @@ def _bm25_hits(
     phrase: str,
     groups: tuple[str, ...],
     *,
+    doc_id: str | None = None,
     size: int = QUERY_K,
-) -> set[str]:
+) -> list[str]:
     body = {
         "size": size,
         "query": {
             "bool": {
                 "must": [{"match": {"text": phrase}}],
-                "filter": _acl_clauses(groups),
+                "filter": _acl_clauses(groups, doc_id=doc_id),
             }
         },
     }
@@ -208,7 +238,7 @@ def _bm25_hits(
         json=body,
     )
     assert response.status_code == 200, response.text
-    return {hit["_id"] for hit in response.json()["hits"]["hits"]}
+    return [hit["_id"] for hit in response.json()["hits"]["hits"]]
 
 
 def _knn_hits(
@@ -216,8 +246,9 @@ def _knn_hits(
     vector: tuple[float, ...],
     groups: tuple[str, ...],
     *,
+    doc_id: str | None = None,
     k: int = QUERY_K,
-) -> set[str]:
+) -> list[str]:
     body = {
         "size": k,
         "query": {
@@ -225,7 +256,7 @@ def _knn_hits(
                 "embedding": {
                     "vector": list(vector),
                     "k": k,
-                    "filter": {"bool": {"filter": _acl_clauses(groups)}},
+                    "filter": {"bool": {"filter": _acl_clauses(groups, doc_id=doc_id)}},
                 }
             }
         },
@@ -236,7 +267,7 @@ def _knn_hits(
         json=body,
     )
     assert response.status_code == 200, response.text
-    return {hit["_id"] for hit in response.json()["hits"]["hits"]}
+    return [hit["_id"] for hit in response.json()["hits"]["hits"]]
 
 
 def _embed_query(stack: Stack, text: str) -> tuple[float, ...]:
@@ -274,19 +305,23 @@ def _embedding_run(
 ) -> dict[str, int]:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
+        totals = {"chunks": 0, "cache_hits": 0, "cache_misses": 0, "model_calls": 0}
+        found = False
         for event in stack.log_events(stack.embedding_log_group, start_ms=started_ms):
             message = str(event.get("message", ""))
             if doc_id not in message or "embedding_worker" not in message:
                 continue
             match = _RUN_FIELDS.search(message)
-            if match:
-                chunks, hits, misses, calls = (int(value) for value in match.groups())
-                return {
-                    "chunks": chunks,
-                    "cache_hits": hits,
-                    "cache_misses": misses,
-                    "model_calls": calls,
-                }
+            if not match:
+                continue
+            found = True
+            chunks, hits, misses, calls = (int(value) for value in match.groups())
+            totals["chunks"] += chunks
+            totals["cache_hits"] += hits
+            totals["cache_misses"] += misses
+            totals["model_calls"] += calls
+        if found:
+            return totals
         time.sleep(1.0)
     raise AssertionError(f"no embedding run log for {doc_id} within {timeout:.0f}s")
 
@@ -303,8 +338,10 @@ def test_golden_pdf_reaches_indexed_and_is_searchable_by_bm25_and_knn(stack: Sta
         children, parents = _split(items)
         manifest = _manifest(stack, doc_id, version)
         assert manifest["chunkCount"] == len(children)
+        assert len(children) >= 2, "the fixture must produce at least two sections"
         assert set(manifest["contentHashes"]) == {child["chunkId"] for child in children}
         assert set(manifest["aclGroups"]) == {GENEVA}
+        assert any(child["entityIds"] for child in children)
 
         _assert_children(children)
         _assert_parents(parents)
@@ -312,13 +349,15 @@ def test_golden_pdf_reaches_indexed_and_is_searchable_by_bm25_and_knn(stack: Sta
         _assert_index_state(stack, doc_id, children)
 
         phrase, expected_chunk_id = _expected_chunk(children)
-        assert expected_chunk_id in _bm25_hits(stack, phrase, (GENEVA,)), phrase
+        bm25_hits = _bm25_hits(stack, phrase, (GENEVA,), doc_id=doc_id)
+        assert bm25_hits[0] == expected_chunk_id, phrase
 
         vector = _embed_query(stack, phrase)
-        assert expected_chunk_id in _knn_hits(stack, vector, (GENEVA,)), phrase
+        knn_hits = _knn_hits(stack, vector, (GENEVA,), doc_id=doc_id)
+        assert knn_hits[0] == expected_chunk_id, phrase
 
-        assert _bm25_hits(stack, phrase, (ZURICH,)) == set()
-        assert _knn_hits(stack, vector, (ZURICH,)) == set()
+        assert _bm25_hits(stack, phrase, (ZURICH,), doc_id=doc_id) == []
+        assert _knn_hits(stack, vector, (ZURICH,), doc_id=doc_id) == []
     finally:
         if doc_id is not None:
             _archive(stack, doc_id)
@@ -345,3 +384,83 @@ def test_reingesting_the_same_bytes_uses_the_embedding_cache(stack: Stack) -> No
     finally:
         for doc_id in doc_ids:
             _archive(stack, doc_id)
+
+
+def _indexing_queue_url(stack: Stack) -> str:
+    async def run() -> str:
+        async with stack.aws.client("sqs") as client:
+            response = await client.list_queues()
+        for url in response.get("QueueUrls", []):
+            if url.endswith("/rag-indexing-local"):
+                return url
+        raise AssertionError("the rag-indexing-local queue is missing")
+
+    return asyncio.run(run())
+
+
+def _patch_acl_via_service(stack: Stack, doc_id: str, acl_groups: list[str]) -> None:
+    # The local realm's only records-admin is Geneva-only, so the service is
+    # called with an admin entitled to both groups; the HTTP and entitlement
+    # layers are covered by the files API integration test.
+    settings = stack.settings.model_copy(update={"indexing_queue_url": _indexing_queue_url(stack)})
+    service = DocumentService(
+        DocumentsRepository(stack.aws, settings.documents_table),
+        FileIndexRepository(settings),
+        processed=ProcessedManifestRepository(stack.aws, settings.processed_bucket),
+    )
+    unit_of_work = FileServiceUnitOfWork(
+        AuditRepository(stack.aws, settings.audit_bucket),
+        RoutingQueueRepository(stack.aws, {INDEXING_QUEUE: settings.indexing_queue_url}),
+    )
+    entitlements = Entitlements(
+        user_id="rita",
+        tenant=TENANT,
+        roles=frozenset({"user", "records-admin"}),
+        groups=frozenset({GENEVA, ZURICH}),
+    )
+
+    async def run() -> None:
+        await service.update(
+            doc_id,
+            DocumentUpdateRequest.model_validate({"aclGroups": acl_groups}),
+            entitlements,
+            unit_of_work,
+        )
+        await unit_of_work.commit()
+
+    try:
+        asyncio.run(run())
+    except AppError as exc:
+        raise AssertionError(f"the ACL update failed with {exc.code}") from exc
+
+
+def test_an_acl_change_reindexes_an_indexed_document(stack: Stack) -> None:
+    marker = uuid4().hex[:12]
+    doc_id: str | None = None
+    try:
+        doc_id, version = _upload(stack, f"c4-reindex-{marker}.pdf")
+        stack.wait_for_indexed(doc_id, version, timeout=INDEXED_TIMEOUT_SECONDS)
+
+        children, _ = _split(stack.chunk_items(doc_id, version))
+        phrase, expected_chunk_id = _expected_chunk(children)
+        vector = _embed_query(stack, phrase)
+        assert _bm25_hits(stack, phrase, (GENEVA,), doc_id=doc_id)[0] == expected_chunk_id
+        assert _knn_hits(stack, vector, (GENEVA,), doc_id=doc_id)[0] == expected_chunk_id
+
+        _patch_acl_via_service(stack, doc_id, [ZURICH])
+        document = stack.wait_for_indexed(doc_id, version, timeout=INDEXED_TIMEOUT_SECONDS)
+        assert document["aclGroups"] == [ZURICH]
+        assert document["status"] == DocumentStatus.INDEXED.value
+
+        refreshed, _ = _split(stack.chunk_items(doc_id, version))
+        assert refreshed
+        assert all(child["aclGroups"] == [ZURICH] for child in refreshed)
+        _assert_index_state(stack, doc_id, refreshed)
+
+        assert _bm25_hits(stack, phrase, (GENEVA,), doc_id=doc_id) == []
+        assert _knn_hits(stack, vector, (GENEVA,), doc_id=doc_id) == []
+        assert _bm25_hits(stack, phrase, (ZURICH,), doc_id=doc_id)[0] == expected_chunk_id
+        assert _knn_hits(stack, vector, (ZURICH,), doc_id=doc_id)[0] == expected_chunk_id
+    finally:
+        if doc_id is not None:
+            _force_archive(stack, doc_id)

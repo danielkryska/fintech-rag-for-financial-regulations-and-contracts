@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import logging
 import time
 from collections.abc import Callable
@@ -20,6 +21,7 @@ from rag.embedding_worker.uow import EmbeddingUnitOfWork
 logger = logging.getLogger(__name__)
 
 EMBED_BATCH_SIZE = 16
+CACHE_READ_CONCURRENCY = 8
 _CHUNKS_SUFFIX = "/chunks.json"
 _MANIFEST_SUFFIX = "/manifest.json"
 UnitOfWorkFactory = Callable[[], EmbeddingUnitOfWork]
@@ -101,9 +103,13 @@ class EmbeddingService:
         hashes = [
             embedding_content_hash(chunk.section_path, chunk.text, chunk.core) for chunk in selected
         ]
-        cached = await asyncio.gather(
-            *(self._cache.get(job.embeddingModel, content_hash) for content_hash in hashes)
-        )
+        semaphore = asyncio.Semaphore(CACHE_READ_CONCURRENCY)
+
+        async def read_cached(content_hash: str) -> tuple[float, ...] | None:
+            async with semaphore:
+                return await self._cache.get(job.embeddingModel, content_hash)
+
+        cached = await asyncio.gather(*(read_cached(content_hash) for content_hash in hashes))
 
         misses: dict[str, str] = {}
         run = EmbeddingRun()
@@ -154,13 +160,19 @@ class EmbeddingService:
                 ),
                 group_id=job.docId,
                 dedup_id=(
-                    f"{job.docId}:v{job.version}:batch{job.batchIndex}"
-                    f":attempt:{message.receive_count}"
+                    f"{job.docId}:v{job.version}:batch{job.batchIndex}:{_delivery_tag(message)}"
                 ),
                 attributes=message_attributes(message.bearer_token),
             )
         )
         return run
+
+
+def _delivery_tag(message: IncomingMessage) -> str:
+    # A re-index of the same version is a new delivery; the message id keeps
+    # its index-write job out of the first ingestion's deduplication window.
+    digest = hashlib.sha256(message.message_id.encode()).hexdigest()[:12]
+    return f"m{digest}:a{message.receive_count}"
 
 
 def _select_chunks(job: EmbedJob, document: ChunkDocument) -> list[ChunkEntry]:

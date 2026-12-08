@@ -34,5 +34,5 @@ def build_application(settings: Settings) -> Application:
     def unit_of_work() -> IndexWriterUnitOfWork:
         return IndexWriterUnitOfWork(chunk_store, opensearch, documents)
 
-    service = IndexWriterService(manifest, processed, cache, unit_of_work)
+    service = IndexWriterService(manifest, processed, cache, documents, unit_of_work)
     return Application(service=service)

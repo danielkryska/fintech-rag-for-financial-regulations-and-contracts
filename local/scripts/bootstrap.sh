@@ -80,6 +80,20 @@ while IFS= read -r line; do
   fi
 done < <(grep -vE '^[[:space:]]*(#|$)' "$example")
 
+# Podman's host-gateway address is not reachable from WSL in every setup. Write
+# the WSL default gateway (the Windows host) so compose maps host.docker.internal
+# to an address the containers can reach; the value is refreshed on each run.
+if command -v podman >/dev/null 2>&1; then
+  host_gateway="$(podman machine ssh "ip route show default" 2>/dev/null | awk 'NR==1 {print $3}' || true)"
+  if [[ -n "$host_gateway" ]]; then
+    if grep -qE '^HOST_GATEWAY_IP=' "$target"; then
+      sed -i "s|^HOST_GATEWAY_IP=.*|HOST_GATEWAY_IP=${host_gateway}|" "$target"
+    else
+      printf '\nHOST_GATEWAY_IP=%s\n' "$host_gateway" >>"$target"
+    fi
+  fi
+fi
+
 chmod 600 "$target" 2>/dev/null || true
 echo "bootstrap: wrote $target (generated local passwords and client secrets; not committed)"
 echo "bootstrap: local models use Ollama; start it and pull the configured model, for example: ollama pull llama3.2:3b"

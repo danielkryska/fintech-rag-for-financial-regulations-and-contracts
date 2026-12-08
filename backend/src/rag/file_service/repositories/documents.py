@@ -199,6 +199,37 @@ class DocumentsRepository:
             },
         )
 
+    async def mark_indexing(
+        self,
+        record: DocumentRecord,
+        *,
+        at: datetime,
+    ) -> bool:
+        values = {
+            ":status": self._serializer.serialize(str(DocumentStatus.INDEXING)),
+            ":indexed": self._serializer.serialize(str(DocumentStatus.INDEXED)),
+            ":false": self._serializer.serialize(False),
+            ":version": self._serializer.serialize(record.version),
+            ":updatedAt": self._serializer.serialize(to_iso(at)),
+            ":gsi1sk": self._serializer.serialize(to_iso(at)),
+        }
+        return await self._update(
+            doc_id=record.doc_id,
+            version=record.version,
+            update_expression=("SET #status = :status, #updatedAt = :updatedAt, GSI1SK = :gsi1sk"),
+            condition_expression=(
+                "attribute_exists(PK) AND #version = :version AND #status = :indexed "
+                "AND (attribute_not_exists(#archived) OR #archived = :false)"
+            ),
+            values=values,
+            names={
+                "#status": "status",
+                "#updatedAt": "updatedAt",
+                "#version": "version",
+                "#archived": "archived",
+            },
+        )
+
     async def mark_registered(
         self,
         record: DocumentRecord,

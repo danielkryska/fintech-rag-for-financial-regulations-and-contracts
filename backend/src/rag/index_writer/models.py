@@ -36,6 +36,16 @@ class ChunkDocument(BaseModel):
 
 
 @dataclass(frozen=True, slots=True)
+class DocumentMetadata:
+    doc_id: str
+    version: int
+    tenant: str
+    acl_groups: tuple[str, ...]
+    doc_class: str
+    archived: bool
+
+
+@dataclass(frozen=True, slots=True)
 class ChunkStoreItem:
     chunk_id: str
     doc_id: str
