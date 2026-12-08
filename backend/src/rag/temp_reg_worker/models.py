@@ -23,6 +23,8 @@ class ChunkEntry(BaseModel):
 
     id: str = Field(min_length=1, max_length=64)
     is_parent: bool = Field(alias="isParent")
+    section_path: tuple[str, ...] | None = Field(default=None, alias="sectionPath")
+    core: tuple[int, int] | None = None
     text: str
 
 

@@ -46,6 +46,7 @@ capability can land without redesign, and the trigger that makes it worth buildi
 | Citation passage view | `deferred` | [ADR-0016](../ADR/0016-audit-and-provenance-model.md) | `GET /chunks/{chunkId}` returns redacted text; only the streamed answer is rehydrated | An entitled user needs the passage view |
 | Evaluation user as a production service account | `deferred` | [ADR-0018](../ADR/0018-offline-evaluation-harness-and-ci-regression-gate.md) | `eval-bot` uses the local-only `rag-eval-user` password grant | CI runs against a hosted environment |
 | Managed OpenSearch domain (the production target state; local runs the OpenSearch container) | `deferred` | [ADR-0010](../ADR/0010-hybrid-retrieval-engine-and-index-topology.md), [ADR-0023](../ADR/0023-local-prototype-profile.md) | The index topology, mapping, and query shape are the production ones; local runs the OpenSearch container | The first production deployment |
+| Production OpenSearch request signing (SigV4) | `deferred` | [ADR-0010](../ADR/0010-hybrid-retrieval-engine-and-index-topology.md), [ADR-0023](../ADR/0023-local-prototype-profile.md) | The same index and query shapes; the local profile runs the OpenSearch container with the security plugin disabled (DECISIONS A16) and its clients send unsigned HTTP over a hand-rolled client, while [SECURITY.md](../SECURITY.md) records the managed production domain as fine-grained access control with IAM role mapping, so the target clients add SigV4 signing to the same calls | The first AWS deployment |
 | Production models for generation (the approved DeepSeek endpoint) | `deferred` | [ADR-0001](../ADR/0001-llm-hosting-and-selection.md) | The local profile runs Ollama through the same OpenAI-standard client (`LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`), with the same prompts, contracts, routing table, and streaming path | Production credentials |
 | Production NER adapter (the SageMaker endpoint serves `/invocations` and is called with SigV4 `InvokeEndpoint`) | `deferred` | [ADR-0004](../ADR/0004-pii-redaction-and-rehydration.md) | The redaction worker's NER client contract; the local profile posts to `${NER_URL}/detect` on the compose `ner-service` | The first AWS deployment; the adapter presents the same detection contract behind the managed endpoint |
 | Production PII worker image build and ECS queue-consumer entrypoint | `deferred` | [ADR-0003](../ADR/0003-transformation-worker-model.md), [ADR-0004](../ADR/0004-pii-redaction-and-rehydration.md) | The ECS task definition and service are already defined in Terraform (gated off in the local profile); `rag-pii.fifo` and the redaction handler are real, and the local profile runs the same handler as a Lambda event source | A Dockerfile and entrypoint that consume `rag-pii.fifo`, plus an image build and push path; needed at the first production deployment or when a local run must exercise the Fargate path |
@@ -56,9 +57,23 @@ capability can land without redesign, and the trigger that makes it worth buildi
 An interim cut is a temporary v1 stage that a later chunk replaces before release, keeping the
 interface its callers use. It is not a deferred capability. No interim cut is open: PII redaction is
 unconditional, and there is no pass-through stage. The PII worker detects and replaces personal data
-with tenant-scoped placeholders before promotion, so `rag-processed` holds placeholders only. Until
-C4 wires the embed-and-index consumer, `FileProcessed` has no consumer and the processed chunks stay
-in the WORM `rag-processed` store, out of the index (the ADR-0010 indexing path lands in C4).
+with tenant-scoped placeholders before promotion, so `rag-processed` holds placeholders only.
+
+## Index re-index on permission change
+
+When `aclGroups` or `docClass` changes on an `INDEXED` document, the file service conditionally moves
+that document version to `INDEXING` and enqueues the `FileProcessed` manifest pointer on
+`rag-indexing`. The indexing coordinator re-plans the same batches, and the embedding worker is
+served from the content-hash cache, so no new model calls are made. The index writer rewrites each
+entry with the current `aclGroups` and `docClass` read from `rag-documents`; the WORM manifest stays
+the source for `contentHashes` and `chunkCount`. This is current v1 behaviour, not a deferred
+capability.
+
+A permission change that arrives while a version is `INDEXING` without a pending reindex is
+rejected with a conflict; the change can be retried after `INDEXED`. If the event publish fails, the
+status write is compensated back to `INDEXED`; a version left `INDEXING` with the pending flag is
+recovered by retrying the request, which republishes the event. An automatic repair sweeper for a
+stuck pending reindex is target-state.
 
 ## What is realised locally
 

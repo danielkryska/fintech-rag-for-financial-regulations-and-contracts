@@ -41,6 +41,8 @@ def test_a_small_section_is_one_child_under_its_parent() -> None:
     assert children[0].part_count == 1
     assert children[0].text == text
     assert children[0].parent_id == chunks[0].id
+    assert children[0].core == (0, len(text))
+    assert chunks[0].core is None
     assert chunks[0].is_parent is True
     assert chunks[0].part == 0
 
@@ -56,6 +58,16 @@ def test_large_section_windows_at_1024_tokens_with_102_overlap() -> None:
         assert previous.text[-OVERLAP_TOKENS:] == following.text[:OVERLAP_TOKENS]
     assert [child.part for child in children] == [1, 2, 3, 4]
     assert [child.part_count for child in children] == [4, 4, 4, 4]
+
+
+def test_multi_window_cores_exclude_the_overlap_head_and_tail() -> None:
+    text = "".join(chr(ord("a") + index % 26) for index in range(3000))
+    children = _children(build_chunks("doc-1", 1, (_section((text, 1)),), COUNTER))
+
+    assert children[0].core == (0, len(children[0].text) - OVERLAP_TOKENS)
+    for child in children[1:-1]:
+        assert child.core == (OVERLAP_TOKENS, len(child.text) - OVERLAP_TOKENS)
+    assert children[-1].core == (OVERLAP_TOKENS, len(children[-1].text))
 
 
 def test_parent_text_is_capped_at_4096_tokens() -> None:
@@ -135,6 +147,10 @@ def test_chunk_file_is_stable_and_complete() -> None:
     }
     assert chunk["sectionPath"] == ["1 Introduction"]
     assert chunk["isParent"] is True
+    assert "core" not in chunk
+    child = payload["chunks"][1]
+    assert child["isParent"] is False
+    assert child["core"] == [0, len(child["text"])]
 
 
 def test_tiktoken_counter_uses_the_cl100k_base_encoding() -> None:

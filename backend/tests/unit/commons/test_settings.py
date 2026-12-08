@@ -192,6 +192,20 @@ def test_registration_settings_read_the_orchestrator_queue_url() -> None:
     assert settings.orchestrator_queue_url.endswith("rag-orchestrator.fifo")
 
 
+def test_the_processed_bucket_is_read_only_from_its_environment_variable() -> None:
+    derived = Settings.from_env(
+        {
+            "APP_ENV": "local",
+            "RAW_DOCS_BUCKET": "rag-raw-docs-local",
+            "PROCESSED_BUCKET": "custom-processed",
+        }
+    )
+    default = Settings.from_env({"APP_ENV": "local", "RAW_DOCS_BUCKET": "rag-raw-docs-local"})
+
+    assert derived.processed_bucket == "custom-processed"
+    assert default.processed_bucket == "rag-processed"
+
+
 def test_promotion_settings_read_the_processed_store_and_event_bus() -> None:
     settings = Settings.from_env(
         {

@@ -9,11 +9,18 @@ from typing import Any
 from rag.commons.auth import Entitlements
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.uow import UnitOfWork
-from rag.contracts.dtos import DocumentStatus, FileStatus, ProcessingStep
+from rag.contracts.dtos import (
+    DocumentStatus,
+    FileProcessedEvent,
+    FileStatus,
+    Manifest,
+    ProcessingStep,
+)
 from rag.file_service.models import DocumentRecord, ProcessingRecord, RawObjectInfo
 from rag.file_service.repositories.directory import DirectoryRepository, DirectoryUser
 from rag.file_service.repositories.documents import DocumentsRepository
 from rag.file_service.repositories.file_index import FileIndexRepository
+from rag.file_service.repositories.processed import ProcessedManifestRepository
 from rag.file_service.repositories.processing import ProcessingRepository
 from rag.file_service.repositories.raw_documents import RawDocumentsRepository
 
@@ -89,8 +96,12 @@ class FakeDocuments(DocumentsRepository):
         self.registered: list[str] = []
         self.quarantined: list[tuple[str, str]] = []
         self.archived: list[str] = []
+        self.indexing: list[str] = []
+        self.restored: list[str] = []
         self.resets: list[tuple[str, DocumentStatus, ProcessingStep]] = []
         self.conditional_fails = False
+        self.mark_indexing_fails = False
+        self.restore_fails = False
         self.raise_on_get: Exception | None = None
 
     async def put(self, record: DocumentRecord) -> None:
@@ -118,6 +129,56 @@ class FakeDocuments(DocumentsRepository):
         if self.conditional_fails:
             return False
         self.records[record.doc_id] = record
+        return True
+
+    async def update_and_mark_indexing(
+        self,
+        record: DocumentRecord,
+        *,
+        previous_acl_groups: tuple[str, ...],
+        previous_doc_class: str,
+        previous_updated_at: datetime,
+        expected_version: int,
+    ) -> bool:
+        self.indexing.append(record.doc_id)
+        current = self.records.get(record.doc_id, record)
+        if (
+            self.conditional_fails
+            or self.mark_indexing_fails
+            or current.archived
+            or current.status is not DocumentStatus.INDEXED
+            or current.version != expected_version
+            or current.acl_groups != previous_acl_groups
+            or current.doc_class != previous_doc_class
+            or current.updated_at != previous_updated_at
+        ):
+            return False
+        self.records[record.doc_id] = record
+        return True
+
+    async def restore_indexed(
+        self,
+        record: DocumentRecord,
+        *,
+        previous_acl_groups: tuple[str, ...],
+        previous_doc_class: str,
+    ) -> bool:
+        self.restored.append(record.doc_id)
+        current = self.records.get(record.doc_id, record)
+        if (
+            self.conditional_fails
+            or self.restore_fails
+            or current.status is not DocumentStatus.INDEXING
+            or not current.reindex_pending
+        ):
+            return False
+        self.records[record.doc_id] = replace(
+            current,
+            status=DocumentStatus.INDEXED,
+            reindex_pending=False,
+            acl_groups=previous_acl_groups,
+            doc_class=previous_doc_class,
+        )
         return True
 
     async def mark_registered(
@@ -324,6 +385,41 @@ class FakeFileIndex(FileIndexRepository):
         self.indexed.append(record)
 
 
+def make_manifest(**overrides: Any) -> Manifest:
+    values: dict[str, Any] = {
+        "docId": "doc-1",
+        "version": 1,
+        "tenant": "acme",
+        "aclGroups": ["/acme/geneva"],
+        "docClass": "regulated",
+        "chunkCount": 2,
+        "contentHashes": {"chunk-1": SHA, "chunk-2": SHA},
+    }
+    values.update(overrides)
+    return Manifest(**values)
+
+
+class FakeProcessedManifest(ProcessedManifestRepository):
+    def __init__(
+        self,
+        manifests: dict[str, Manifest] | None = None,
+        *,
+        error: Exception | None = None,
+    ) -> None:
+        self.manifests = dict(manifests or {})
+        self.error = error
+        self.reads: list[str] = []
+
+    async def get(self, manifest_key: str) -> Manifest:
+        self.reads.append(manifest_key)
+        if self.error is not None:
+            raise self.error
+        manifest = self.manifests.get(manifest_key)
+        if manifest is None:
+            raise PermanentError(ErrorCode.NOT_FOUND, "missing")
+        return manifest
+
+
 class FakeDirectory(DirectoryRepository):
     def __init__(
         self,
@@ -364,6 +460,17 @@ class FakeQueue:
 
     async def send(self, message: Any) -> None:
         self.messages.append(message)
+
+
+class FakeEvents:
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.published: list[FileProcessedEvent] = []
+
+    async def publish(self, event: FileProcessedEvent) -> None:
+        if self.error is not None:
+            raise self.error
+        self.published.append(event)
 
 
 class FakeMonotonic:

@@ -65,6 +65,17 @@ export interface DocumentUpdateRequest {
   aclGroups?: string[];
 }
 
+export interface EmbedJob {
+  docId: string;
+  version: number;
+  tenant: string;
+  embeddingModel: string;
+  chunksKey: string;
+  chunkIds: string[];
+  batchIndex: number;
+  batchCount: number;
+}
+
 export interface FileProcessedEvent {
   docId: string;
   version: number;
@@ -83,6 +94,28 @@ export type FileStatus =
   | "INDEXING"
   | "INDEXED"
   | "QUARANTINED";
+
+export interface IndexWriteJob {
+  docId: string;
+  version: number;
+  tenant: string;
+  embeddingModel: string;
+  chunksKey: string;
+  manifestKey: string;
+  chunkIds: string[];
+  batchIndex: number;
+  batchCount: number;
+}
+
+export interface Manifest {
+  docId: string;
+  version: number;
+  tenant: string;
+  aclGroups: string[];
+  docClass: "general" | "regulated" | "client";
+  chunkCount: number;
+  contentHashes: Record<string, string>;
+}
 
 export interface ProcessingJob {
   docId: string;

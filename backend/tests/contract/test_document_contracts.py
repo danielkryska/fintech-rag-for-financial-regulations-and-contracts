@@ -18,6 +18,8 @@ from rag.contracts.codegen import (
     generate,
     load_schemas,
 )
+from rag.temp_reg_worker.business.manifest import build_manifest
+from rag.temp_reg_worker.models import ChunkDocument, DocumentInfo
 
 SCHEMAS = load_schemas()
 SCHEMA_REGISTRY = Registry().with_resources(
@@ -41,8 +43,11 @@ CONTRACT_SCHEMA_KEYS = frozenset(
         "document-search-query",
         "document-status",
         "document-update-request",
+        "embed-job",
         "file-processed-event",
         "file-status",
+        "index-write-job",
+        "manifest",
         "processing-job",
         "processing-step",
         "retry-request",
@@ -295,3 +300,90 @@ def test_generated_artifacts_are_current(tmp_path: Path) -> None:
     }
     assert rendered_dtos == committed_dtos
     assert generated_ts_path.read_text(encoding="utf-8") == TS_PATH.read_text(encoding="utf-8")
+
+
+def _chunk_ids(count: int) -> list[str]:
+    return [f"{index:016x}" for index in range(1, count + 1)]
+
+
+def test_embed_job_batches_at_most_sixty_four_chunk_ids() -> None:
+    schema = SCHEMAS["embed-job"]
+
+    assert schema["properties"]["chunkIds"]["maxItems"] == 64
+
+    example = dict(schema["examples"][0])
+    example["chunkIds"] = _chunk_ids(65)
+    with pytest.raises(ValidationError):
+        dtos.EmbedJob.model_validate(example)
+
+    accepted = dict(schema["examples"][0])
+    accepted["chunkIds"] = _chunk_ids(64)
+    assert len(dtos.EmbedJob.model_validate(accepted).chunkIds) == 64
+
+
+def test_embed_job_carries_chunk_ids_and_no_vectors() -> None:
+    assert set(dtos.EmbedJob.model_fields) == {
+        "docId",
+        "version",
+        "tenant",
+        "embeddingModel",
+        "chunksKey",
+        "chunkIds",
+        "batchIndex",
+        "batchCount",
+    }
+    assert "embedding" not in dtos.EmbedJob.model_fields
+    assert "vectors" not in dtos.EmbedJob.model_fields
+
+
+def test_index_write_job_carries_chunk_ids_and_no_vectors() -> None:
+    assert set(dtos.IndexWriteJob.model_fields) == {
+        "docId",
+        "version",
+        "tenant",
+        "embeddingModel",
+        "chunksKey",
+        "manifestKey",
+        "chunkIds",
+        "batchIndex",
+        "batchCount",
+    }
+    assert "embedding" not in dtos.IndexWriteJob.model_fields
+    assert "vectors" not in dtos.IndexWriteJob.model_fields
+
+
+def test_index_write_job_marks_the_last_batch() -> None:
+    example = SCHEMAS["index-write-job"]["examples"][0]
+
+    job = dtos.IndexWriteJob.model_validate(example)
+
+    assert job.batchCount == 3
+    assert job.batchIndex == job.batchCount
+
+
+def test_manifest_contract_matches_the_promotion_builder() -> None:
+    document = DocumentInfo(
+        doc_id="0192f3a4-5b6c-7d8e-9f00-112233445566",
+        version=1,
+        tenant="acme",
+        acl_groups=("/acme/geneva", "/acme/risk"),
+        doc_class="regulated",
+        status=dtos.DocumentStatus.PROCESSED,
+        archived=False,
+    )
+    chunks = ChunkDocument.model_validate(
+        {
+            "docId": document.doc_id,
+            "version": document.version,
+            "tenant": document.tenant,
+            "chunkCount": 2,
+            "chunks": [
+                {"id": "0000000000000001", "isParent": False, "text": "First child text."},
+                {"id": "0000000000000002", "isParent": False, "text": "Second child text."},
+            ],
+        }
+    )
+
+    manifest = build_manifest(document, chunks)
+
+    assert dtos.Manifest.model_validate(manifest).model_dump(mode="json") == manifest

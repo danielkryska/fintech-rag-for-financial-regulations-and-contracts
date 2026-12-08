@@ -62,6 +62,7 @@ resource "aws_lambda_function" "file_service" {
     variables = {
       DOCUMENTS_TABLE             = aws_dynamodb_table.documents.name
       RAW_DOCS_BUCKET             = aws_s3_bucket.raw_docs.id
+      PROCESSED_BUCKET            = var.processed_bucket
       AUDIT_BUCKET                = var.audit_bucket
       TEMP_META_TABLE             = var.temp_meta_table_name
       TEMP_META_TTL_DAYS          = tostring(var.temp_meta_ttl_days)

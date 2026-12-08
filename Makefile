@@ -24,7 +24,7 @@ TF_ENV ?= envs/$(ENV)
 TF_ROOTS := network/$(TF_ENV) infrastructure/$(TF_ENV)
 TF_LOCAL_ENV := AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 AWS_EC2_METADATA_DISABLED=true TF_IN_AUTOMATION=1
 
-.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test ner-check tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png
+.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test ner-check tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png index-rebuild
 
 help: ## Show the available targets.
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -83,6 +83,17 @@ ner-check: ## Lint and test the local NER service in its own virtualenv.
 
 drawings-png: ## Re-export every architecture drawing to PNG within the draw.io canvas limit.
 	./scripts/export-drawings.sh
+
+index-rebuild: bootstrap ## Rebuild the chunks index into a new physical version (NEW_VERSION=n).
+	@set -e; set -a; . "$(ENV_FILE)"; set +a; \
+		cd backend && \
+		AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
+		AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 \
+		AWS_EC2_METADATA_DISABLED=true \
+		CHUNKS_TABLE="$${CHUNKS_TABLE:-rag-chunks-local}" \
+		$(POETRY) run python -m rag.index_writer.rebuild \
+			--new-version "$(NEW_VERSION)" \
+			$(if $(EMBEDDING_MODEL),--embedding-model "$(EMBEDDING_MODEL)")
 
 tf-check: ## Run terraform fmt/validate and tflint on both roots.
 	terraform fmt -check -recursive network infrastructure

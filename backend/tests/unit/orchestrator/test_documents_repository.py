@@ -81,6 +81,31 @@ def test_apply_processing_mirrors_status_step_and_attempts() -> None:
     _assert_every_expression_name_is_defined(kwargs)
 
 
+def test_apply_processing_never_regresses_an_indexing_status() -> None:
+    client = FakeClient()
+
+    applied = asyncio.run(
+        _repository(client).apply_processing(
+            make_document(),
+            status=FileStatus.PROCESSED,
+            current_step=None,
+            attempts=1,
+            started_at=NOW,
+            at=NOW,
+        )
+    )
+
+    assert applied is True
+    _, kwargs = client.calls[0]
+    condition = kwargs["ConditionExpression"]
+    assert "#status <> :indexing" in condition
+    assert "#status <> :indexed" in condition
+    values = kwargs["ExpressionAttributeValues"]
+    assert values[":indexing"] == {"S": "INDEXING"}
+    assert values[":indexed"] == {"S": "INDEXED"}
+    _assert_every_expression_name_is_defined(kwargs)
+
+
 def test_mark_quarantined_writes_the_reason() -> None:
     client = FakeClient()
 

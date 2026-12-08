@@ -20,6 +20,7 @@ GENERATORS = {
     "make_encrypted": "m4-encrypted-password.pdf",
     "make_fake_pdf": "m5-docx-renamed.pdf",
     "make_pii_pdf": "m6-pii-synthetic.pdf",
+    "make_c4_multisection_pdf": "m7-c4-multisection.pdf",
 }
 
 

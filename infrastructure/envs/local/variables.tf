@@ -99,6 +99,30 @@ variable "opensearch_url" {
   default     = "http://opensearch:9200"
 }
 
+variable "embedding_base_url" {
+  description = "OpenAI/Ollama-compatible embedding endpoint reachable from the Lambda runtime."
+  type        = string
+  default     = "http://host.docker.internal:11434/v1"
+}
+
+variable "embedding_api_key" {
+  description = "Local embedding endpoint key; Ollama ignores it."
+  type        = string
+  default     = "local-embedding-key"
+}
+
+variable "embedding_timeout_seconds" {
+  description = "HTTP timeout for one embedding call."
+  type        = number
+  default     = 30
+}
+
+variable "embedding_cost_per_1k_tokens" {
+  description = "Cost per 1,000 embedding tokens; zero for the local model."
+  type        = number
+  default     = 0
+}
+
 variable "otel_endpoint" {
   description = "OTLP endpoint reachable from the Lambda runtime."
   type        = string

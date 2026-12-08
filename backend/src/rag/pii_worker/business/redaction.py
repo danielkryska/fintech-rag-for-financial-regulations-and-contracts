@@ -16,6 +16,7 @@ from rag.contracts.dtos import ProcessingJob, ProcessingStep
 from rag.pii_worker.business.chunk_file import (
     ChunkFileInvalid,
     load_chunk_document,
+    remap_core_offsets,
     write_chunk_document,
 )
 from rag.pii_worker.business.completion import emit_step_done
@@ -120,10 +121,12 @@ class PiiRedactionWorker:
             for text, spans in zip(texts, ner_spans, strict=True)
         ]
         flat = [mention for group in prepared for mention in group]
-        placeholders, in_review = await self._resolve(job.tenant, flat)
+        placeholders, in_review, entities_by_placeholder = await self._resolve(job.tenant, flat)
 
         counts: Counter[str] = Counter()
         redacted_texts: list[str] = []
+        replacements_by_chunk: list[list[tuple[int, int, str]]] = []
+        entity_ids_by_chunk: list[list[str]] = []
         cursor = 0
         for group, text in zip(prepared, texts, strict=True):
             replacements: list[tuple[int, int, str]] = []
@@ -135,9 +138,20 @@ class PiiRedactionWorker:
                 if not placeholder.startswith("<Review_"):
                     counts[mention.mention.type.value] += 1
                 cursor += 1
+            replacements_by_chunk.append(replacements)
             redacted_texts.append(replace_mentions(text, replacements))
+            entity_ids_by_chunk.append(
+                sorted(
+                    {
+                        entities_by_placeholder[placeholder]
+                        for _, _, placeholder in replacements
+                        if placeholder in entities_by_placeholder
+                    }
+                )
+            )
         try:
-            output = write_chunk_document(raw, redacted_texts)
+            remap_core_offsets(raw, replacements_by_chunk, redacted_texts)
+            output = write_chunk_document(raw, redacted_texts, entity_ids_by_chunk)
         except ChunkFileInvalid:
             emit_step_done(job, "failed", CHUNKS_INVALID, None, message, unit_of_work)
             return
@@ -166,7 +180,7 @@ class PiiRedactionWorker:
         self,
         tenant: str,
         mentions: Sequence[_PreparedMention],
-    ) -> tuple[list[str], int]:
+    ) -> tuple[list[str], int, dict[str, str]]:
         all_keys = sorted({key for mention in mentions for key in mention.keys})
         candidates = (
             _unique_candidates(await self._registry.lookup(tenant, all_keys)) if all_keys else []
@@ -176,12 +190,15 @@ class PiiRedactionWorker:
         new_indexes: dict[int, int] = {}
         new_entities: list[NewEntity] = []
         created_by_key: dict[tuple[EntityType, frozenset[str]], int] = {}
+        entities_by_placeholder: dict[str, str] = {}
         in_review = 0
 
         for index, prepared in enumerate(mentions):
             decision, candidate = narrow(prepared.keys, candidates)
             if decision is MatchDecision.MATCHED and candidate is not None:
-                slots[index] = render_placeholder(candidate.placeholder)
+                slot = render_placeholder(candidate.placeholder)
+                slots[index] = slot
+                entities_by_placeholder[slot] = candidate.entity_id
             elif decision is MatchDecision.AMBIGUOUS:
                 in_review += 1
                 slots[index] = review_placeholder(in_review)
@@ -206,17 +223,19 @@ class PiiRedactionWorker:
                     "the entity registry returned an inconsistent result",
                 )
             for index, new_index in new_indexes.items():
-                slots[index] = render_placeholder(created[new_index].placeholder)
+                slot = render_placeholder(created[new_index].placeholder)
+                slots[index] = slot
+                entities_by_placeholder[slot] = created[new_index].entity_id
 
         resolved: list[str] = []
-        for slot in slots:
-            if slot is None:
+        for candidate_slot in slots:
+            if candidate_slot is None:
                 raise TransientError(
                     ErrorCode.DEPENDENCY_UNAVAILABLE,
                     "the entity registry returned no placeholder",
                 )
-            resolved.append(slot)
-        return resolved, in_review
+            resolved.append(candidate_slot)
+        return resolved, in_review, entities_by_placeholder
 
 
 def _prepare(mention: Mention) -> _PreparedMention:

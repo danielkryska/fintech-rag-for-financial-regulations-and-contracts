@@ -77,10 +77,11 @@ Every accepted decision is recorded in [ADR/](ADR/README.md) through `/create-ad
 | 0021 | Backup system: active-passive copies, multi-region keys, and restore drills | Cross-cutting | Accepted | 2026-11-29 |
 | 0022 | Risk-tier classification for low-risk queries | Cross-cutting | Proposed | 2026-11-29 |
 | 0023 | Local prototype profile | Cross-cutting | Proposed | 2026-12-03 |
+| 0024 | Embedding cache ownership and placement | Cross-cutting | Accepted | 2026-12-06 |
 
 ## Open decisions
 
-ADR-0022 is Proposed until EVAL-05 is measured; ADR-0023 is Proposed and records the local prototype profile; ADR-0001–0021 are Accepted. New high-level decisions are resolved through `/create-adr`; a working preference is not a decision. C4 Levels 1 and 2 are drawn with `/create-c4`; platform-specific realisations are drawn by the platform architects after the high-level ADRs and Levels 1 and 2 are confirmed.
+ADR-0022 is Proposed until EVAL-05 is measured; ADR-0023 is Proposed and records the local prototype profile; ADR-0001–0021 and ADR-0024 are Accepted. New high-level decisions are resolved through `/create-adr`; a working preference is not a decision. C4 Levels 1 and 2 are drawn with `/create-c4`; platform-specific realisations are drawn by the platform architects after the high-level ADRs and Levels 1 and 2 are confirmed.
 
 ## Process models
 
@@ -151,8 +152,16 @@ backend/
       main.py  app.py  routes/  business/  repositories/
     authorizer/              # one slice per route family; same three layers
       main.py  service.py  repositories/
-    # further slices (ingestion, indexing, query, answer, evaluation) land by chunk
-    # with the same slice + layer shape; commons/ and contracts/ are shared
+    orchestrator/            # event-driven processing orchestrator (C2)
+    pdf_worker/              # extraction, sections, chunking (C2)
+    pii_worker/              # rule + NER redaction, entity registry (C3)
+    temp_reg_worker/         # promotion to the processed store (C2/C3)
+    indexing_coordinator/    # manifest pointer -> EmbedJob fan-out (C4)
+    embedding_worker/        # cache-first embeddings, IndexWriteJob hand-off (C4)
+    index_writer/            # chunk items, hybrid index, aliases, rebuild (C4)
+    workers/index_writer/data/index_template.json  # the index mapping source
+    # further slices (query, answer, evaluation) land by chunk with the same
+    # slice + layer shape; commons/ and contracts/ are shared
   scripts/   build_golden_set.py  train_risk_classifier.py  export_onnx_models.py  publish_models.py  seed_glossary.py  seed_golden_set.py
   tests/
     unit/<worker>/  contract/  integration/

@@ -91,3 +91,4 @@ class Chunk:
     page_start: int
     page_end: int
     text: str
+    core: tuple[int, int] | None = None

@@ -161,7 +161,121 @@ def test_item_shape_uses_the_documented_keys_and_round_trips() -> None:
     assert item["archived"] == {"BOOL": False}
     assert item["attempts"] == {"N": "0"}
     assert item["startedAt"] == {"NULL": True}
+    assert item["reindexPending"] == {"BOOL": False}
     assert parsed == record
+
+
+def test_item_round_trips_the_reindex_pending_flag() -> None:
+    record = make_record(reindex_pending=True)
+    repository = _documents(FakeClient())
+
+    item = repository.to_item(record)
+    parsed = repository.from_item(item)
+
+    assert item["reindexPending"] == {"BOOL": True}
+    assert parsed.reindex_pending is True
+
+
+def test_update_and_mark_indexing_is_one_conditional_write() -> None:
+    client = FakeClient()
+    record = make_record(
+        filename="renamed.pdf",
+        doc_class="client",
+        acl_groups=("/acme/zurich",),
+        status=DocumentStatus.INDEXING,
+        reindex_pending=True,
+    )
+
+    written = asyncio.run(
+        _documents(client).update_and_mark_indexing(
+            record,
+            previous_acl_groups=("/acme/geneva",),
+            previous_doc_class="regulated",
+            previous_updated_at=NOW,
+            expected_version=1,
+        )
+    )
+
+    assert written is True
+    assert len(client.calls) == 1
+    operation, kwargs = client.calls[0]
+    assert operation == "update_item"
+    update = kwargs["UpdateExpression"]
+    condition = kwargs["ConditionExpression"]
+    values = kwargs["ExpressionAttributeValues"]
+    assert "#status = :status" in update
+    assert "#reindexPending = :reindexPending" in update
+    assert "#filename = :filename" in update
+    assert "#docClass = :docClass" in update
+    assert "#aclGroups = :aclGroups" in update
+    assert "#status = :indexed" in condition
+    assert "#aclGroups = :prevAclGroups" in condition
+    assert "#docClass = :prevDocClass" in condition
+    assert "#updatedAt = :prevUpdatedAt" in condition
+    assert "#archived = :false" in condition
+    assert values[":status"] == {"S": "INDEXING"}
+    assert values[":reindexPending"] == {"BOOL": True}
+    assert values[":prevAclGroups"] == {"L": [{"S": "/acme/geneva"}]}
+    assert values[":prevDocClass"] == {"S": "regulated"}
+    assert values[":prevUpdatedAt"] == {"S": "2026-12-02T10:00:00Z"}
+    assert values[":version"] == {"N": "1"}
+
+
+def test_update_and_mark_indexing_losing_guard_returns_false() -> None:
+    client = FakeClient(update_error=_client_error("ConditionalCheckFailedException", 400))
+
+    written = asyncio.run(
+        _documents(client).update_and_mark_indexing(
+            make_record(status=DocumentStatus.INDEXING, reindex_pending=True),
+            previous_acl_groups=("/acme/geneva",),
+            previous_doc_class="regulated",
+            previous_updated_at=NOW,
+            expected_version=1,
+        )
+    )
+
+    assert written is False
+
+
+def test_restore_indexed_is_conditional_on_the_pending_flag() -> None:
+    client = FakeClient()
+    record = make_record(
+        acl_groups=("/acme/zurich",),
+        doc_class="client",
+        status=DocumentStatus.INDEXING,
+        reindex_pending=True,
+    )
+
+    restored = asyncio.run(
+        _documents(client).restore_indexed(
+            record,
+            previous_acl_groups=("/acme/geneva",),
+            previous_doc_class="regulated",
+        )
+    )
+
+    assert restored is True
+    _, kwargs = client.calls[0]
+    assert "#status = :indexing" in kwargs["ConditionExpression"]
+    assert "#reindexPending = :true" in kwargs["ConditionExpression"]
+    assert "#reindexPending = :false" in kwargs["UpdateExpression"]
+    assert "#aclGroups = :prevAclGroups" in kwargs["UpdateExpression"]
+    assert "#docClass = :prevDocClass" in kwargs["UpdateExpression"]
+    assert kwargs["ExpressionAttributeValues"][":prevAclGroups"] == {"L": [{"S": "/acme/geneva"}]}
+
+
+def test_restore_indexed_losing_guard_returns_false() -> None:
+    client = FakeClient(update_error=_client_error("ConditionalCheckFailedException", 400))
+
+    restored = asyncio.run(
+        _documents(client).restore_indexed(
+            make_record(status=DocumentStatus.INDEXING, reindex_pending=True),
+            previous_acl_groups=("/acme/geneva",),
+            previous_doc_class="regulated",
+        )
+    )
+
+    assert restored is False
 
 
 def test_item_round_trips_processing_progress() -> None:

@@ -1,7 +1,13 @@
+data "aws_partition" "current" {}
+data "aws_caller_identity" "current" {}
+data "aws_region" "current" {}
+
 locals {
   tags = merge(var.tags, {
     Environment = var.env
   })
+
+  default_event_bus_arn = "arn:${data.aws_partition.current.partition}:events:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:event-bus/default"
 
   workflow_queue_arns = [
     var.orchestrator_queue_arn,
@@ -134,6 +140,20 @@ data "aws_iam_policy_document" "file_service" {
     effect    = "Allow"
     actions   = ["s3:PutObject", "s3:GetObject"]
     resources = ["${aws_s3_bucket.raw_docs.arn}/raw/*"]
+  }
+
+  statement {
+    sid       = "ProcessedObjects"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["${var.processed_bucket_arn}/processed/*"]
+  }
+
+  statement {
+    sid       = "PublishProcessed"
+    effect    = "Allow"
+    actions   = ["events:PutEvents"]
+    resources = [local.default_event_bus_arn]
   }
 
   statement {

@@ -161,6 +161,21 @@ def _wait(
         raise AssertionError(f"{exc} (waited {elapsed:.1f}s)") from exc
 
 
+def _wait_in(
+    stack: Stack,
+    doc_id: str,
+    statuses: frozenset[str],
+    *,
+    timeout: float,
+) -> dict[str, object]:
+    started = time.monotonic()
+    try:
+        return stack.wait_for_document_in(doc_id, "rita", statuses, timeout=timeout)
+    except AssertionError as exc:
+        elapsed = time.monotonic() - started
+        raise AssertionError(f"{exc} (waited {elapsed:.1f}s)") from exc
+
+
 def _assert_processing_complete(
     stack: Stack,
     doc_id: str,
@@ -243,7 +258,12 @@ def test_pii_pdf_reaches_processed_with_placeholders_and_an_encrypted_registry(
     try:
         doc_id, _, _ = _upload(stack, M6_FIXTURE, f"m6-{marker}.pdf")
         started = time.monotonic()
-        document = _wait(stack, doc_id, "PROCESSED", timeout=PII_PROCESSED_TIMEOUT_SECONDS)
+        document = _wait_in(
+            stack,
+            doc_id,
+            frozenset({"PROCESSED", "INDEXED"}),
+            timeout=PII_PROCESSED_TIMEOUT_SECONDS,
+        )
         elapsed = time.monotonic() - started
 
         assert document["reasonCode"] is None
@@ -371,7 +391,12 @@ def test_retry_of_a_quarantined_m6_backed_version_reaches_processed(stack: Stack
         assert payload["attempts"] == 2
 
         started = time.monotonic()
-        document = _wait(stack, retry_id, "PROCESSED", timeout=PROCESSED_TIMEOUT_SECONDS)
+        document = _wait_in(
+            stack,
+            retry_id,
+            frozenset({"PROCESSED", "INDEXED"}),
+            timeout=PROCESSED_TIMEOUT_SECONDS,
+        )
         elapsed = time.monotonic() - started
 
         assert elapsed < PROCESSED_TIMEOUT_SECONDS

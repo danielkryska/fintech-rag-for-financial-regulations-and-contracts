@@ -9,6 +9,10 @@ from rag.file_service.repositories.file_index import FileIndexRepository
 logger = logging.getLogger(__name__)
 
 
+def processed_manifest_key(tenant: str, doc_id: str, version: int) -> str:
+    return f"processed/{tenant}/{doc_id}/v{version}/manifest.json"
+
+
 async def index_best_effort(
     file_index: FileIndexRepository,
     record: DocumentRecord,

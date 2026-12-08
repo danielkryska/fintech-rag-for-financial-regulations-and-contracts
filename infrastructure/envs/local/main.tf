@@ -132,6 +132,8 @@ module "query" {
   audit_bucket                 = module.shared.audit_bucket_name
   audit_bucket_arn             = module.shared.audit_bucket_arn
   access_logs_bucket           = module.shared.access_logs_bucket_name
+  processed_bucket             = module.ingestion.processed_bucket_name
+  processed_bucket_arn         = module.ingestion.processed_bucket_arn
   vpc_id                       = local.network.vpc_id
   endpoint_security_group_id   = local.network.endpoint_security_group_id
   lambda_subnet_ids            = local.network.app_subnet_ids
@@ -152,6 +154,36 @@ module "query" {
   temp_reg_queue_url           = module.ingestion.temp_reg_queue_url
   temp_reg_queue_arn           = module.ingestion.temp_reg_queue_arn
   raw_docs_created_rule_arn    = module.ingestion.raw_docs_created_rule_arn
+}
+
+module "indexing" {
+  source    = "../../modules/indexing"
+  providers = { aws = aws }
+
+  env                          = var.env
+  name_prefix                  = local.name_prefix
+  aws_region                   = var.region
+  kms_key_arn                  = module.shared.kms_key_arn
+  permission_boundary_arn      = module.shared.permission_boundary_arn
+  log_retention_days           = var.log_retention_days
+  vpc_id                       = local.network.vpc_id
+  endpoint_security_group_id   = local.network.endpoint_security_group_id
+  lambda_subnet_ids            = local.network.app_subnet_ids
+  data_subnet_ids              = local.network.data_subnet_ids
+  emulator                     = var.use_localstack
+  processed_bucket             = module.ingestion.processed_bucket_name
+  processed_bucket_arn         = module.ingestion.processed_bucket_arn
+  documents_table              = local.documents_table_name
+  opensearch_url               = var.opensearch_url
+  embedding_base_url           = var.embedding_base_url
+  embedding_api_key            = var.embedding_api_key
+  embedding_timeout_seconds    = var.embedding_timeout_seconds
+  embedding_cost_per_1k_tokens = var.embedding_cost_per_1k_tokens
+  aws_endpoint_url             = var.localstack_endpoint
+  otel_endpoint                = var.otel_endpoint
+  lambda_package_path          = data.archive_file.lambda_code.output_path
+  lambda_layer_path            = data.archive_file.lambda_deps.output_path
+  tags                         = local.tags
 }
 
 output "network_vpc_id" {
@@ -477,4 +509,109 @@ output "ner_ecr_repository_url" {
 output "ner_endpoint_name" {
   description = "SageMaker NER endpoint name in prod; null locally."
   value       = module.ingestion.ner_endpoint_name
+}
+
+output "chunks_table_name" {
+  description = "Chunk and embedding-cache table name."
+  value       = module.indexing.chunks_table_name
+}
+
+output "chunks_table_arn" {
+  description = "Chunk and embedding-cache table ARN."
+  value       = module.indexing.chunks_table_arn
+}
+
+output "indexing_queue_name" {
+  description = "Standard indexing queue name."
+  value       = module.indexing.indexing_queue_name
+}
+
+output "indexing_queue_url" {
+  description = "Standard indexing queue URL."
+  value       = module.indexing.indexing_queue_url
+}
+
+output "indexing_queue_arn" {
+  description = "Standard indexing queue ARN."
+  value       = module.indexing.indexing_queue_arn
+}
+
+output "embedding_queue_name" {
+  description = "Embedding FIFO queue name."
+  value       = module.indexing.embedding_queue_name
+}
+
+output "embedding_queue_url" {
+  description = "Embedding FIFO queue URL."
+  value       = module.indexing.embedding_queue_url
+}
+
+output "embedding_queue_arn" {
+  description = "Embedding FIFO queue ARN."
+  value       = module.indexing.embedding_queue_arn
+}
+
+output "index_writer_queue_name" {
+  description = "Index-writer FIFO queue name."
+  value       = module.indexing.index_writer_queue_name
+}
+
+output "index_writer_queue_url" {
+  description = "Index-writer FIFO queue URL."
+  value       = module.indexing.index_writer_queue_url
+}
+
+output "index_writer_queue_arn" {
+  description = "Index-writer FIFO queue ARN."
+  value       = module.indexing.index_writer_queue_arn
+}
+
+output "manifest_processed_rule_arn" {
+  description = "EventBridge rule ARN matching FileProcessed manifests."
+  value       = module.indexing.manifest_processed_rule_arn
+}
+
+output "coordinator_function_name" {
+  description = "Indexing coordinator Lambda function name."
+  value       = module.indexing.coordinator_function_name
+}
+
+output "embedding_function_name" {
+  description = "Embedding worker Lambda function name."
+  value       = module.indexing.embedding_function_name
+}
+
+output "index_writer_function_name" {
+  description = "Index writer Lambda function name."
+  value       = module.indexing.index_writer_function_name
+}
+
+output "coordinator_log_group_name" {
+  description = "Indexing coordinator log group name."
+  value       = module.indexing.coordinator_log_group_name
+}
+
+output "embedding_log_group_name" {
+  description = "Embedding worker log group name."
+  value       = module.indexing.embedding_log_group_name
+}
+
+output "index_writer_log_group_name" {
+  description = "Index writer log group name."
+  value       = module.indexing.index_writer_log_group_name
+}
+
+output "opensearch_security_group_id" {
+  description = "OpenSearch security group id; the retrieve ingress is added in C5."
+  value       = module.indexing.opensearch_security_group_id
+}
+
+output "opensearch_url" {
+  description = "OpenSearch URL used by the index writer."
+  value       = module.indexing.opensearch_url
+}
+
+output "opensearch_domain_endpoint" {
+  description = "Managed OpenSearch domain endpoint in prod; null locally."
+  value       = module.indexing.opensearch_domain_endpoint
 }

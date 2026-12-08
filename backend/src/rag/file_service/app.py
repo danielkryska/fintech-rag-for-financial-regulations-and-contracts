@@ -18,7 +18,9 @@ from rag.file_service.cache import EntitlementCache
 from rag.file_service.repositories.audit import AuditRepository
 from rag.file_service.repositories.directory import DirectoryRepository
 from rag.file_service.repositories.documents import DocumentsRepository
+from rag.file_service.repositories.events import ProcessedEventRepository
 from rag.file_service.repositories.file_index import FileIndexRepository
+from rag.file_service.repositories.processed import ProcessedManifestRepository
 from rag.file_service.repositories.processing import ProcessingRepository
 from rag.file_service.repositories.queue import (
     ORCHESTRATOR_QUEUE,
@@ -64,6 +66,8 @@ def build_application(settings: Settings) -> Application:
             TEMP_REG_QUEUE: settings.temp_reg_queue_url,
         },
     )
+    processed = ProcessedManifestRepository(session, settings.processed_bucket)
+    events = ProcessedEventRepository(session, settings.processed_event_bus)
     directory = DirectoryRepository(settings)
     entitlements = EntitlementResolver(
         directory,
@@ -85,7 +89,12 @@ def build_application(settings: Settings) -> Application:
             upload_ttl_seconds=settings.upload_url_ttl_seconds,
             max_upload_bytes=settings.max_upload_bytes,
         ),
-        documents=DocumentService(documents, file_index),
+        documents=DocumentService(
+            documents,
+            file_index,
+            processed=processed,
+            events=events,
+        ),
         archive=ArchiveService(documents, file_index=file_index),
         retries=RetryService(
             documents,

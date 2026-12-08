@@ -1,0 +1,196 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="step2-lvl3-v2-indexing-coordinator" name="L3 Indexing coordinator (AWS)">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2340" pageHeight="2000" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b style=&quot;font-size:18px&quot;&gt;C4 Level 3 - Indexing coordinator (step 2, aws, v2, Confirmed)&lt;/b&gt;&lt;br&gt;Date: 2026-12-08 · Status: Confirmed · Realises the Indexing coordinator container of the confirmed step2_lvl2_v6_embed-and-index (architecture/c4/); drawing 1 of 3 for the embed-and-index slice (the embedding worker and index writer are separate drawings)&lt;br&gt;Requirements: NFR-03, NFR-06, NFR-07 (cache hand-off, drawing 2); FR-02, FR-03, FR-04 are hand-offs to drawings 2–3; NFR-09 is target-state · ADRs: 0002 orchestration, 0003 worker model, 0005 chunking, 0006 lifecycle, 0007 encryption, 0009 embedding model, 0010 hybrid retrieval, 0011 permissions, 0016 audit, 0017 observability, 0020 residency, 0021 backup, 0023 local profile, 0024 embedding cache ownership&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Three bands: Representation (SQS handler, composition root, contracts DTOs, commons) → Business logic (one IndexingCoordinatorService, one unit of work) → Repository (S3 processed read, DynamoDB documents, SQS embedding queue). Queues and DLQs appear on edges only. The right panel is a platform annotation, not a fourth band.&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;Naming: these AWS-specific drawings follow the repository's step&amp;lt;K&amp;gt;_lvl3_v&amp;lt;N&amp;gt;_&amp;lt;container&amp;gt; convention (exception to the command's lvl3_v&amp;lt;K&amp;gt;_aws_* spelling).&lt;/span&gt;" style="text;html=1;align=left;verticalAlign=top;whiteSpace=wrap;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="1800" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="x-upstream" value="&lt;b&gt;Temp registration worker + file service&lt;/b&gt;&lt;br&gt;[Upstream · out of slice]&lt;br&gt;• temp registration: writes processed/&amp;lt;tenant&amp;gt;/&amp;lt;docId&amp;gt;/v&amp;lt;version&amp;gt;/manifest.json to rag-processed-prod and publishes FileProcessed (promotion)&lt;br&gt;• file service: an ACL/docClass change on an INDEXED document conditionally moves it to INDEXING and publishes the manifest pointer on rag-indexing&lt;br&gt;• both publish source rag.ingestion, detail-type FileProcessed" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="70" y="176" width="360" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="band-representation" value="&lt;b&gt;Representation (SQS handler,&lt;br&gt;composition root, contracts DTOs, commons)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="300" width="1800" height="440" as="geometry" />
+        </mxCell>
+        <mxCell id="band-business" value="&lt;b&gt;Business logic (indexing coordinator service,&lt;br&gt;unit of work)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=right;spacingRight=10;spacingTop=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="860" width="1800" height="400" as="geometry" />
+        </mxCell>
+        <mxCell id="band-repository" value="&lt;b&gt;Repository (S3 processed read, DynamoDB documents,&lt;br&gt;SQS embedding queue)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=bottom;align=left;spacingLeft=10;spacingBottom=4;container=1;collapsible=0;fontSize=13;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1280" width="1800" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="r-lambda" value="&lt;b&gt;rag-indexing-coordinator-&amp;lt;env&amp;gt;&lt;/b&gt;&lt;br&gt;[AWS Lambda function]&lt;br&gt;• handler rag.indexing_coordinator.main.lambda_handler&lt;br&gt;• timeout 60 s, 512 MB, python3.12&lt;br&gt;• SQS event source rag-indexing-prod, batch_size = 1, ReportBatchItemFailures&lt;br&gt;• VPC app subnets in prod" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="30" y="80" width="250" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="r-main" value="&lt;b&gt;main.py&lt;/b&gt;&lt;br&gt;[Python 3.12 handler]&lt;br&gt;• consumes the rag-indexing-prod delivery; one FileProcessedEvent per invocation&lt;br&gt;• transient error → batchItemFailures; permanent error → ack&lt;br&gt;• the standard queue redrives up to maxReceiveCount, then the DLQ&lt;br&gt;• binds doc_id/tenant/version log fields" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="400" y="80" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="r-app" value="&lt;b&gt;app.py&lt;/b&gt;&lt;br&gt;[Python · composition root]&lt;br&gt;• builds the processed-store, documents and embedding-queue repositories&lt;br&gt;• builds IndexingCoordinatorService and its unit of work once per warm Lambda&lt;br&gt;• Settings.from_env(); no I/O at import" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="800" y="80" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="r-commons" value="&lt;b&gt;commons&lt;/b&gt;&lt;br&gt;[Python shared package]&lt;br&gt;• settings, messaging (FileProcessedEvent, EmbedJob, Manifest)&lt;br&gt;• uow (UnitOfWork), auth (IAM role only; no OIDC service token, no client secret), telemetry&lt;br&gt;• no payload or PII in logs&lt;br&gt;• iso_time (ISO 8601 UTC timestamps) for data-access records" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#C6B9FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="1240" y="80" width="340" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="r-contracts" value="&lt;b&gt;rag.contracts DTOs&lt;/b&gt;&lt;br&gt;[Pydantic v2 models]&lt;br&gt;• FileProcessedEvent: docId, version, tenant, manifestKey, chunkCount, processedAt&lt;br&gt;• Manifest: aclGroups, docClass, chunkCount, contentHashes child id → SHA-256&lt;br&gt;• EmbedJob: docId, version, tenant, embeddingModel, chunksKey, chunkIds 1..64, batchIndex, batchCount&lt;br&gt;• ids only, no vector field; the message is validated before work" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#D5F2A5;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-representation">
+          <mxGeometry x="400" y="280" width="460" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="b-service" value="&lt;b&gt;business/coordinator.py · IndexingCoordinatorService&lt;/b&gt;&lt;br&gt;[Python · one regular service]&lt;br&gt;• parses FileProcessedEvent; docId/version/tenant must match the manifest&lt;br&gt;• reads manifest.json from rag-processed-prod and the document record from rag-documents-prod; archived, QUARANTINED, wrong tenant or wrong version stops without work&lt;br&gt;• sets status INDEXING idempotently: mark_indexing conditionally updates status = PROCESSED only, version matches, not archived; an already-INDEXING record (file-service re-index) re-plans the batches with no status write; mark_indexed (zero-child path) accepts PROCESSED or INDEXING&lt;br&gt;• a file-service ACL/docClass re-index arrives as INDEXING: re-plan the same deterministic batches; the embedding worker's cache serves unchanged text&lt;br&gt;• flattens the manifest's child chunk ids (the contentHashes keys) into ordered batches of at most 64; batchCount = ceil(chunkCount / 64)&lt;br&gt;• zero-child path: chunkCount = 0 → send no EmbedJob; set the document INDEXED directly (the only INDEXED write in this drawing)&lt;br&gt;• builds one EmbedJob per batch — embeddingModel from Settings (amazon.titan-embed-text-v2:0, ADR-0009), chunksKey = processed/&amp;lt;tenant&amp;gt;/&amp;lt;docId&amp;gt;/v&amp;lt;version&amp;gt;/chunks.json — ids only, no vectors&lt;br&gt;• emits metrics: documents seen, skipped and enqueued, batches sent, enqueue failures, queue depth and age" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFCFEF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="30" y="80" width="440" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="b-uow" value="&lt;b&gt;uow.py · IndexingCoordinatorUnitOfWork&lt;/b&gt;&lt;br&gt;[Python · one unit of work]&lt;br&gt;• collects the conditional INDEXING update and the outgoing EmbedJob batches in memory&lt;br&gt;• commit applies the status update, then sends every EmbedJob to rag-embedding-prod.fifo&lt;br&gt;• MessageGroupId = docId; dedup id docId:v&amp;lt;version&amp;gt;:batch&amp;lt;index&amp;gt;:m&amp;lt;message-id digest&amp;gt;:a&amp;lt;receive_count&amp;gt; (a per-delivery tag, so dedup does not suppress a retry); trace context on message attributes&lt;br&gt;• any exception rolls back; SQS redelivers and the status guard makes it safe" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="600" y="80" width="380" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="note-idempotency" value="&lt;b&gt;Idempotency guard (no new store)&lt;/b&gt;&lt;br&gt;• the guard is split: mark_indexing requires status = PROCESSED, the matching version and not archived; an already-INDEXING record re-plans with no status write; mark_indexed (zero-child) accepts PROCESSED or INDEXING; an already-INDEXED document is skipped only as an optimisation&lt;br&gt;• a file-service ACL/docClass re-index re-plans the same deterministic ≤64-id batches; redelivery also re-plans them; the per-attempt FIFO dedup id does not suppress a retry, so the guard and the downstream cache/upsert provide idempotency&lt;br&gt;• the embedding worker owns the content-hash cache (ADR-0024; ADR-0009 exemplar superseded) and the index writer upserts by chunkId, so an at-least-once event never duplicates an embedding charge&lt;br&gt;• no new table or cache is introduced in the coordinator" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-business">
+          <mxGeometry x="1100" y="80" width="560" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="d-processed-repo" value="&lt;b&gt;repositories/processed_store.py · ProcessedStoreRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• GetObject rag-processed-prod by manifestKey; parse Manifest&lt;br&gt;• NOT_FOUND is permanent (ack); throttling is transient (batchItemFailures)&lt;br&gt;• read-only: the WORM store is never written here" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="30" y="40" width="300" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="d-documents-repo" value="&lt;b&gt;repositories/documents.py · IndexingDocumentsRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• GetItem rag-documents-prod PK docId / SK v#version&lt;br&gt;• mark_indexing: conditional UpdateItem to INDEXING requiring status = PROCESSED, version matches, not archived&lt;br&gt;• an already-INDEXING record re-plans with no status write; mark_indexed (zero-child) accepts PROCESSED or INDEXING&lt;br&gt;• an already-INDEXED document is skipped only as an optimisation; a concurrent archive wins" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="380" y="40" width="300" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="d-embedding-repo" value="&lt;b&gt;repositories/embedding_queue.py · EmbeddingQueueRepository&lt;/b&gt;&lt;br&gt;[Python data access]&lt;br&gt;• send_message to rag-embedding-prod.fifo (one per batch)&lt;br&gt;• MessageGroupId = docId; dedup id docId:v&amp;lt;version&amp;gt;:batch&amp;lt;index&amp;gt;:m&amp;lt;message-id digest&amp;gt;:a&amp;lt;receive_count&amp;gt; (a per-delivery tag; does not suppress retries)&lt;br&gt;• trace context on message attributes; FIFO ordering per document" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#9FE6FF;strokeColor=#6C8EBF;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="730" y="40" width="340" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="d-processed-store" value="&lt;b&gt;rag-processed-prod&lt;/b&gt;&lt;br&gt;[Amazon S3 Object Lock]&lt;br&gt;• COMPLIANCE prod / GOVERNANCE local; WORM, versioned, SSE-KMS, BPA&lt;br&gt;• processed/&amp;lt;tenant&amp;gt;/&amp;lt;docId&amp;gt;/v&amp;lt;version&amp;gt;/manifest.json + chunks.json&lt;br&gt;• read-only in this slice; the temp-registration worker writes it" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="30" y="250" width="340" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="d-documents-store" value="&lt;b&gt;rag-documents-prod&lt;/b&gt;&lt;br&gt;[Amazon DynamoDB]&lt;br&gt;• PK docId / SK v#version, GSI1 tenant/updatedAt&lt;br&gt;• SSE-KMS, PITR; status PROCESSED → INDEXING → INDEXED; re-index: INDEXED → INDEXING" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFE6CC;strokeColor=#666666;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="band-repository">
+          <mxGeometry x="400" y="250" width="320" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="x-downstream" value="&lt;b&gt;Embedding worker&lt;/b&gt;&lt;br&gt;[Downstream · out of slice]&lt;br&gt;• consumes rag-embedding-prod.fifo, reads chunksKey, owns the content-hash cache lookup (v1 realisation), embeds cache misses, sends IndexWriteJob&lt;br&gt;• see its own Level 3 drawing (drawing 2 of 3)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=10;align=left;verticalAlign=top;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="1250" y="1790" width="360" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p-region" value="&lt;b&gt;AWS Region eu-central-1&lt;/b&gt;&lt;br&gt;[Region · ADR-0020]&lt;br&gt;• 3 AZs: a, b, c in prod; 1 AZ locally&lt;br&gt;• one pinned region; passive copy eu-central-2 is target-state (ADR-0021)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="300" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p-vpc" value="&lt;b&gt;VPC 10.40.0.0/16&lt;/b&gt;&lt;br&gt;[Amazon VPC]&lt;br&gt;• DNS support and hostnames on&lt;br&gt;• no IGW, no NAT; Lambda egress only through endpoints" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="380" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p-subnets" value="&lt;b&gt;Private subnets, 3 AZs&lt;/b&gt;&lt;br&gt;[Subnets]&lt;br&gt;• app 10.40.0.0/20, 10.40.16.0/20, 10.40.32.0/20&lt;br&gt;• data 10.40.64.0/22, 10.40.68.0/22, 10.40.72.0/22&lt;br&gt;• endpoints 10.40.80.0/24, 10.40.81.0/24, 10.40.82.0/24&lt;br&gt;• public and isolated subnets: N/A" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="460" width="380" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p-endpoints" value="&lt;b&gt;VPC endpoints&lt;/b&gt;&lt;br&gt;[Gateway + Interface]&lt;br&gt;• s3, dynamodb (gateway)&lt;br&gt;• sqs, kms, sts, logs, monitoring, events, lambda, secretsmanager (interface, private DNS)&lt;br&gt;• endpoint SG ingress 443 from the worker SG only" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="570" width="380" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p-sg" value="&lt;b&gt;Security group and IAM&lt;/b&gt;&lt;br&gt;[SG · IAM]&lt;br&gt;• rag-indexing-worker SG egress 443 to the endpoint SG only&lt;br&gt;• role rag-indexing-coordinator-&amp;lt;env&amp;gt; + permission boundary&lt;br&gt;• sqs receive rag-indexing-prod, send rag-embedding-prod.fifo&lt;br&gt;• dynamodb get/update rag-documents-prod; s3 get rag-processed-prod processed/*&lt;br&gt;• kms and logs; no client secret (IAM role only); no custom NACLs" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="680" width="380" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="p-kms" value="&lt;b&gt;AWS KMS alias/rag-&amp;lt;env&amp;gt;&lt;/b&gt;&lt;br&gt;[Multi-Region key in prod]&lt;br&gt;• SSE-KMS on S3, DynamoDB, SQS and log groups&lt;br&gt;• rotation on; TLS 1.2+ on every hop (ADR-0007)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="810" width="380" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="p-obs" value="&lt;b&gt;CloudWatch + OpenTelemetry&lt;/b&gt;&lt;br&gt;[Observability · ADR-0017]&lt;br&gt;• /aws/lambda/rag-indexing-coordinator-&amp;lt;env&amp;gt;, 90-day retention, KMS&lt;br&gt;• JSON logs with doc_id/tenant/version; no chunk text or manifest payload&lt;br&gt;• metrics: documents indexed, skipped and failed, batches sent, queue depth and age, dead letters&lt;br&gt;• OTLP export to CloudWatch / the collector" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="890" width="380" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p-queues" value="&lt;b&gt;SQS topology&lt;/b&gt;&lt;br&gt;[Standard consumer · FIFO producer · SSE-KMS]&lt;br&gt;• consume rag-indexing-prod: standard, visibility 360 s, retention 4 d, batch_size = 1, ReportBatchItemFailures; DLQ rag-indexing-prod-dlq, maxReceiveCount 3, retention 14 d, SSE-KMS&lt;br&gt;• produce rag-embedding-prod.fifo: visibility 360 s, content-based dedup off, group id docId, dedup id per batch/attempt; DLQ rag-embedding-prod-dlq.fifo, maxReceiveCount 3, retention 14 d, SSE-KMS&lt;br&gt;• redrive-allow policy on every DLQ; alert on DLQ depth &amp;gt; 0" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="1000" width="380" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="p-events" value="&lt;b&gt;EventBridge&lt;/b&gt;&lt;br&gt;[Event bus · default]&lt;br&gt;• the temp-registration worker (promotion) and the file service (ACL/docClass re-index) publish source rag.ingestion, detail-type FileProcessed; detail = FileProcessedEvent&lt;br&gt;• the indexing rule matches source + detail-type and detail.manifestKey ending manifest.json → rag-indexing-prod&lt;br&gt;• no input transformer: the Lambda parses FileProcessedEvent directly&lt;br&gt;• at-least-once; the consumer is idempotent by docId + version" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="1120" width="380" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="p-runtime" value="&lt;b&gt;Lambda layer and libraries&lt;/b&gt;&lt;br&gt;[Runtime · no model client]&lt;br&gt;• boto3/botocore, Pydantic v2 contracts, OpenTelemetry SDK&lt;br&gt;• no embedding call and no OpenSearch client in this slice&lt;br&gt;• Lambda scales with queue depth; no reserved concurrency in v1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="1230" width="380" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p-na" value="&lt;b&gt;Mapping, legend and N/A&lt;/b&gt;&lt;br&gt;&lt;b&gt;L2→L3 (confirmed step2_lvl2_v6 coord container):&lt;/b&gt; • consume document.processed → the FileProcessed event on rag-indexing-prod from the temp-registration worker (promotion) or the file service (ACL/docClass re-index) (this drawing) • read ACL/class/hash → the Manifest from rag-processed-prod; IndexWriteJob carries manifestKey; the index writer reads the current aclGroups/docClass from rag-documents (drawing 3) • skip unchanged → the PROCESSED status guard (this drawing); identical-content cache skip is the embedding worker (drawing 2); already-INDEXED skip is an optimisation only • ask the embedding worker → one EmbedJob per ≤64 ids on rag-embedding-prod.fifo (this drawing) • zero-child path → chunkCount = 0: no EmbedJob; the coordinator sets INDEXED directly (this drawing) • reprocess / replace old-version entries → the index writer (drawing 3) • document.archived handling → not built in v1; target-state (ADR-0006) • INDEXED write-back → the index writer (drawing 3), except the zero-child path (this drawing); there is no INDEX_FAILED status: a failed write retries and the queue DLQ carries it • a file-service ACL/docClass re-index moves INDEXED → INDEXING and publishes the manifest pointer; the coordinator re-plans the same batches and the embedding worker's cache serves unchanged text • index-lag / model-version / evaluation reporting → target-state (ADR-0017/0018), drawing 3 / evaluation&lt;br&gt;&lt;b&gt;Legend:&lt;/b&gt; solid = synchronous/in-process call; dashed = event/queue; right panel = platform annotation.&lt;br&gt;&lt;b&gt;N/A:&lt;/b&gt; no LB/API Gateway/WAF (SQS-invoked); no model endpoint in this slice (the embedding worker calls amazon.titan-embed-text-v2:0); no OpenSearch in this slice (drawing 3); no cache in the coordinator (the embedding worker owns the cache lookup; ADR-0024, ADR-0009 exemplar superseded); no Route 53 hosted zones or ACM certificates; no Secrets Manager use (IAM role only; no client secret); no audit write in this slice; route tables carry only the VPC endpoint routes (no custom or public tables, no peering or Transit Gateway); no external egress from this worker; backup/replication and SIEM export are target-state (DECISIONS.md); no GPU pool; no Step Functions (ADR-0002 event-driven Lambda)." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=9;align=left;verticalAlign=top;spacing=5;" vertex="1" parent="1">
+          <mxGeometry x="1900" y="1340" width="380" height="400" as="geometry" />
+        </mxCell>
+        <mxCell id="e-trigger" value="deliver a FileProcessed event&#10;(rag-indexing-prod)&#10;[SQS]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=1;dashPattern=6 4;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.7200;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="x-upstream" target="r-lambda">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-lambda-main" value="invoke handler&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.46153846153846156;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5454545454545454;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-lambda" target="r-main">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-main-app" value="lazily build the application&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5500;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-main" target="r-app">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-app-commons" value="load settings, telemetry, messaging&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.5000;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.4167;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-app" target="r-commons">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-main-contracts" value="parse FileProcessedEvent&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.2963;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.1739;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-main" target="r-contracts">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-app-service" value="construct the service and UoW&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.8636;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="r-app" target="b-service">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="960" y="760" />
+              <mxPoint x="450" y="760" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-service-contracts" value="build EmbedJob, parse Manifest&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.6591;exitY=0.0000;exitDx=0;exitDy=0;entryX=0.2609;entryY=1.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-service" target="r-contracts">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="360" y="720" />
+              <mxPoint x="560" y="720" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-service-uow" value="stage EmbedJobs + status, commit&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=1.0000;exitY=0.2333;exitDx=0;exitDy=0;entryX=0.0000;entryY=0.5000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-service" target="b-uow">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-service-processed" value="read manifest&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.2955;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-service" target="d-processed-repo">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="200" y="1250" />
+              <mxPoint x="220" y="1250" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-service-documents" value="read document status&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8636;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-service" target="d-documents-repo">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="450" y="1265" />
+              <mxPoint x="570" y="1265" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-uow-documents" value="conditional → INDEXING&#10;[AWS SDK]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.1579;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.7333;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-uow" target="d-documents-repo">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="700" y="1300" />
+              <mxPoint x="640" y="1300" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-uow-embedding" value="add EmbedJob per ≤64 ids&#10;[in-process]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.8158;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="b-uow" target="d-embedding-repo">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="950" y="1290" />
+              <mxPoint x="940" y="1290" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-processed-store" value="GetObject manifest.json&#10;[S3]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.4412;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-processed-repo" target="d-processed-store">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-documents-store" value="GetItem / conditional UpdateItem&#10;[DynamoDB]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.4063;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-documents-repo" target="d-documents-store">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-embedding-downstream" value="send EmbedJob batch&#10;(rag-embedding-prod.fifo, group docId)&#10;[SQS FIFO]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.2;strokeColor=#333333;fontSize=10;labelBackgroundColor=#FFFFFF;jumpStyle=arc;jumpSize=8;dashed=1;dashPattern=6 4;exitX=0.5000;exitY=1.0000;exitDx=0;exitDy=0;entryX=0.5000;entryY=0.0000;entryDx=0;entryDy=0;" edge="1" parent="1" source="d-embedding-repo" target="x-downstream">
+          <mxGeometry x="0.00000" y="0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="940" y="1720" />
+              <mxPoint x="1430" y="1720" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

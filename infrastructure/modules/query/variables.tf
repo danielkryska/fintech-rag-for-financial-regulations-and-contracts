@@ -197,6 +197,16 @@ variable "access_logs_bucket" {
   type        = string
 }
 
+variable "processed_bucket" {
+  description = "rag-processed bucket name owned by the ingestion module."
+  type        = string
+}
+
+variable "processed_bucket_arn" {
+  description = "rag-processed bucket ARN owned by the ingestion module."
+  type        = string
+}
+
 variable "enable_file_reg_event_source" {
   description = "Create the rag-file-reg -> file-service event source mapping."
   type        = bool

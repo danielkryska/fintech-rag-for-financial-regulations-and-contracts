@@ -34,6 +34,26 @@ The UI reads `ui/.env.example`; copy it to `ui/.env.local` to override the defau
 The OIDC issuer is the Keycloak realm `rag`; the local users, roles, and clients are described in
 [local/keycloak/README.md](local/keycloak/README.md).
 
+## Local model prerequisite
+
+The embedding worker runs inside MiniStack and reaches host Ollama through `host.docker.internal`.
+When Podman/WSL is in use, `make bootstrap` writes `HOST_GATEWAY_IP` (the Podman/WSL host gateway,
+the Windows host) into `local/.env.local`, and `local/docker-compose.yml` maps
+`host.docker.internal` to it (falling back to `host-gateway` under Docker). Start Ollama on the host
+and pull the embedding model with `ollama pull bge-m3`. If the embedding worker logs
+`DEPENDENCY_UNAVAILABLE`, verify this path first: Ollama listening on the host, the model present,
+and `HOST_GATEWAY_IP` reachable from the MiniStack container.
+
+## Index rebuild
+
+`make index-rebuild NEW_VERSION=<n>` rebuilds the chunk index into a new physical index. It runs
+`rag.index_writer.rebuild` against the local chunk store and embedding cache, creates
+`rag-chunks-v<n>`, swaps both the read and write aliases in one call, and reports the old index to
+keep for seven days (`INDEX_OLD_VERSION_RETENTION_DAYS`, default 7). It reads `OPENSEARCH_URL`,
+`CHUNKS_TABLE=rag-chunks-local`, and `EMBEDDING_MODEL=bge-m3` from `local/.env.local` (the defaults
+in `local/.env.example`). A missing cached vector stops the rebuild with `DEPENDENCY_UNAVAILABLE`
+rather than re-embedding.
+
 ## Observability
 
 `make up` also starts the local observability stack. Jaeger and Prometheus are open; Grafana uses

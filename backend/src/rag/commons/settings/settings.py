@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from functools import lru_cache
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, SecretStr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 
 DEFAULT_KEYCLOAK_URL = "http://localhost:8080"
 DEFAULT_OIDC_REALM = "rag"
@@ -27,6 +27,11 @@ DEFAULT_TEMP_META_TTL_DAYS = 7
 MAX_TEMP_META_TTL_DAYS = 30
 DEFAULT_NER_TIMEOUT_SECONDS = 10.0
 MAX_NER_TIMEOUT_SECONDS = 60.0
+DEFAULT_EMBEDDING_TIMEOUT_SECONDS = 30.0
+MAX_EMBEDDING_TIMEOUT_SECONDS = 120.0
+DEFAULT_EMBEDDING_BASE_URL = "http://localhost:11434/v1"
+DEFAULT_OPENSEARCH_TIMEOUT_SECONDS = 10.0
+MAX_OPENSEARCH_TIMEOUT_SECONDS = 120.0
 
 
 def _env(
@@ -92,6 +97,26 @@ class Settings(BaseModel):
     ner_url: str = ""
     ner_timeout_seconds: float = DEFAULT_NER_TIMEOUT_SECONDS
     processed_event_bus: str = ""
+    embedding_queue_url: str = ""
+    embedding_model: str = Field(
+        default="amazon.titan-embed-text-v2:0",
+        min_length=1,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]*$",
+    )
+    embedding_base_url: str = DEFAULT_EMBEDDING_BASE_URL
+    embedding_api_key: SecretStr | None = None
+    embedding_timeout_seconds: float = DEFAULT_EMBEDDING_TIMEOUT_SECONDS
+    embedding_cost_per_1k_tokens: float = Field(default=0.0, ge=0.0)
+    chunks_table: str = "rag-chunks"
+    index_writer_queue_url: str = ""
+    chunks_index_alias: str = "rag-chunks"
+    chunks_index_write_alias: str = "rag-chunks-write"
+    chunks_index_version: int = Field(default=1, ge=1)
+    index_template_path: str = ""
+    index_number_of_replicas: int | None = Field(default=None, ge=0)
+    index_old_version_retention_days: int = Field(default=7, ge=1)
+    opensearch_timeout_seconds: float = DEFAULT_OPENSEARCH_TIMEOUT_SECONDS
 
     otlp_endpoint: str | None = None
     otlp_protocol: Literal["grpc", "http"] = "grpc"
@@ -109,6 +134,15 @@ class Settings(BaseModel):
         keycloak_url = str(data.get("keycloak_url") or DEFAULT_KEYCLOAK_URL)
         realm = str(data.get("oidc_realm") or DEFAULT_OIDC_REALM)
         return {**data, "oidc_issuer": f"{keycloak_url.rstrip('/')}/realms/{realm}"}
+
+    @model_validator(mode="before")
+    @classmethod
+    def _derive_embedding_model(cls, data: Any) -> Any:
+        if not isinstance(data, Mapping) or data.get("embedding_model"):
+            return data
+        local = str(data.get("app_env") or "local") == "local"
+        model = "bge-m3" if local else "amazon.titan-embed-text-v2:0"
+        return {**data, "embedding_model": model}
 
     @field_validator("oidc_azp_allowlist", mode="before")
     @classmethod
@@ -151,6 +185,16 @@ class Settings(BaseModel):
     def _cap_ner_timeout(cls, value: float) -> float:
         return min(max(value, 0.1), MAX_NER_TIMEOUT_SECONDS)
 
+    @field_validator("embedding_timeout_seconds")
+    @classmethod
+    def _cap_embedding_timeout(cls, value: float) -> float:
+        return min(max(value, 0.1), MAX_EMBEDDING_TIMEOUT_SECONDS)
+
+    @field_validator("opensearch_timeout_seconds")
+    @classmethod
+    def _cap_opensearch_timeout(cls, value: float) -> float:
+        return min(max(value, 0.1), MAX_OPENSEARCH_TIMEOUT_SECONDS)
+
     @field_validator("otlp_protocol", mode="before")
     @classmethod
     def _normalise_protocol(cls, value: Any) -> Any:
@@ -173,6 +217,12 @@ class Settings(BaseModel):
         return self.oidc_token_url or (
             f"{self.oidc_issuer.rstrip('/')}/protocol/openid-connect/token"
         )
+
+    @property
+    def resolved_index_replicas(self) -> int:
+        if self.index_number_of_replicas is not None:
+            return self.index_number_of_replicas
+        return 2 if self.app_env == "prod" else 0
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:  # noqa: PLR0915
@@ -228,6 +278,21 @@ class Settings(BaseModel):
         put("ner_url", "NER_URL")
         put("ner_timeout_seconds", "NER_TIMEOUT_SECONDS")
         put("processed_event_bus", "PROCESSED_EVENT_BUS")
+        put("embedding_queue_url", "EMBEDDING_QUEUE_URL")
+        put("embedding_model", "EMBEDDING_MODEL")
+        put("embedding_base_url", "EMBEDDING_BASE_URL", "LLM_BASE_URL")
+        put("embedding_api_key", "EMBEDDING_API_KEY", "LLM_API_KEY")
+        put("embedding_timeout_seconds", "EMBEDDING_TIMEOUT_SECONDS")
+        put("embedding_cost_per_1k_tokens", "EMBEDDING_COST_PER_1K_TOKENS")
+        put("chunks_table", "CHUNKS_TABLE")
+        put("index_writer_queue_url", "INDEX_WRITER_QUEUE_URL")
+        put("chunks_index_alias", "CHUNKS_INDEX_ALIAS")
+        put("chunks_index_write_alias", "CHUNKS_INDEX_WRITE_ALIAS")
+        put("chunks_index_version", "CHUNKS_INDEX_VERSION")
+        put("index_template_path", "INDEX_TEMPLATE_PATH")
+        put("index_number_of_replicas", "INDEX_NUMBER_OF_REPLICAS")
+        put("index_old_version_retention_days", "INDEX_OLD_VERSION_RETENTION_DAYS")
+        put("opensearch_timeout_seconds", "OPENSEARCH_TIMEOUT_SECONDS")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
         put("otlp_insecure", "OTEL_EXPORTER_OTLP_INSECURE")
