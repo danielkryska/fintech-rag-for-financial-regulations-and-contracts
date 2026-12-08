@@ -301,9 +301,9 @@ data "aws_iam_policy_document" "index_writer" {
   }
 
   statement {
-    sid       = "SetIndexed"
+    sid       = "DocumentsTable"
     effect    = "Allow"
-    actions   = ["dynamodb:UpdateItem"]
+    actions   = ["dynamodb:GetItem", "dynamodb:UpdateItem"]
     resources = [local.documents_table_arn]
   }
 

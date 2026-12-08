@@ -56,6 +56,7 @@ def raw_item(record: DocumentRecord) -> dict[str, Any]:
         "currentStep": str(record.current_step) if record.current_step else None,
         "attempts": record.attempts,
         "startedAt": to_iso(record.started_at) if record.started_at else None,
+        "reindexPending": record.reindex_pending,
         "updatedAt": to_iso(record.updated_at),
         "archivedAt": to_iso(record.archived_at) if record.archived_at else None,
         "uploaderId": record.uploader_id,
@@ -95,6 +96,7 @@ class DocumentsRepository:
             attempts=int(row.get("attempts", 0)),
             started_at=(parse_iso(str(row["startedAt"])) if row.get("startedAt") else None),
             archived_at=(parse_iso(str(row["archivedAt"])) if row.get("archivedAt") else None),
+            reindex_pending=bool(row.get("reindexPending", False)),
         )
 
     async def put(self, record: DocumentRecord) -> None:
@@ -199,32 +201,88 @@ class DocumentsRepository:
             },
         )
 
-    async def mark_indexing(
+    async def update_and_mark_indexing(
         self,
         record: DocumentRecord,
         *,
-        at: datetime,
+        previous_acl_groups: tuple[str, ...],
+        previous_doc_class: str,
+        expected_version: int,
     ) -> bool:
         values = {
+            ":filename": self._serializer.serialize(record.filename),
+            ":docClass": self._serializer.serialize(record.doc_class),
+            ":aclGroups": self._serializer.serialize(list(record.acl_groups)),
             ":status": self._serializer.serialize(str(DocumentStatus.INDEXING)),
+            ":reindexPending": self._serializer.serialize(True),
+            ":updatedAt": self._serializer.serialize(to_iso(record.updated_at)),
+            ":gsi1sk": self._serializer.serialize(to_iso(record.updated_at)),
+            ":version": self._serializer.serialize(expected_version),
             ":indexed": self._serializer.serialize(str(DocumentStatus.INDEXED)),
             ":false": self._serializer.serialize(False),
-            ":version": self._serializer.serialize(record.version),
-            ":updatedAt": self._serializer.serialize(to_iso(at)),
-            ":gsi1sk": self._serializer.serialize(to_iso(at)),
+            ":prevAclGroups": self._serializer.serialize(list(previous_acl_groups)),
+            ":prevDocClass": self._serializer.serialize(previous_doc_class),
         }
         return await self._update(
             doc_id=record.doc_id,
             version=record.version,
-            update_expression=("SET #status = :status, #updatedAt = :updatedAt, GSI1SK = :gsi1sk"),
+            update_expression=(
+                "SET #filename = :filename, #docClass = :docClass, #aclGroups = :aclGroups, "
+                "#status = :status, #reindexPending = :reindexPending, "
+                "#updatedAt = :updatedAt, GSI1SK = :gsi1sk"
+            ),
             condition_expression=(
                 "attribute_exists(PK) AND #version = :version AND #status = :indexed "
+                "AND (attribute_not_exists(#archived) OR #archived = :false) "
+                "AND #aclGroups = :prevAclGroups AND #docClass = :prevDocClass"
+            ),
+            values=values,
+            names={
+                "#filename": "filename",
+                "#docClass": "docClass",
+                "#aclGroups": "aclGroups",
+                "#status": "status",
+                "#reindexPending": "reindexPending",
+                "#updatedAt": "updatedAt",
+                "#version": "version",
+                "#archived": "archived",
+            },
+        )
+
+    async def restore_indexed(
+        self,
+        record: DocumentRecord,
+        *,
+        previous_acl_groups: tuple[str, ...],
+        previous_doc_class: str,
+    ) -> bool:
+        values = {
+            ":indexed": self._serializer.serialize(str(DocumentStatus.INDEXED)),
+            ":indexing": self._serializer.serialize(str(DocumentStatus.INDEXING)),
+            ":true": self._serializer.serialize(True),
+            ":false": self._serializer.serialize(False),
+            ":version": self._serializer.serialize(record.version),
+            ":prevAclGroups": self._serializer.serialize(list(previous_acl_groups)),
+            ":prevDocClass": self._serializer.serialize(previous_doc_class),
+        }
+        return await self._update(
+            doc_id=record.doc_id,
+            version=record.version,
+            update_expression=(
+                "SET #status = :indexed, #reindexPending = :false, "
+                "#aclGroups = :prevAclGroups, #docClass = :prevDocClass"
+            ),
+            condition_expression=(
+                "attribute_exists(PK) AND #version = :version AND #status = :indexing "
+                "AND #reindexPending = :true "
                 "AND (attribute_not_exists(#archived) OR #archived = :false)"
             ),
             values=values,
             names={
                 "#status": "status",
-                "#updatedAt": "updatedAt",
+                "#reindexPending": "reindexPending",
+                "#aclGroups": "aclGroups",
+                "#docClass": "docClass",
                 "#version": "version",
                 "#archived": "archived",
             },

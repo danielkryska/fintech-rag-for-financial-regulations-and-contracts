@@ -222,6 +222,11 @@ def _validate_document(job: IndexWriteJob, metadata: DocumentMetadata) -> None:
             ErrorCode.VALIDATION_FAILED,
             "the document record does not match the job",
         )
+    if metadata.archived:
+        raise PermanentError(
+            ErrorCode.CONFLICT,
+            "the document was archived before its entries were written",
+        )
 
 
 def _select_chunks(job: IndexWriteJob, document: ChunkDocument) -> list[ChunkEntry]:

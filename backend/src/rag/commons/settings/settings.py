@@ -91,7 +91,6 @@ class Settings(BaseModel):
     pii_queue_url: str = ""
     temp_reg_queue_url: str = ""
     orchestrator_queue_url: str = ""
-    indexing_queue_url: str = ""
     temp_meta_ttl_days: int = DEFAULT_TEMP_META_TTL_DAYS
     pii_map_table: str = "rag-pii-map"
     pii_key_alias: str = "alias/rag-pii-map"
@@ -144,26 +143,6 @@ class Settings(BaseModel):
         local = str(data.get("app_env") or "local") == "local"
         model = "bge-m3" if local else "amazon.titan-embed-text-v2:0"
         return {**data, "embedding_model": model}
-
-    @model_validator(mode="before")
-    @classmethod
-    def _derive_local_file_service_infra(cls, data: Any) -> Any:
-        # The local query module does not pass the processed bucket or the
-        # indexing queue to the file service; derive both from the names it does
-        # pass so the ACL re-index works before the deployed wiring exists.
-        if not isinstance(data, Mapping) or str(data.get("app_env") or "local") != "local":
-            return data
-        updates: dict[str, Any] = {}
-        raw_bucket = str(data.get("raw_docs_bucket") or "")
-        if not data.get("processed_bucket") and "-raw-docs-" in raw_bucket:
-            updates["processed_bucket"] = raw_bucket.replace("-raw-docs-", "-processed-", 1)
-        orchestrator = str(data.get("orchestrator_queue_url") or "")
-        if not data.get("indexing_queue_url") and "orchestrator" in orchestrator:
-            base, _, name = orchestrator.rpartition("/")
-            if base:
-                queue = name.removesuffix(".fifo").replace("orchestrator", "indexing")
-                updates["indexing_queue_url"] = f"{base}/{queue}"
-        return {**data, **updates}
 
     @field_validator("oidc_azp_allowlist", mode="before")
     @classmethod
@@ -293,7 +272,6 @@ class Settings(BaseModel):
         put("pii_queue_url", "PII_QUEUE_URL")
         put("temp_reg_queue_url", "TEMP_REG_QUEUE_URL")
         put("orchestrator_queue_url", "ORCHESTRATOR_QUEUE_URL")
-        put("indexing_queue_url", "INDEXING_QUEUE_URL")
         put("temp_meta_ttl_days", "TEMP_META_TTL_DAYS")
         put("pii_map_table", "PII_MAP_TABLE")
         put("pii_key_alias", "PII_KEY_ALIAS")

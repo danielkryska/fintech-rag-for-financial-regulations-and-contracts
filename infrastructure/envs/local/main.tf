@@ -132,6 +132,8 @@ module "query" {
   audit_bucket                 = module.shared.audit_bucket_name
   audit_bucket_arn             = module.shared.audit_bucket_arn
   access_logs_bucket           = module.shared.access_logs_bucket_name
+  processed_bucket             = module.ingestion.processed_bucket_name
+  processed_bucket_arn         = module.ingestion.processed_bucket_arn
   vpc_id                       = local.network.vpc_id
   endpoint_security_group_id   = local.network.endpoint_security_group_id
   lambda_subnet_ids            = local.network.app_subnet_ids

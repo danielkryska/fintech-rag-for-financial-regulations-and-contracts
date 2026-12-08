@@ -66,7 +66,8 @@ class IndexingDocumentsRepository:
         return await self._update(
             document,
             update_expression=(
-                "SET #status = :indexing, #updatedAt = :updatedAt, GSI1SK = :updatedAt"
+                "SET #status = :indexing, #reindexPending = :false, "
+                "#updatedAt = :updatedAt, GSI1SK = :updatedAt"
             ),
             condition=(
                 "attribute_exists(PK) AND #version = :version "
@@ -85,7 +86,8 @@ class IndexingDocumentsRepository:
         return await self._update(
             document,
             update_expression=(
-                "SET #status = :indexed, #updatedAt = :updatedAt, GSI1SK = :updatedAt"
+                "SET #status = :indexed, #reindexPending = :false, "
+                "#updatedAt = :updatedAt, GSI1SK = :updatedAt"
             ),
             condition=(
                 "attribute_exists(PK) AND #version = :version "
@@ -112,6 +114,7 @@ class IndexingDocumentsRepository:
         payload = {**values, ":version": self._serializer.serialize(document.version)}
         names = {
             "#status": "status",
+            "#reindexPending": "reindexPending",
             "#updatedAt": "updatedAt",
             "#archived": "archived",
             "#version": "version",

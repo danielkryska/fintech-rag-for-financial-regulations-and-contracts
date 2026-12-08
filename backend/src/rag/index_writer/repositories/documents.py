@@ -64,6 +64,7 @@ class IndexingDocumentsRepository:
     async def mark_indexed(self, doc_id: str, version: int, *, at: datetime) -> bool:
         names = {
             "#status": "status",
+            "#reindexPending": "reindexPending",
             "#updatedAt": "updatedAt",
             "#archived": "archived",
             "#version": "version",
@@ -84,7 +85,8 @@ class IndexingDocumentsRepository:
                         TABLE_SK: self._serializer.serialize(_sk(version)),
                     },
                     UpdateExpression=(
-                        "SET #status = :indexed, #updatedAt = :updatedAt, GSI1SK = :updatedAt"
+                        "SET #status = :indexed, #reindexPending = :false, "
+                        "#updatedAt = :updatedAt, GSI1SK = :updatedAt"
                     ),
                     ConditionExpression=(
                         "attribute_exists(PK) AND #version = :version "

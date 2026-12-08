@@ -9,7 +9,13 @@ from typing import Any
 from rag.commons.auth import Entitlements
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.uow import UnitOfWork
-from rag.contracts.dtos import DocumentStatus, FileStatus, Manifest, ProcessingStep
+from rag.contracts.dtos import (
+    DocumentStatus,
+    FileProcessedEvent,
+    FileStatus,
+    Manifest,
+    ProcessingStep,
+)
 from rag.file_service.models import DocumentRecord, ProcessingRecord, RawObjectInfo
 from rag.file_service.repositories.directory import DirectoryRepository, DirectoryUser
 from rag.file_service.repositories.documents import DocumentsRepository
@@ -91,9 +97,11 @@ class FakeDocuments(DocumentsRepository):
         self.quarantined: list[tuple[str, str]] = []
         self.archived: list[str] = []
         self.indexing: list[str] = []
+        self.restored: list[str] = []
         self.resets: list[tuple[str, DocumentStatus, ProcessingStep]] = []
         self.conditional_fails = False
         self.mark_indexing_fails = False
+        self.restore_fails = False
         self.raise_on_get: Exception | None = None
 
     async def put(self, record: DocumentRecord) -> None:
@@ -123,7 +131,14 @@ class FakeDocuments(DocumentsRepository):
         self.records[record.doc_id] = record
         return True
 
-    async def mark_indexing(self, record: DocumentRecord, *, at: datetime) -> bool:
+    async def update_and_mark_indexing(
+        self,
+        record: DocumentRecord,
+        *,
+        previous_acl_groups: tuple[str, ...],
+        previous_doc_class: str,
+        expected_version: int,
+    ) -> bool:
         self.indexing.append(record.doc_id)
         current = self.records.get(record.doc_id, record)
         if (
@@ -131,12 +146,36 @@ class FakeDocuments(DocumentsRepository):
             or self.mark_indexing_fails
             or current.archived
             or current.status is not DocumentStatus.INDEXED
+            or current.version != expected_version
+            or current.acl_groups != previous_acl_groups
+            or current.doc_class != previous_doc_class
+        ):
+            return False
+        self.records[record.doc_id] = record
+        return True
+
+    async def restore_indexed(
+        self,
+        record: DocumentRecord,
+        *,
+        previous_acl_groups: tuple[str, ...],
+        previous_doc_class: str,
+    ) -> bool:
+        self.restored.append(record.doc_id)
+        current = self.records.get(record.doc_id, record)
+        if (
+            self.conditional_fails
+            or self.restore_fails
+            or current.status is not DocumentStatus.INDEXING
+            or not current.reindex_pending
         ):
             return False
         self.records[record.doc_id] = replace(
             current,
-            status=DocumentStatus.INDEXING,
-            updated_at=at,
+            status=DocumentStatus.INDEXED,
+            reindex_pending=False,
+            acl_groups=previous_acl_groups,
+            doc_class=previous_doc_class,
         )
         return True
 
@@ -419,6 +458,17 @@ class FakeQueue:
 
     async def send(self, message: Any) -> None:
         self.messages.append(message)
+
+
+class FakeEvents:
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.published: list[FileProcessedEvent] = []
+
+    async def publish(self, event: FileProcessedEvent) -> None:
+        if self.error is not None:
+            raise self.error
+        self.published.append(event)
 
 
 class FakeMonotonic:

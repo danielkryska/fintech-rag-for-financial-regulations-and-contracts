@@ -6,6 +6,7 @@ import pytest
 from fakes import (
     NOW,
     FakeDocuments,
+    FakeEvents,
     FakeFileIndex,
     FakeProcessedManifest,
     FixedDateTime,
@@ -15,7 +16,7 @@ from fakes import (
     make_record,
 )
 
-from rag.commons.errors import ErrorCode, PermanentError
+from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.contracts.dtos import (
     DocumentSearchQuery,
     DocumentStatus,
@@ -23,16 +24,16 @@ from rag.contracts.dtos import (
     FileProcessedEvent,
 )
 from rag.file_service.business.documents import DocumentService
-from rag.file_service.repositories.queue import INDEXING_QUEUE
 
 MANIFEST_KEY = "processed/acme/doc-1/v1/manifest.json"
 
 
-def _service(records, index=None, processed=None):
+def _service(records, index=None, processed=None, events=None):
     return DocumentService(
         FakeDocuments(records),
         index or FakeFileIndex(),
         processed=processed,
+        events=events,
         clock=FixedDateTime(NOW),
     )
 
@@ -43,13 +44,14 @@ def _indexed(**overrides):
     return make_record(**values)
 
 
-def _reindex_update(record, request, processed, *, entitlements=None):
+def _reindex_update(record, request, processed, *, entitlements=None, events=None):
     documents = FakeDocuments([record])
     unit_of_work = RecordingUnitOfWork()
     service = DocumentService(
         documents,
         FakeFileIndex(),
         processed=processed,
+        events=events,
         clock=FixedDateTime(NOW),
     )
     updated = asyncio.run(
@@ -223,61 +225,72 @@ def test_update_conflict_is_reported() -> None:
     assert caught.value.code == ErrorCode.CONFLICT
 
 
-def test_an_acl_change_reindexes_an_indexed_document() -> None:
+def test_an_acl_change_reindexes_with_one_conditional_write_and_one_event() -> None:
     record = _indexed()
     processed = FakeProcessedManifest({MANIFEST_KEY: make_manifest(chunkCount=3)})
+    events = FakeEvents()
 
     documents, unit_of_work, updated = _reindex_update(
-        record, {"aclGroups": ["/acme/zurich"]}, processed
+        record, {"aclGroups": ["/acme/zurich"]}, processed, events=events
     )
 
     assert documents.indexing == ["doc-1"]
+    assert documents.update_calls == []
     assert updated.aclGroups == ["/acme/zurich"]
     assert updated.status == DocumentStatus.INDEXING
-    assert len(unit_of_work.outgoing_messages) == 1
-    message = unit_of_work.outgoing_messages[0]
-    assert message.queue == INDEXING_QUEUE
-    assert isinstance(message.body, FileProcessedEvent)
-    assert message.body.docId == "doc-1"
-    assert message.body.version == 1
-    assert message.body.tenant == "acme"
-    assert message.body.manifestKey == MANIFEST_KEY
-    assert message.body.chunkCount == 3
-    assert message.body.processedAt == "2026-12-02T10:00:00Z"
+    assert len(events.published) == 1
+    event = events.published[0]
+    assert isinstance(event, FileProcessedEvent)
+    assert event.docId == "doc-1"
+    assert event.version == 1
+    assert event.tenant == "acme"
+    assert event.manifestKey == MANIFEST_KEY
+    assert event.chunkCount == 3
+    assert event.processedAt == "2026-12-02T10:00:00Z"
+    assert unit_of_work.outgoing_messages == ()
     assert unit_of_work.audit_entries[0].counts == {"updated": 1, "reindexed": 1}
 
 
 def test_a_class_change_reindexes_an_indexed_document() -> None:
+    events = FakeEvents()
     documents, unit_of_work, updated = _reindex_update(
         _indexed(),
         {"docClass": "client"},
         FakeProcessedManifest({MANIFEST_KEY: make_manifest()}),
+        events=events,
     )
 
     assert documents.indexing == ["doc-1"]
     assert updated.docClass == "client"
-    assert len(unit_of_work.outgoing_messages) == 1
+    assert len(events.published) == 1
+    assert unit_of_work.outgoing_messages == ()
 
 
 def test_a_filename_only_change_does_not_reindex() -> None:
+    events = FakeEvents()
     documents, unit_of_work, _ = _reindex_update(
         _indexed(),
         {"filename": "renamed.pdf"},
         FakeProcessedManifest({MANIFEST_KEY: make_manifest()}),
+        events=events,
     )
 
     assert documents.indexing == []
+    assert events.published == []
     assert unit_of_work.outgoing_messages == ()
 
 
 def test_the_same_acl_value_does_not_reindex() -> None:
+    events = FakeEvents()
     documents, unit_of_work, _ = _reindex_update(
         _indexed(),
         {"aclGroups": ["/acme/geneva"]},
         FakeProcessedManifest({MANIFEST_KEY: make_manifest()}),
+        events=events,
     )
 
     assert documents.indexing == []
+    assert events.published == []
     assert unit_of_work.outgoing_messages == ()
 
 
@@ -290,43 +303,160 @@ def test_the_same_acl_value_does_not_reindex() -> None:
     ],
 )
 def test_an_unindexed_or_archived_document_is_not_reindexed(record) -> None:
+    events = FakeEvents()
     documents, unit_of_work, _ = _reindex_update(
         record,
         {"aclGroups": ["/acme/zurich"]},
         FakeProcessedManifest({MANIFEST_KEY: make_manifest()}),
+        events=events,
     )
 
     assert documents.indexing == []
+    assert events.published == []
     assert unit_of_work.outgoing_messages == ()
 
 
-def test_a_losing_indexing_guard_does_not_send_the_event() -> None:
+def test_a_losing_lost_update_guard_is_a_conflict_and_sends_no_event() -> None:
     record = _indexed()
     documents = FakeDocuments([record])
     documents.mark_indexing_fails = True
-    unit_of_work = RecordingUnitOfWork()
+    events = FakeEvents()
 
-    asyncio.run(
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(
+            DocumentService(
+                documents,
+                FakeFileIndex(),
+                processed=FakeProcessedManifest({MANIFEST_KEY: make_manifest()}),
+                events=events,
+                clock=FixedDateTime(NOW),
+            ).update(
+                record.doc_id,
+                DocumentUpdateRequest.model_validate({"aclGroups": ["/acme/zurich"]}),
+                make_entitlements(groups=frozenset({"/acme/geneva", "/acme/zurich"})),
+                RecordingUnitOfWork(),
+            )
+        )
+
+    assert caught.value.code is ErrorCode.CONFLICT
+    assert documents.indexing == ["doc-1"]
+    assert events.published == []
+
+
+def test_a_publish_failure_compensates_the_conditional_write() -> None:
+    record = _indexed()
+    processed = FakeProcessedManifest({MANIFEST_KEY: make_manifest()})
+    error = TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "events down")
+    events = FakeEvents(error=error)
+    documents = FakeDocuments([record])
+    index = FakeFileIndex()
+
+    with pytest.raises(TransientError) as caught:
+        asyncio.run(
+            DocumentService(
+                documents,
+                index,
+                processed=processed,
+                events=events,
+                clock=FixedDateTime(NOW),
+            ).update(
+                record.doc_id,
+                DocumentUpdateRequest.model_validate({"aclGroups": ["/acme/zurich"]}),
+                make_entitlements(groups=frozenset({"/acme/geneva", "/acme/zurich"})),
+                RecordingUnitOfWork(),
+            )
+        )
+
+    assert caught.value is error
+    assert documents.restored == ["doc-1"]
+    restored = documents.records["doc-1"]
+    assert restored.status is DocumentStatus.INDEXED
+    assert restored.reindex_pending is False
+    assert restored.acl_groups == ("/acme/geneva",)
+    assert restored.doc_class == "regulated"
+    assert index.indexed[-1].status is DocumentStatus.INDEXED
+
+
+def test_a_failed_compensation_leaves_the_pending_flag() -> None:
+    record = _indexed()
+    documents = FakeDocuments([record])
+    documents.restore_fails = True
+    events = FakeEvents(error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "events down"))
+
+    with pytest.raises(TransientError):
+        asyncio.run(
+            DocumentService(
+                documents,
+                FakeFileIndex(),
+                processed=FakeProcessedManifest({MANIFEST_KEY: make_manifest()}),
+                events=events,
+                clock=FixedDateTime(NOW),
+            ).update(
+                record.doc_id,
+                DocumentUpdateRequest.model_validate({"aclGroups": ["/acme/zurich"]}),
+                make_entitlements(groups=frozenset({"/acme/geneva", "/acme/zurich"})),
+                RecordingUnitOfWork(),
+            )
+        )
+
+    pending = documents.records["doc-1"]
+    assert pending.status is DocumentStatus.INDEXING
+    assert pending.reindex_pending is True
+
+
+def test_a_pending_retry_republishes_without_another_write() -> None:
+    record = _indexed(
+        acl_groups=("/acme/zurich",),
+        doc_class="regulated",
+        status=DocumentStatus.INDEXING,
+        reindex_pending=True,
+    )
+    processed = FakeProcessedManifest({MANIFEST_KEY: make_manifest(chunkCount=4)})
+    events = FakeEvents()
+    documents = FakeDocuments([record])
+
+    updated = asyncio.run(
         DocumentService(
             documents,
             FakeFileIndex(),
-            processed=FakeProcessedManifest({MANIFEST_KEY: make_manifest()}),
+            processed=processed,
+            events=events,
             clock=FixedDateTime(NOW),
         ).update(
             record.doc_id,
             DocumentUpdateRequest.model_validate({"aclGroups": ["/acme/zurich"]}),
             make_entitlements(groups=frozenset({"/acme/geneva", "/acme/zurich"})),
-            unit_of_work,
+            RecordingUnitOfWork(),
         )
     )
 
-    assert documents.indexing == ["doc-1"]
-    assert unit_of_work.outgoing_messages == ()
+    assert documents.indexing == []
+    assert documents.update_calls == []
+    assert updated.status == DocumentStatus.INDEXING
+    assert len(events.published) == 1
+    assert events.published[0].manifestKey == MANIFEST_KEY
+    assert events.published[0].chunkCount == 4
 
 
 def test_a_reindex_without_the_processed_store_is_a_configuration_error() -> None:
     with pytest.raises(PermanentError) as caught:
-        _reindex_update(_indexed(), {"aclGroups": ["/acme/zurich"]}, None)
+        _reindex_update(
+            _indexed(),
+            {"aclGroups": ["/acme/zurich"]},
+            None,
+            events=FakeEvents(),
+        )
+
+    assert caught.value.code == ErrorCode.CONFIGURATION
+
+
+def test_a_reindex_without_the_event_bus_is_a_configuration_error() -> None:
+    with pytest.raises(PermanentError) as caught:
+        _reindex_update(
+            _indexed(),
+            {"aclGroups": ["/acme/zurich"]},
+            FakeProcessedManifest({MANIFEST_KEY: make_manifest()}),
+        )
 
     assert caught.value.code == ErrorCode.CONFIGURATION
 
@@ -341,6 +471,7 @@ def test_a_manifest_for_another_version_is_rejected_before_the_write() -> None:
                 documents,
                 FakeFileIndex(),
                 processed=processed,
+                events=FakeEvents(),
                 clock=FixedDateTime(NOW),
             ).update(
                 "doc-1",

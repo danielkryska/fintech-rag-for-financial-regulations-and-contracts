@@ -410,6 +410,7 @@ def test_mark_indexed_uses_the_indexing_lifecycle_guard() -> None:
     assert "#version = :version" in condition
     assert "#archived = :false" in condition
     assert kwargs["UpdateExpression"].startswith("SET #status = :indexed")
+    assert "#reindexPending = :false" in kwargs["UpdateExpression"]
     assert kwargs["ExpressionAttributeValues"][":indexing"] == {"S": "INDEXING"}
 
 

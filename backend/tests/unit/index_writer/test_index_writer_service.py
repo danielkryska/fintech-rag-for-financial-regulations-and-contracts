@@ -398,6 +398,29 @@ def test_a_missing_document_record_is_permanent() -> None:
     assert documents.calls == []
 
 
+def test_an_archived_document_is_rejected_before_any_write() -> None:
+    store = FakeChunkStore()
+    index = FakeOpenSearch()
+    documents = FakeDocuments(
+        metadata=DocumentMetadata(
+            doc_id=DOC_ID,
+            version=VERSION,
+            tenant=TENANT,
+            acl_groups=("/acme/geneva",),
+            doc_class="regulated",
+            archived=True,
+        )
+    )
+
+    with pytest.raises(PermanentError) as caught:
+        _run(_service(chunk_store=store, opensearch=index, documents=documents))
+
+    assert caught.value.code is ErrorCode.CONFLICT
+    assert store.items == []
+    assert index.bulk_calls == []
+    assert documents.calls == []
+
+
 def test_a_transient_failure_does_not_count_a_failed_document(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

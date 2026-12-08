@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import os
 import re
 import time
 from datetime import UTC, datetime
@@ -21,19 +22,11 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from local_stack import Stack
+from local_stack import Stack, load_env_file
 
-from rag.commons.auth import Entitlements
-from rag.commons.errors import AppError
-from rag.contracts.dtos import DocumentStatus, DocumentUpdateRequest
+from rag.contracts.dtos import DocumentStatus
 from rag.embedding_worker.repositories.model_adapter import OllamaBgeM3Adapter
-from rag.file_service.business.documents import DocumentService
-from rag.file_service.repositories.audit import AuditRepository
 from rag.file_service.repositories.documents import DocumentsRepository
-from rag.file_service.repositories.file_index import FileIndexRepository
-from rag.file_service.repositories.processed import ProcessedManifestRepository
-from rag.file_service.repositories.queue import INDEXING_QUEUE, RoutingQueueRepository
-from rag.file_service.uow import FileServiceUnitOfWork
 
 pytestmark = pytest.mark.integration
 
@@ -386,57 +379,108 @@ def test_reingesting_the_same_bytes_uses_the_embedding_cache(stack: Stack) -> No
             _archive(stack, doc_id)
 
 
-def _indexing_queue_url(stack: Stack) -> str:
-    async def run() -> str:
-        async with stack.aws.client("sqs") as client:
-            response = await client.list_queues()
-        for url in response.get("QueueUrls", []):
-            if url.endswith("/rag-indexing-local"):
-                return url
-        raise AssertionError("the rag-indexing-local queue is missing")
-
-    return asyncio.run(run())
-
-
-def _patch_acl_via_service(stack: Stack, doc_id: str, acl_groups: list[str]) -> None:
-    # The local realm's only records-admin is Geneva-only, so the service is
-    # called with an admin entitled to both groups; the HTTP and entitlement
-    # layers are covered by the files API integration test.
-    settings = stack.settings.model_copy(update={"indexing_queue_url": _indexing_queue_url(stack)})
-    service = DocumentService(
-        DocumentsRepository(stack.aws, settings.documents_table),
-        FileIndexRepository(settings),
-        processed=ProcessedManifestRepository(stack.aws, settings.processed_bucket),
+def _keycloak_admin_token(stack: Stack) -> str:
+    env = load_env_file()
+    username = os.environ.get("KEYCLOAK_ADMIN") or env.get("KEYCLOAK_ADMIN")
+    password = os.environ.get("KEYCLOAK_ADMIN_PASSWORD") or env.get("KEYCLOAK_ADMIN_PASSWORD")
+    if not username or not password:
+        raise AssertionError("Keycloak admin credentials are not configured")
+    response = httpx.post(
+        f"{stack.keycloak_url}/realms/master/protocol/openid-connect/token",
+        data={
+            "grant_type": "password",
+            "client_id": "admin-cli",
+            "username": username,
+            "password": password,
+        },
+        timeout=30.0,
     )
-    unit_of_work = FileServiceUnitOfWork(
-        AuditRepository(stack.aws, settings.audit_bucket),
-        RoutingQueueRepository(stack.aws, {INDEXING_QUEUE: settings.indexing_queue_url}),
-    )
-    entitlements = Entitlements(
-        user_id="rita",
-        tenant=TENANT,
-        roles=frozenset({"user", "records-admin"}),
-        groups=frozenset({GENEVA, ZURICH}),
-    )
+    response.raise_for_status()
+    token = response.json().get("access_token")
+    assert isinstance(token, str) and token
+    return token
 
-    async def run() -> None:
-        await service.update(
-            doc_id,
-            DocumentUpdateRequest.model_validate({"aclGroups": acl_groups}),
-            entitlements,
-            unit_of_work,
+
+def _admin_get(stack: Stack, token: str, path: str, **params: str) -> Any:
+    response = httpx.get(
+        f"{stack.keycloak_url}/admin/realms/{stack.realm}{path}",
+        headers={"Authorization": f"Bearer {token}"},
+        params=params,
+        timeout=30.0,
+    )
+    response.raise_for_status()
+    return response.json()
+
+
+def _find_group_id(stack: Stack, token: str, path: str) -> str | None:
+    return _search_groups(stack, token, _admin_get(stack, token, "/groups"), path)
+
+
+def _search_groups(
+    stack: Stack,
+    token: str,
+    groups: list[dict[str, Any]],
+    path: str,
+) -> str | None:
+    for group in groups:
+        if group.get("path") == path:
+            return str(group["id"])
+        if int(group.get("subGroupCount") or 0) > 0:
+            children = _admin_get(stack, token, f"/groups/{group['id']}/children")
+            found = _search_groups(stack, token, children, path)
+            if found is not None:
+                return found
+    return None
+
+
+def _set_zurich_membership(stack: Stack, *, add: bool) -> None:
+    token = _keycloak_admin_token(stack)
+    user = _admin_get(stack, token, "/users", username="rita", exact="true")
+    assert user, "the rita directory user is missing"
+    group = _find_group_id(stack, token, ZURICH)
+    assert group is not None, "the Zurich group is missing"
+    url = f"{stack.keycloak_url}/admin/realms/{stack.realm}/users/{user[0]['id']}/groups/{group}"
+    response = httpx.request(
+        "PUT" if add else "DELETE",
+        url,
+        headers={"Authorization": f"Bearer {token}"},
+        timeout=30.0,
+    )
+    response.raise_for_status()
+
+
+def _patch_acl_until_accepted(
+    stack: Stack,
+    doc_id: str,
+    acl_groups: list[str],
+    *,
+    timeout: float = 70.0,
+) -> httpx.Response:
+    # The file service caches directory entitlements for 60 seconds, so a group
+    # added through the admin API can take one cache lifetime to reach the API.
+    deadline = time.monotonic() + timeout
+    last: httpx.Response | None = None
+    while time.monotonic() < deadline:
+        last = stack.request(
+            "PATCH",
+            f"/documents/{doc_id}",
+            user="rita",
+            json={"aclGroups": acl_groups},
         )
-        await unit_of_work.commit()
-
-    try:
-        asyncio.run(run())
-    except AppError as exc:
-        raise AssertionError(f"the ACL update failed with {exc.code}") from exc
+        if last.status_code == 200:
+            return last
+        if last.status_code != 403:
+            break
+        time.sleep(2.0)
+    raise AssertionError(
+        f"the ACL PATCH was not accepted; status={None if last is None else last.status_code}"
+    )
 
 
 def test_an_acl_change_reindexes_an_indexed_document(stack: Stack) -> None:
     marker = uuid4().hex[:12]
     doc_id: str | None = None
+    _set_zurich_membership(stack, add=True)
     try:
         doc_id, version = _upload(stack, f"c4-reindex-{marker}.pdf")
         stack.wait_for_indexed(doc_id, version, timeout=INDEXED_TIMEOUT_SECONDS)
@@ -447,10 +491,12 @@ def test_an_acl_change_reindexes_an_indexed_document(stack: Stack) -> None:
         assert _bm25_hits(stack, phrase, (GENEVA,), doc_id=doc_id)[0] == expected_chunk_id
         assert _knn_hits(stack, vector, (GENEVA,), doc_id=doc_id)[0] == expected_chunk_id
 
-        _patch_acl_via_service(stack, doc_id, [ZURICH])
+        patched = _patch_acl_until_accepted(stack, doc_id, [ZURICH])
+        assert patched.json()["aclGroups"] == [ZURICH]
         document = stack.wait_for_indexed(doc_id, version, timeout=INDEXED_TIMEOUT_SECONDS)
         assert document["aclGroups"] == [ZURICH]
         assert document["status"] == DocumentStatus.INDEXED.value
+        assert document.get("reindexPending") is False
 
         refreshed, _ = _split(stack.chunk_items(doc_id, version))
         assert refreshed
@@ -464,3 +510,4 @@ def test_an_acl_change_reindexes_an_indexed_document(stack: Stack) -> None:
     finally:
         if doc_id is not None:
             _force_archive(stack, doc_id)
+        _set_zurich_membership(stack, add=False)

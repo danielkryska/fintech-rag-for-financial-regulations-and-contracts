@@ -7,7 +7,7 @@ from opentelemetry import metrics
 _METER = metrics.get_meter("rag.index_writer")
 _WRITE_FAILURES = _METER.create_counter(
     "index_writer.write.failures",
-    description="Index writer failures",
+    description="Index writer attempt failures; the queue DLQ alarm is the terminal signal",
 )
 _ENTRIES = _METER.create_counter(
     "index_writer.entries",

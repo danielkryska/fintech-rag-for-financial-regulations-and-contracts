@@ -30,6 +30,7 @@ class DocumentRecord:
     attempts: int = 0
     started_at: datetime | None = None
     archived_at: datetime | None = None
+    reindex_pending: bool = False
 
 
 @dataclass(frozen=True, slots=True)
