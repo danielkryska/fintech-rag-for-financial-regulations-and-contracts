@@ -474,6 +474,31 @@ def test_a_permission_change_while_indexing_without_pending_is_a_conflict(
     assert events.published == []
 
 
+def test_a_filename_change_while_indexing_still_updates_metadata() -> None:
+    documents = FakeDocuments([make_record(status=DocumentStatus.INDEXING)])
+    index = FakeFileIndex()
+    events = FakeEvents()
+
+    updated = asyncio.run(
+        DocumentService(
+            documents,
+            index,
+            events=events,
+            clock=FixedDateTime(NOW),
+        ).update(
+            "doc-1",
+            DocumentUpdateRequest.model_validate({"filename": "renamed.pdf"}),
+            make_entitlements(),
+            RecordingUnitOfWork(),
+        )
+    )
+
+    assert updated.filename == "renamed.pdf"
+    assert len(documents.update_calls) == 1
+    assert documents.indexing == []
+    assert events.published == []
+
+
 @pytest.mark.parametrize(
     ("record_overrides", "request_body"),
     [
