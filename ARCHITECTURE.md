@@ -152,8 +152,16 @@ backend/
       main.py  app.py  routes/  business/  repositories/
     authorizer/              # one slice per route family; same three layers
       main.py  service.py  repositories/
-    # further slices (ingestion, indexing, query, answer, evaluation) land by chunk
-    # with the same slice + layer shape; commons/ and contracts/ are shared
+    orchestrator/            # event-driven processing orchestrator (C2)
+    pdf_worker/              # extraction, sections, chunking (C2)
+    pii_worker/              # rule + NER redaction, entity registry (C3)
+    temp_reg_worker/         # promotion to the processed store (C2/C3)
+    indexing_coordinator/    # manifest pointer -> EmbedJob fan-out (C4)
+    embedding_worker/        # cache-first embeddings, IndexWriteJob hand-off (C4)
+    index_writer/            # chunk items, hybrid index, aliases, rebuild (C4)
+    workers/index_writer/data/index_template.json  # the index mapping source
+    # further slices (query, answer, evaluation) land by chunk with the same
+    # slice + layer shape; commons/ and contracts/ are shared
   scripts/   build_golden_set.py  train_risk_classifier.py  export_onnx_models.py  publish_models.py  seed_glossary.py  seed_golden_set.py
   tests/
     unit/<worker>/  contract/  integration/

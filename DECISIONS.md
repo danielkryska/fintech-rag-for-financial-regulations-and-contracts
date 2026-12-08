@@ -244,6 +244,14 @@ Orchestrator audit key variants
 ADR-0016's single key template for every audit writer, written with `If-None-Match: *`
 The orchestrator's quarantine entry uses the deterministic key `audit/<tenant>/quarantine/<docId>-v<version>.json` with `If-None-Match: *`, and progress entries use a timestamped key `audit/<tenant>/<stage>/<timestamp>-<docId>[-v<version>].json`
 Same append-only contract as ADR-0016; the deterministic quarantine key stops a redelivered quarantine from duplicating the entry, while the timestamped progress key keeps successive progress records distinct
+Permission change on an indexed document
+The Level 2 drawing writes ACL/class with the index entry and shows no reindex path for a metadata edit
+The file service reindexes: one conditional write to `INDEXING` with a pending flag, a `FileProcessed` event on the default bus, the coordinator re-plans the same batches, and the index writer reads the current ACL/class from `rag-documents` while the WORM manifest supplies the content hashes
+The WORM manifest is immutable; the document record is the live permission source (ADR-0011), and the cache makes the reindex free of model calls
+OpenSearch request signing
+SECURITY.md records fine-grained access control with IAM role mapping on the managed domain
+The local profile runs the OpenSearch container with the security plugin disabled (A16) and the clients send unsigned HTTP; the target clients add SigV4 signing at the first AWS deployment
+ADR-0023 local profile; the deferred item is recorded in `docs/v1-scope.md`
 
 ## Open alignment (A1)
 
