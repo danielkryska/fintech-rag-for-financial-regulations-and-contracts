@@ -137,6 +137,7 @@ class FakeDocuments(DocumentsRepository):
         *,
         previous_acl_groups: tuple[str, ...],
         previous_doc_class: str,
+        previous_updated_at: datetime,
         expected_version: int,
     ) -> bool:
         self.indexing.append(record.doc_id)
@@ -149,6 +150,7 @@ class FakeDocuments(DocumentsRepository):
             or current.version != expected_version
             or current.acl_groups != previous_acl_groups
             or current.doc_class != previous_doc_class
+            or current.updated_at != previous_updated_at
         ):
             return False
         self.records[record.doc_id] = record

@@ -207,6 +207,7 @@ class DocumentsRepository:
         *,
         previous_acl_groups: tuple[str, ...],
         previous_doc_class: str,
+        previous_updated_at: datetime,
         expected_version: int,
     ) -> bool:
         values = {
@@ -222,6 +223,7 @@ class DocumentsRepository:
             ":false": self._serializer.serialize(False),
             ":prevAclGroups": self._serializer.serialize(list(previous_acl_groups)),
             ":prevDocClass": self._serializer.serialize(previous_doc_class),
+            ":prevUpdatedAt": self._serializer.serialize(to_iso(previous_updated_at)),
         }
         return await self._update(
             doc_id=record.doc_id,
@@ -234,7 +236,8 @@ class DocumentsRepository:
             condition_expression=(
                 "attribute_exists(PK) AND #version = :version AND #status = :indexed "
                 "AND (attribute_not_exists(#archived) OR #archived = :false) "
-                "AND #aclGroups = :prevAclGroups AND #docClass = :prevDocClass"
+                "AND #aclGroups = :prevAclGroups AND #docClass = :prevDocClass "
+                "AND #updatedAt = :prevUpdatedAt"
             ),
             values=values,
             names={

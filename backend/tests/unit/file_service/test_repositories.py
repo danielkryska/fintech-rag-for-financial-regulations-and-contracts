@@ -191,6 +191,7 @@ def test_update_and_mark_indexing_is_one_conditional_write() -> None:
             record,
             previous_acl_groups=("/acme/geneva",),
             previous_doc_class="regulated",
+            previous_updated_at=NOW,
             expected_version=1,
         )
     )
@@ -210,11 +211,13 @@ def test_update_and_mark_indexing_is_one_conditional_write() -> None:
     assert "#status = :indexed" in condition
     assert "#aclGroups = :prevAclGroups" in condition
     assert "#docClass = :prevDocClass" in condition
+    assert "#updatedAt = :prevUpdatedAt" in condition
     assert "#archived = :false" in condition
     assert values[":status"] == {"S": "INDEXING"}
     assert values[":reindexPending"] == {"BOOL": True}
     assert values[":prevAclGroups"] == {"L": [{"S": "/acme/geneva"}]}
     assert values[":prevDocClass"] == {"S": "regulated"}
+    assert values[":prevUpdatedAt"] == {"S": "2026-12-02T10:00:00Z"}
     assert values[":version"] == {"N": "1"}
 
 
@@ -226,6 +229,7 @@ def test_update_and_mark_indexing_losing_guard_returns_false() -> None:
             make_record(status=DocumentStatus.INDEXING, reindex_pending=True),
             previous_acl_groups=("/acme/geneva",),
             previous_doc_class="regulated",
+            previous_updated_at=NOW,
             expected_version=1,
         )
     )

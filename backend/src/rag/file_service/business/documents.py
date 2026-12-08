@@ -70,7 +70,7 @@ class DocumentService:
                 filename_query=query.q,
                 tenant=entitlements.tenant,
                 acl_groups=entitlements.groups,
-                status=query.status,
+                status=None,
             )
             records = await self._documents.get_many(doc_ids)
         else:
@@ -102,10 +102,21 @@ class DocumentService:
         if not change.changed or not request.model_fields_set:
             return to_document_get(record)
 
-        if record.status is DocumentStatus.INDEXING and record.reindex_pending:
-            await self._republish_pending(record)
-            await index_best_effort(self._file_index, record)
-            return to_document_get(record)
+        if record.status is DocumentStatus.INDEXING:
+            if record.reindex_pending:
+                if _request_differs(record, change):
+                    raise PermanentError(
+                        ErrorCode.CONFLICT,
+                        "the version is being reindexed; retry the change after INDEXED",
+                    )
+                await self._republish_pending(record)
+                await index_best_effort(self._file_index, record)
+                return to_document_get(record)
+            if change.acl_changed or change.class_changed:
+                raise PermanentError(
+                    ErrorCode.CONFLICT,
+                    "the version is being indexed; retry the change after INDEXED",
+                )
 
         manifest = await self._manifest_for_reindex(
             record,
@@ -158,6 +169,7 @@ class DocumentService:
             pending,
             previous_acl_groups=record.acl_groups,
             previous_doc_class=record.doc_class,
+            previous_updated_at=record.updated_at,
             expected_version=record.version,
         )
         if not written:
@@ -294,6 +306,14 @@ def _requested_change(
         changed=changed,
         acl_changed=acl_changed,
         class_changed=class_changed,
+    )
+
+
+def _request_differs(record: DocumentRecord, change: _RequestedChange) -> bool:
+    return (
+        change.filename != record.filename
+        or change.doc_class != record.doc_class
+        or change.acl_groups != record.acl_groups
     )
 
 

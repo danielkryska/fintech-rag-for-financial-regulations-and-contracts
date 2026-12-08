@@ -69,6 +69,12 @@ entry with the current `aclGroups` and `docClass` read from `rag-documents`; the
 the source for `contentHashes` and `chunkCount`. This is current v1 behaviour, not a deferred
 capability.
 
+A permission change that arrives while a version is `INDEXING` without a pending reindex is
+rejected with a conflict; the change can be retried after `INDEXED`. If the event publish fails, the
+status write is compensated back to `INDEXED`; a version left `INDEXING` with the pending flag is
+recovered by retrying the request, which republishes the event. An automatic repair sweeper for a
+stuck pending reindex is target-state.
+
 ## What is realised locally
 
 The local profile runs the same code, Terraform, contracts, stores, queues, security rules, and

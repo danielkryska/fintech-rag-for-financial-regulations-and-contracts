@@ -438,6 +438,104 @@ def test_a_pending_retry_republishes_without_another_write() -> None:
     assert events.published[0].chunkCount == 4
 
 
+@pytest.mark.parametrize(
+    "request_body",
+    [{"aclGroups": ["/acme/zurich"]}, {"docClass": "client"}],
+)
+def test_a_permission_change_while_indexing_without_pending_is_a_conflict(
+    request_body,
+) -> None:
+    record = make_record(
+        status=DocumentStatus.INDEXING,
+        acl_groups=("/acme/geneva",),
+        doc_class="regulated",
+    )
+    documents = FakeDocuments([record])
+    events = FakeEvents()
+
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(
+            DocumentService(
+                documents,
+                FakeFileIndex(),
+                events=events,
+                clock=FixedDateTime(NOW),
+            ).update(
+                record.doc_id,
+                DocumentUpdateRequest.model_validate(request_body),
+                make_entitlements(groups=frozenset({"/acme/geneva", "/acme/zurich"})),
+                RecordingUnitOfWork(),
+            )
+        )
+
+    assert caught.value.code is ErrorCode.CONFLICT
+    assert documents.update_calls == []
+    assert documents.indexing == []
+    assert events.published == []
+
+
+@pytest.mark.parametrize(
+    ("record_overrides", "request_body"),
+    [
+        ({"acl_groups": ("/acme/zurich",)}, {"aclGroups": ["/acme/geneva"]}),
+        ({"doc_class": "regulated"}, {"docClass": "client"}),
+        ({"filename": "pending.pdf"}, {"filename": "different.pdf"}),
+    ],
+)
+def test_a_differing_retry_while_pending_is_a_conflict(
+    record_overrides,
+    request_body,
+) -> None:
+    values = {
+        "status": DocumentStatus.INDEXING,
+        "reindex_pending": True,
+        "acl_groups": ("/acme/zurich",),
+    }
+    values.update(record_overrides)
+    record = make_record(**values)
+    documents = FakeDocuments([record])
+    events = FakeEvents()
+
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(
+            DocumentService(
+                documents,
+                FakeFileIndex(),
+                processed=FakeProcessedManifest({MANIFEST_KEY: make_manifest()}),
+                events=events,
+                clock=FixedDateTime(NOW),
+            ).update(
+                record.doc_id,
+                DocumentUpdateRequest.model_validate(request_body),
+                make_entitlements(groups=frozenset({"/acme/geneva", "/acme/zurich"})),
+                RecordingUnitOfWork(),
+            )
+        )
+
+    assert caught.value.code is ErrorCode.CONFLICT
+    assert documents.update_calls == []
+    assert documents.indexing == []
+    assert events.published == []
+
+
+def test_the_candidate_search_does_not_filter_by_status() -> None:
+    records = [
+        make_record(doc_id="indexed", status=DocumentStatus.INDEXED),
+        make_record(doc_id="uploading", status=DocumentStatus.UPLOADING),
+    ]
+    index = FakeFileIndex(("indexed", "uploading"))
+
+    listing = asyncio.run(
+        _service(records, index).list_visible(
+            DocumentSearchQuery(q="policy", status=DocumentStatus.INDEXED),
+            make_entitlements(),
+        )
+    )
+
+    assert index.calls[0]["status"] is None
+    assert [item.docId for item in listing.items] == ["indexed"]
+
+
 def test_a_reindex_without_the_processed_store_is_a_configuration_error() -> None:
     with pytest.raises(PermanentError) as caught:
         _reindex_update(
