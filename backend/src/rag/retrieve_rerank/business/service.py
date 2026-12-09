@@ -130,6 +130,7 @@ class RetrievalService:
                     job,
                     outcome="denied",
                     provisional_tier=None,
+                    standalone_question=None,
                     reason_code=job.reasonCode,
                     hint=job.hint,
                 ),
@@ -137,7 +138,7 @@ class RetrievalService:
                 reason=job.reasonCode,
                 audit_outcome="denied",
             )
-        if job.bm25Query is None or job.embeddingText is None:
+        if job.bm25Query is None or job.embeddingText is None or job.standaloneQuestion is None:
             raise PermanentError(
                 ErrorCode.VALIDATION_FAILED,
                 "a prepared result has no search text",
@@ -182,6 +183,7 @@ class RetrievalService:
                     job,
                     outcome="insufficientContext",
                     provisional_tier=job.provisionalTier,
+                    standalone_question=None,
                     reason_code=INSUFFICIENT_CONTEXT,
                 ),
                 counts=counts,
@@ -195,6 +197,7 @@ class RetrievalService:
             job,
             outcome="results",
             provisional_tier=job.provisionalTier,
+            standalone_question=job.standaloneQuestion,
             passages=_passages(selected),
             search=SearchInfo(
                 filters=filters,
@@ -284,6 +287,7 @@ def _context(  # noqa: PLR0913 - one output message's explicit fields
     *,
     outcome: Literal["results", "insufficientContext", "denied"],
     provisional_tier: ProvisionalTier | None,
+    standalone_question: str | None,
     passages: list[RankedPassage] | None = None,
     search: SearchInfo | None = None,
     reason_code: str | None = None,
@@ -299,6 +303,7 @@ def _context(  # noqa: PLR0913 - one output message's explicit fields
         entitlements=job.entitlements,
         piiBlock=job.piiBlock,
         provisionalTier=provisional_tier,
+        standaloneQuestion=standalone_question,
         passages=passages,
         search=search,
         reasonCode=reason_code,

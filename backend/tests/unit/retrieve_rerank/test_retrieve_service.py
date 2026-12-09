@@ -53,6 +53,7 @@ def test_results_are_fused_selected_and_published() -> None:
 
     result = _result(state)
     assert result.outcome == "results"
+    assert result.standaloneQuestion == make_prepared().standaloneQuestion
     assert [passage.chunkId for passage in result.passages] == [C1, C2, C4]
     assert [passage.rank for passage in result.passages] == [1, 2, 3]
     assert result.passages[0].foundBy == ["bm25", "dense"]
@@ -180,6 +181,7 @@ def test_no_hits_produce_insufficient_context() -> None:
     result = _result(state)
     assert result.outcome == "insufficientContext"
     assert result.reasonCode == "NO_PASSAGES"
+    assert result.standaloneQuestion is None
     assert result.passages is None
     assert result.search is None
     assert result.provisionalTier is not None
@@ -293,6 +295,7 @@ def test_a_denied_preparation_result_is_passed_through_without_search() -> None:
     assert result.outcome == "denied"
     assert result.reasonCode == "INJECTION_BLOCKED"
     assert result.hint == "Remove the instruction and ask again."
+    assert result.standaloneQuestion is None
     assert result.provisionalTier is None
     assert result.passages is None
     assert result.search is None
@@ -372,6 +375,17 @@ def test_the_audit_entry_is_counts_only() -> None:
 def test_a_prepared_result_without_a_search_text_is_permanent() -> None:
     state = harness()
     job = make_prepared(bm25Query=None)
+
+    with pytest.raises(PermanentError) as raised:
+        _run(state, job)
+
+    assert raised.value.code is ErrorCode.VALIDATION_FAILED
+    assert state.search.bm25_calls == []
+
+
+def test_a_prepared_result_without_a_standalone_question_is_permanent() -> None:
+    state = harness()
+    job = make_prepared(standaloneQuestion=None)
 
     with pytest.raises(PermanentError) as raised:
         _run(state, job)
