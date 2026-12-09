@@ -259,6 +259,10 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
     assert defaults.retrieve_queue_url == ""
     assert defaults.retrieve_audience == "rag-retrieve"
     assert defaults.query_prep_tier_threshold == 0.6
+    assert defaults.retrieve_top_n == 5
+    assert defaults.entity_boost == 0.01
+    assert defaults.context_builder_queue_url == ""
+    assert defaults.context_builder_audience == "rag-context-builder"
 
     settings = Settings.from_env(
         {
@@ -280,6 +284,12 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
             "RETRIEVE_QUEUE_URL": ("http://localhost:4566/000000000000/rag-retrieve.fifo"),
             "RETRIEVE_AUDIENCE": "rag-retrieve-local",
             "QUERY_PREP_TIER_THRESHOLD": "0.8",
+            "RETRIEVE_TOP_N": "7",
+            "ENTITY_BOOST": "0.05",
+            "CONTEXT_BUILDER_QUEUE_URL": (
+                "http://localhost:4566/000000000000/rag-context-builder.fifo"
+            ),
+            "CONTEXT_BUILDER_AUDIENCE": "rag-context-builder-local",
         }
     )
 
@@ -299,6 +309,10 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
     assert settings.retrieve_queue_url.endswith("rag-retrieve.fifo")
     assert settings.retrieve_audience == "rag-retrieve-local"
     assert settings.query_prep_tier_threshold == 0.8
+    assert settings.retrieve_top_n == 7
+    assert settings.entity_boost == 0.05
+    assert settings.context_builder_queue_url.endswith("rag-context-builder.fifo")
+    assert settings.context_builder_audience == "rag-context-builder-local"
 
 
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:

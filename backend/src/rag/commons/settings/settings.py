@@ -43,6 +43,9 @@ DEFAULT_QUOTA_RESERVE_TOKENS = 1_000
 DEFAULT_QUERY_PREP_AUDIENCE = "rag-query-prep"
 DEFAULT_RETRIEVE_AUDIENCE = "rag-retrieve"
 DEFAULT_TIER_THRESHOLD = 0.6
+DEFAULT_CONTEXT_BUILDER_AUDIENCE = "rag-context-builder"
+DEFAULT_RETRIEVE_TOP_N = 5
+DEFAULT_ENTITY_BOOST = 0.01
 
 
 def _env(
@@ -120,6 +123,10 @@ class Settings(BaseModel):
     retrieve_queue_url: str = ""
     retrieve_audience: str = DEFAULT_RETRIEVE_AUDIENCE
     query_prep_tier_threshold: float = Field(default=DEFAULT_TIER_THRESHOLD, ge=0.0, le=1.0)
+    retrieve_top_n: int = Field(default=DEFAULT_RETRIEVE_TOP_N, ge=1, le=20)
+    entity_boost: float = Field(default=DEFAULT_ENTITY_BOOST, ge=0.0)
+    context_builder_queue_url: str = ""
+    context_builder_audience: str = DEFAULT_CONTEXT_BUILDER_AUDIENCE
 
     temp_meta_table: str = "rag-temp-meta"
     temp_chunks_bucket: str = "rag-temp-chunks"
@@ -318,6 +325,10 @@ class Settings(BaseModel):
         put("retrieve_queue_url", "RETRIEVE_QUEUE_URL")
         put("retrieve_audience", "RETRIEVE_AUDIENCE")
         put("query_prep_tier_threshold", "QUERY_PREP_TIER_THRESHOLD")
+        put("retrieve_top_n", "RETRIEVE_TOP_N")
+        put("entity_boost", "ENTITY_BOOST")
+        put("context_builder_queue_url", "CONTEXT_BUILDER_QUEUE_URL")
+        put("context_builder_audience", "CONTEXT_BUILDER_AUDIENCE")
         put("temp_meta_table", "TEMP_META_TABLE")
         put("temp_chunks_bucket", "TEMP_CHUNKS_BUCKET")
         put("processed_bucket", "PROCESSED_BUCKET")
