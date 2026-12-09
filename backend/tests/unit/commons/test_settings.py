@@ -254,6 +254,8 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
     assert defaults.quota_tenant_capacity == 2_000_000
     assert defaults.quota_tenant_refill_per_second == 60.0
     assert defaults.quota_reserve_tokens == 1_000
+    assert defaults.query_prep_queue_url == ""
+    assert defaults.query_prep_audience == "rag-query-prep"
 
     settings = Settings.from_env(
         {
@@ -270,6 +272,8 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
             "QUOTA_TENANT_CAPACITY": "100000",
             "QUOTA_TENANT_REFILL_PER_SECOND": "30",
             "QUOTA_RESERVE_TOKENS": "500",
+            "QUERY_PREP_QUEUE_URL": ("http://localhost:4566/000000000000/rag-query-prep.fifo"),
+            "QUERY_PREP_AUDIENCE": "rag-query-prep-local",
         }
     )
 
@@ -284,6 +288,8 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
     assert settings.quota_tenant_capacity == 100_000
     assert settings.quota_tenant_refill_per_second == 30.0
     assert settings.quota_reserve_tokens == 500
+    assert settings.query_prep_queue_url.endswith("rag-query-prep.fifo")
+    assert settings.query_prep_audience == "rag-query-prep-local"
 
 
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:

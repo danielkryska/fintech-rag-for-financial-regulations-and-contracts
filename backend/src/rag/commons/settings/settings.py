@@ -40,6 +40,7 @@ DEFAULT_QUOTA_USER_REFILL_PER_SECOND = 2.3
 DEFAULT_QUOTA_TENANT_CAPACITY = 2_000_000
 DEFAULT_QUOTA_TENANT_REFILL_PER_SECOND = 60.0
 DEFAULT_QUOTA_RESERVE_TOKENS = 1_000
+DEFAULT_QUERY_PREP_AUDIENCE = "rag-query-prep"
 
 
 def _env(
@@ -111,6 +112,9 @@ class Settings(BaseModel):
         ge=0.0,
     )
     quota_reserve_tokens: int = Field(default=DEFAULT_QUOTA_RESERVE_TOKENS, ge=1)
+
+    query_prep_queue_url: str = ""
+    query_prep_audience: str = DEFAULT_QUERY_PREP_AUDIENCE
 
     temp_meta_table: str = "rag-temp-meta"
     temp_chunks_bucket: str = "rag-temp-chunks"
@@ -304,6 +308,8 @@ class Settings(BaseModel):
         put("quota_tenant_capacity", "QUOTA_TENANT_CAPACITY")
         put("quota_tenant_refill_per_second", "QUOTA_TENANT_REFILL_PER_SECOND")
         put("quota_reserve_tokens", "QUOTA_RESERVE_TOKENS")
+        put("query_prep_queue_url", "QUERY_PREP_QUEUE_URL")
+        put("query_prep_audience", "QUERY_PREP_AUDIENCE")
         put("temp_meta_table", "TEMP_META_TABLE")
         put("temp_chunks_bucket", "TEMP_CHUNKS_BUCKET")
         put("processed_bucket", "PROCESSED_BUCKET")
