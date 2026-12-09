@@ -36,6 +36,7 @@ export interface ContextRequested {
   entitlements: Entitlements;
   piiBlock: string;
   provisionalTier?: ProvisionalTier | null;
+  standaloneQuestion?: string | null;
   passages?: RankedPassage[] | null;
   search?: SearchInfo | null;
   reasonCode?: string | null;

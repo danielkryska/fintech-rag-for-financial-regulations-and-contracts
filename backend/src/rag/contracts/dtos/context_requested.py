@@ -29,6 +29,7 @@ class ContextRequested(BaseModel):
     entitlements: Entitlements
     piiBlock: str = Field(max_length=65536)
     provisionalTier: ProvisionalTier | None = None
+    standaloneQuestion: str | None = Field(default=None, min_length=1, max_length=2000)
     passages: list[RankedPassage] | None = Field(default=None, min_length=1, max_length=20)
     search: SearchInfo | None = None
     reasonCode: str | None = Field(default=None, max_length=64, pattern="^[A-Z][A-Z0-9_]*$")

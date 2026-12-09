@@ -197,6 +197,35 @@ def test_context_requested_requires_passages_for_results() -> None:
     assert insufficient.reasonCode == "LOW_SCORE"
 
 
+def test_context_requested_carries_the_standalone_question_for_results() -> None:
+    results = _example("context-requested")
+    parsed = dtos.ContextRequested.model_validate(results)
+    assert parsed.standaloneQuestion == results["standaloneQuestion"]
+
+    without_question = dict(results)
+    del without_question["standaloneQuestion"]
+    assert _schema_errors("context-requested", without_question)
+
+    nulled = {**results, "standaloneQuestion": None}
+    assert _schema_errors("context-requested", nulled)
+
+    insufficient = _example("context-requested", 1)
+    assert dtos.ContextRequested.model_validate(insufficient).standaloneQuestion is None
+    assert not _schema_errors("context-requested", insufficient)
+    assert _schema_errors(
+        "context-requested",
+        {**insufficient, "standaloneQuestion": "A question?"},
+    )
+
+    denied = _example("context-requested", 2)
+    assert dtos.ContextRequested.model_validate(denied).standaloneQuestion is None
+    assert not _schema_errors("context-requested", denied)
+    assert _schema_errors("context-requested", {**denied, "standaloneQuestion": "A question?"})
+
+    typescript = TS_PATH.read_text(encoding="utf-8")
+    assert "standaloneQuestion?: string | null;" in typescript
+
+
 @pytest.mark.parametrize("key", ("query-message", "prepared-query-message", "context-requested"))
 def test_pipeline_contracts_share_one_entitlements_shape(key: str) -> None:
     assert SCHEMAS[key]["properties"]["entitlements"]["$ref"] == "entitlements.schema.json"
