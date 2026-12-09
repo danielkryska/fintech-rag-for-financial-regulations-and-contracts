@@ -1,0 +1,280 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/stream-event.schema.json",
+  "title": "StreamEvent",
+  "description": "One event on the answer stream. The answer worker appends events with XADD; the edge relays them over SSE and uses the stream entry id as the SSE id. The type decides which field is required.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "msgId",
+    "seq",
+    "type"
+  ],
+  "properties": {
+    "msgId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Message id and stream key suffix answer:{msgId}."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "One-based sequence within the stream; duplicate deliveries repeat a seq and the edge drops the repeat."
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "status",
+        "token",
+        "citation",
+        "final",
+        "error"
+      ],
+      "description": "Event type."
+    },
+    "status": {
+      "description": "Pipeline status code for a status event; null for every other type.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "maxLength": 64
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text": {
+      "description": "Answer text for a token event, with values already rehydrated; null for every other type.",
+      "anyOf": [
+        {
+          "type": "string",
+          "maxLength": 8000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "n": {
+      "description": "Citation number for a citation event; null for every other type.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "chunkId": {
+      "description": "Cited chunk id for a citation event; null for every other type.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-f0-9]{16}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outcome": {
+      "description": "Final answer outcome for a final event; null for every other type.",
+      "anyOf": [
+        {
+          "$ref": "stream-outcome.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "usage": {
+      "description": "Token and cost usage on a final event; null otherwise.",
+      "anyOf": [
+        {
+          "$ref": "stream-usage.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "code": {
+      "description": "Machine-readable error code for an error event; null for every other type.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "maxLength": 64
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "message": {
+      "description": "Short user-facing error message for an error event; null for every other type.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "status"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "status"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "token"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "text"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "citation"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "n",
+          "chunkId"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "final"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "outcome"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "error"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "code"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "seq": 1,
+      "type": "status",
+      "status": "retrieving",
+      "text": null,
+      "n": null,
+      "chunkId": null,
+      "outcome": null,
+      "usage": null,
+      "code": null,
+      "message": null
+    },
+    {
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "seq": 2,
+      "type": "token",
+      "status": null,
+      "text": "The supplier is not liable for indirect losses.",
+      "n": null,
+      "chunkId": null,
+      "outcome": null,
+      "usage": null,
+      "code": null,
+      "message": null
+    },
+    {
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "seq": 3,
+      "type": "citation",
+      "status": null,
+      "text": null,
+      "n": 1,
+      "chunkId": "0000000000000001",
+      "outcome": null,
+      "usage": null,
+      "code": null,
+      "message": null
+    },
+    {
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "seq": 4,
+      "type": "final",
+      "status": null,
+      "text": null,
+      "n": null,
+      "chunkId": null,
+      "outcome": "answered",
+      "usage": {
+        "tokensIn": 3120,
+        "tokensOut": 214,
+        "model": "local-test-double",
+        "costUsd": 0.0
+      },
+      "code": null,
+      "message": null
+    },
+    {
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "seq": 5,
+      "type": "error",
+      "status": null,
+      "text": null,
+      "n": null,
+      "chunkId": null,
+      "outcome": null,
+      "usage": null,
+      "code": "GENERATION_FAILED",
+      "message": "The answer could not be produced."
+    }
+  ]
+}

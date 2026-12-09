@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/entitlements.schema.json",
+  "title": "Entitlements",
+  "description": "Entitlements resolved at query time from the caller's token. Every list may be empty, but an empty entitlement set makes the pipeline fail closed before any retrieval call.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "roles",
+    "scopes",
+    "groups",
+    "classes"
+  ],
+  "properties": {
+    "roles": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "description": "Roles granted to the caller (for example user or records-admin)."
+    },
+    "scopes": {
+      "type": "array",
+      "maxItems": 32,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "description": "Scopes granted to the caller (for example chat)."
+    },
+    "groups": {
+      "type": "array",
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "pattern": "^/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+      },
+      "description": "ACL groups the caller belongs to; retrieval filters chunks by these groups."
+    },
+    "classes": {
+      "type": "array",
+      "maxItems": 3,
+      "items": {
+        "type": "string",
+        "enum": [
+          "general",
+          "regulated",
+          "client"
+        ]
+      },
+      "description": "Document classes the caller may retrieve."
+    }
+  },
+  "examples": [
+    {
+      "roles": [
+        "user"
+      ],
+      "scopes": [
+        "chat"
+      ],
+      "groups": [
+        "/acme/geneva"
+      ],
+      "classes": [
+        "general",
+        "regulated",
+        "client"
+      ]
+    }
+  ]
+}

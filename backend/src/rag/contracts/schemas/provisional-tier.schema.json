@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/provisional-tier.schema.json",
+  "title": "ProvisionalTier",
+  "description": "Risk tier assigned during query preparation. The context builder may promote a low tier to standard after retrieval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tier",
+    "reasons",
+    "confidence"
+  ],
+  "properties": {
+    "tier": {
+      "type": "string",
+      "enum": [
+        "low",
+        "standard"
+      ],
+      "description": "Provisional risk tier."
+    },
+    "reasons": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z][A-Z0-9_]*$",
+        "maxLength": 64
+      },
+      "description": "Machine-readable reason codes behind the tier."
+    },
+    "confidence": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Classifier confidence in the tier, between 0 and 1."
+    }
+  },
+  "examples": [
+    {
+      "tier": "standard",
+      "reasons": [
+        "ENTITY_PRESENT"
+      ],
+      "confidence": 0.93
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/stream-outcome.schema.json",
+  "title": "StreamOutcome",
+  "description": "Final outcome reported on a final stream event.",
+  "type": "string",
+  "enum": [
+    "answered",
+    "retrievalOnly",
+    "insufficientContext",
+    "cancelled",
+    "denied",
+    "failed"
+  ],
+  "examples": [
+    "answered",
+    "retrievalOnly",
+    "insufficientContext",
+    "cancelled",
+    "denied",
+    "failed"
+  ]
+}

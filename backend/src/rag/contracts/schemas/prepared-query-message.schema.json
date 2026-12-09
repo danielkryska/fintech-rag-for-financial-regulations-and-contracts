@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/prepared-query-message.schema.json",
+  "title": "PreparedQueryMessage",
+  "description": "Output of query preparation on query.prepared. A prepared outcome carries the standalone question, the search texts, and the provisional tier; a denied outcome carries a reason code and skips retrieval.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "outcome",
+    "msgId",
+    "userId",
+    "tenant",
+    "entitlements",
+    "mode",
+    "evaluation",
+    "piiBlock"
+  ],
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "prepared",
+        "denied"
+      ],
+      "description": "Prepared runs retrieval; denied is passed on and skips the search."
+    },
+    "msgId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Message id and queue dedup id."
+    },
+    "userId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Caller identifier."
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Tenant that owns the query."
+    },
+    "entitlements": {
+      "$ref": "entitlements.schema.json",
+      "description": "Entitlements passed through from intake."
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "retrievalOnly"
+      ],
+      "description": "Answer mode passed through from intake."
+    },
+    "evaluation": {
+      "type": "boolean",
+      "description": "Whether the question comes from the evaluation runner."
+    },
+    "piiBlock": {
+      "type": "string",
+      "maxLength": 65536,
+      "description": "Encrypted PII block passed through untouched; never read or logged."
+    },
+    "fileIds": {
+      "description": "Selected files passed through; null means every entitled file.",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "standaloneQuestion": {
+      "description": "Follow-up resolved against the chat context; null on a denied outcome.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "bm25Query": {
+      "description": "Keyword text with glossary terms expanded; null on a denied outcome.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "embeddingText": {
+      "description": "Text embedded for the dense query; null on a denied outcome.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "entityIds": {
+      "description": "Resolved entity ids passed through; null on a denied outcome.",
+      "anyOf": [
+        {
+          "type": "array",
+          "maxItems": 128,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "provisionalTier": {
+      "description": "Provisional risk tier; null on a denied outcome.",
+      "anyOf": [
+        {
+          "$ref": "provisional-tier.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "guard": {
+      "description": "Input guardrail result; null on a denied outcome.",
+      "anyOf": [
+        {
+          "$ref": "guard-result.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reasonCode": {
+      "description": "Machine-readable refusal code on a denied outcome; null when prepared.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "maxLength": 64
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "hint": {
+      "description": "Short user-facing hint for a denied outcome; null when prepared.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "prepared"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "standaloneQuestion",
+          "bm25Query",
+          "embeddingText",
+          "entityIds",
+          "provisionalTier",
+          "guard"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "denied"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reasonCode"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "outcome": "prepared",
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "userId": "u-1042",
+      "tenant": "acme",
+      "entitlements": {
+        "roles": [
+          "user"
+        ],
+        "scopes": [
+          "chat"
+        ],
+        "groups": [
+          "/acme/geneva"
+        ],
+        "classes": [
+          "general",
+          "regulated",
+          "client"
+        ]
+      },
+      "mode": "normal",
+      "evaluation": false,
+      "piiBlock": "<opaque ciphertext>",
+      "fileIds": [
+        "0192f3a4-5b6c-7d8e-9f00-112233445566"
+      ],
+      "standaloneQuestion": "When is the supplier not liable for <Person_17>?",
+      "bm25Query": "supplier liable liability exclusion",
+      "embeddingText": "When is the supplier not liable for <Person_17>?",
+      "entityIds": [
+        "<Person_17>"
+      ],
+      "provisionalTier": {
+        "tier": "standard",
+        "reasons": [
+          "ENTITY_PRESENT"
+        ],
+        "confidence": 0.93
+      },
+      "guard": {
+        "label": "clean",
+        "reasonCode": null
+      },
+      "reasonCode": null,
+      "hint": null
+    },
+    {
+      "outcome": "denied",
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "userId": "u-1042",
+      "tenant": "acme",
+      "entitlements": {
+        "roles": [
+          "user"
+        ],
+        "scopes": [
+          "chat"
+        ],
+        "groups": [
+          "/acme/geneva"
+        ],
+        "classes": [
+          "general",
+          "regulated",
+          "client"
+        ]
+      },
+      "mode": "normal",
+      "evaluation": false,
+      "piiBlock": "<opaque ciphertext>",
+      "fileIds": null,
+      "standaloneQuestion": null,
+      "bm25Query": null,
+      "embeddingText": null,
+      "entityIds": null,
+      "provisionalTier": null,
+      "guard": null,
+      "reasonCode": "INJECTION_BLOCKED",
+      "hint": "Remove the instruction and ask again."
+    }
+  ]
+}

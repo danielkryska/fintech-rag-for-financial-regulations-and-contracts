@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/context-requested.schema.json",
+  "title": "ContextRequested",
+  "description": "Output of retrieval on context.requested. A results outcome carries fused passages and the filters used; insufficientContext and denied outcomes carry a reason code and skip the search result.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "outcome",
+    "msgId",
+    "userId",
+    "tenant",
+    "mode",
+    "evaluation",
+    "entitlements",
+    "piiBlock"
+  ],
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "enum": [
+        "results",
+        "insufficientContext",
+        "denied"
+      ],
+      "description": "Results continue to the context builder; the other outcomes carry a reason code."
+    },
+    "msgId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Message id and queue dedup id."
+    },
+    "userId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Caller identifier."
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Tenant that owns the query."
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "retrievalOnly"
+      ],
+      "description": "Answer mode passed through from intake."
+    },
+    "evaluation": {
+      "type": "boolean",
+      "description": "Whether the question comes from the evaluation runner."
+    },
+    "entitlements": {
+      "$ref": "entitlements.schema.json",
+      "description": "Entitlements passed through from intake."
+    },
+    "piiBlock": {
+      "type": "string",
+      "maxLength": 65536,
+      "description": "Encrypted PII block passed through untouched; never read or logged."
+    },
+    "provisionalTier": {
+      "description": "Provisional tier received from query preparation; null for a denied outcome.",
+      "anyOf": [
+        {
+          "$ref": "provisional-tier.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "passages": {
+      "description": "Fused ranked passages; present only with a results outcome.",
+      "anyOf": [
+        {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 20,
+          "items": {
+            "$ref": "ranked-passage.schema.json"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "search": {
+      "description": "Search metadata for the audit trail; present only with a results outcome.",
+      "anyOf": [
+        {
+          "$ref": "search-info.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "reasonCode": {
+      "description": "Machine-readable code for insufficientContext or denied; null with a results outcome.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "maxLength": 64
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "hint": {
+      "description": "Short user-facing hint when the outcome is not results; null otherwise.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "const": "results"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "passages",
+          "search"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "insufficientContext",
+              "denied"
+            ]
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reasonCode"
+        ]
+      }
+    }
+  ],
+  "examples": [
+    {
+      "outcome": "results",
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "userId": "u-1042",
+      "tenant": "acme",
+      "mode": "normal",
+      "evaluation": false,
+      "entitlements": {
+        "roles": [
+          "user"
+        ],
+        "scopes": [
+          "chat"
+        ],
+        "groups": [
+          "/acme/geneva"
+        ],
+        "classes": [
+          "general",
+          "regulated",
+          "client"
+        ]
+      },
+      "piiBlock": "<opaque ciphertext>",
+      "provisionalTier": {
+        "tier": "standard",
+        "reasons": [
+          "ENTITY_PRESENT"
+        ],
+        "confidence": 0.93
+      },
+      "passages": [
+        {
+          "chunkId": "0000000000000001",
+          "parentId": "000000000000000a",
+          "rank": 1,
+          "score": 0.032786,
+          "foundBy": [
+            "bm25",
+            "dense"
+          ]
+        }
+      ],
+      "search": {
+        "filters": {
+          "tenant": "acme",
+          "aclGroups": [
+            "/acme/geneva"
+          ],
+          "docClass": null,
+          "docIds": [
+            "0192f3a4-5b6c-7d8e-9f00-112233445566"
+          ]
+        },
+        "rerank": "applied",
+        "rewritten": false,
+        "top1": 0.032786,
+        "margin": 0.0031,
+        "degraded": []
+      },
+      "reasonCode": null,
+      "hint": null
+    },
+    {
+      "outcome": "insufficientContext",
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "userId": "u-1042",
+      "tenant": "acme",
+      "mode": "normal",
+      "evaluation": false,
+      "entitlements": {
+        "roles": [
+          "user"
+        ],
+        "scopes": [
+          "chat"
+        ],
+        "groups": [
+          "/acme/geneva"
+        ],
+        "classes": [
+          "general",
+          "regulated",
+          "client"
+        ]
+      },
+      "piiBlock": "<opaque ciphertext>",
+      "provisionalTier": {
+        "tier": "standard",
+        "reasons": [
+          "ENTITY_PRESENT"
+        ],
+        "confidence": 0.93
+      },
+      "passages": null,
+      "search": null,
+      "reasonCode": "LOW_SCORE",
+      "hint": null
+    },
+    {
+      "outcome": "denied",
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "userId": "u-1042",
+      "tenant": "acme",
+      "mode": "normal",
+      "evaluation": false,
+      "entitlements": {
+        "roles": [
+          "user"
+        ],
+        "scopes": [
+          "chat"
+        ],
+        "groups": [
+          "/acme/geneva"
+        ],
+        "classes": [
+          "general",
+          "regulated",
+          "client"
+        ]
+      },
+      "piiBlock": "<opaque ciphertext>",
+      "provisionalTier": null,
+      "passages": null,
+      "search": null,
+      "reasonCode": "INJECTION_BLOCKED",
+      "hint": "Remove the instruction and ask again."
+    }
+  ]
+}

@@ -311,7 +311,8 @@ def _ts_base_type(prop: dict[str, Any], schemas: dict[str, dict[str, Any]]) -> s
     if prop_type in _TS_PRIMITIVES:
         return _TS_PRIMITIVES[prop_type]
     if prop_type == "array":
-        return f"{_ts_type(prop['items'], schemas)}[]"
+        item = _ts_type(prop["items"], schemas)
+        return f"({item})[]" if " | " in item else f"{item}[]"
     if prop_type == "object":
         return f"Record<string, {_ts_type(_additional_properties(prop), schemas)}>"
     raise ValueError(f"unsupported TypeScript property schema: {prop!r}")

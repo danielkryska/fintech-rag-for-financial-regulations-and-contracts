@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/chat-turn.schema.json",
+  "title": "ChatTurn",
+  "description": "One prior turn of a chat, sent with a question. The browser keeps the context in memory only; the request carries at most six turns.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "role",
+    "text"
+  ],
+  "properties": {
+    "role": {
+      "type": "string",
+      "enum": [
+        "user",
+        "assistant"
+      ],
+      "description": "Speaker of the turn."
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4000,
+      "description": "Turn text; it may contain placeholders after PII hydration."
+    }
+  },
+  "examples": [
+    {
+      "role": "user",
+      "text": "I am reviewing the supplier agreement."
+    }
+  ]
+}

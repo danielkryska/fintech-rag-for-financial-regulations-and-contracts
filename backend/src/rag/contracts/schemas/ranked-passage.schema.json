@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/ranked-passage.schema.json",
+  "title": "RankedPassage",
+  "description": "One fused search result. The retrieve worker keeps at most twenty candidates and the context builder fetches the text by chunk id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "chunkId",
+    "parentId",
+    "rank",
+    "score",
+    "foundBy"
+  ],
+  "properties": {
+    "chunkId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{16}$",
+      "description": "Child chunk identifier."
+    },
+    "parentId": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{16}$",
+      "description": "Parent section chunk identifier."
+    },
+    "rank": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 20,
+      "description": "Fused rank, one-based."
+    },
+    "score": {
+      "type": "number",
+      "description": "Fused score: reciprocal-rank fusion plus entity boost."
+    },
+    "foundBy": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2,
+      "items": {
+        "type": "string",
+        "enum": [
+          "bm25",
+          "dense"
+        ]
+      },
+      "description": "Search paths that returned the chunk."
+    }
+  },
+  "examples": [
+    {
+      "chunkId": "0000000000000001",
+      "parentId": "000000000000000a",
+      "rank": 1,
+      "score": 0.032786,
+      "foundBy": [
+        "bm25",
+        "dense"
+      ]
+    }
+  ]
+}

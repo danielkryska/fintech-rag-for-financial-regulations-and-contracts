@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/question-accepted.schema.json",
+  "title": "QuestionAccepted",
+  "description": "Response body of POST /questions after the question record and intake audit are written. The answer arrives on the stream, not in this response.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "msgId",
+    "streamUrl"
+  ],
+  "properties": {
+    "msgId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "UUIDv7 message id and correlation id for the answer."
+    },
+    "streamUrl": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "description": "Edge stream endpoint the browser opens for this message."
+    }
+  },
+  "examples": [
+    {
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "streamUrl": "/stream/0192f3a4-5b6c-7d8e-9f00-112233445566"
+    }
+  ]
+}
