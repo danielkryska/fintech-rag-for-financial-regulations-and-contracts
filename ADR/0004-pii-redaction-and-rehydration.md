@@ -1,6 +1,6 @@
 # 0004. PII redaction and re-hydration model
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0025
 - **Date:** 2026-11-29
 - **Deciders:** Team Lead, Architect, Development Team
 - **Contributor:** Daniel Kryska
