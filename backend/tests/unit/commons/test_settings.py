@@ -242,6 +242,50 @@ def test_pii_registry_settings_are_read() -> None:
     assert settings.pii_key_alias == "alias/rag-pii-map-local"
 
 
+def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
+    defaults = Settings.from_env({})
+    assert defaults.questions_table == "rag-questions"
+    assert defaults.quota_table == "rag-quota"
+    assert defaults.pii_hydration_audience == "rag-pii-hydration"
+    assert defaults.question_stream_path == "/stream"
+    assert defaults.question_record_ttl_seconds == 86_400
+    assert defaults.quota_user_capacity == 50_000
+    assert defaults.quota_user_refill_per_second == 2.3
+    assert defaults.quota_tenant_capacity == 2_000_000
+    assert defaults.quota_tenant_refill_per_second == 60.0
+    assert defaults.quota_reserve_tokens == 1_000
+
+    settings = Settings.from_env(
+        {
+            "QUESTIONS_TABLE": "rag-questions-local",
+            "QUOTA_TABLE": "rag-quota-local",
+            "PII_HYDRATION_QUEUE_URL": (
+                "http://localhost:4566/000000000000/rag-pii-hydration.fifo"
+            ),
+            "PII_HYDRATION_AUDIENCE": "rag-pii-hydration-local",
+            "QUESTION_STREAM_PATH": "/answers",
+            "QUESTION_RECORD_TTL_SECONDS": "3600",
+            "QUOTA_USER_CAPACITY": "10000",
+            "QUOTA_USER_REFILL_PER_SECOND": "1.5",
+            "QUOTA_TENANT_CAPACITY": "100000",
+            "QUOTA_TENANT_REFILL_PER_SECOND": "30",
+            "QUOTA_RESERVE_TOKENS": "500",
+        }
+    )
+
+    assert settings.questions_table == "rag-questions-local"
+    assert settings.quota_table == "rag-quota-local"
+    assert settings.pii_hydration_queue_url.endswith("rag-pii-hydration.fifo")
+    assert settings.pii_hydration_audience == "rag-pii-hydration-local"
+    assert settings.question_stream_path == "/answers"
+    assert settings.question_record_ttl_seconds == 3600
+    assert settings.quota_user_capacity == 10_000
+    assert settings.quota_user_refill_per_second == 1.5
+    assert settings.quota_tenant_capacity == 100_000
+    assert settings.quota_tenant_refill_per_second == 30.0
+    assert settings.quota_reserve_tokens == 500
+
+
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     reset_settings_cache()
     monkeypatch.setenv("OTEL_SERVICE_NAME", "worker-a")

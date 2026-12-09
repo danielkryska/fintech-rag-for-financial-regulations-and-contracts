@@ -32,6 +32,14 @@ MAX_EMBEDDING_TIMEOUT_SECONDS = 120.0
 DEFAULT_EMBEDDING_BASE_URL = "http://localhost:11434/v1"
 DEFAULT_OPENSEARCH_TIMEOUT_SECONDS = 10.0
 MAX_OPENSEARCH_TIMEOUT_SECONDS = 120.0
+DEFAULT_QUESTION_RECORD_TTL_SECONDS = 86_400
+DEFAULT_QUESTION_STREAM_PATH = "/stream"
+DEFAULT_PII_HYDRATION_AUDIENCE = "rag-pii-hydration"
+DEFAULT_QUOTA_USER_CAPACITY = 50_000
+DEFAULT_QUOTA_USER_REFILL_PER_SECOND = 2.3
+DEFAULT_QUOTA_TENANT_CAPACITY = 2_000_000
+DEFAULT_QUOTA_TENANT_REFILL_PER_SECOND = 60.0
+DEFAULT_QUOTA_RESERVE_TOKENS = 1_000
 
 
 def _env(
@@ -82,6 +90,27 @@ class Settings(BaseModel):
     file_index_name: str = "rag-files"
     upload_url_ttl_seconds: int = MAX_UPLOAD_URL_TTL_SECONDS
     max_upload_bytes: int = MAX_UPLOAD_BYTES
+
+    questions_table: str = "rag-questions"
+    quota_table: str = "rag-quota"
+    pii_hydration_queue_url: str = ""
+    pii_hydration_audience: str = DEFAULT_PII_HYDRATION_AUDIENCE
+    question_stream_path: str = DEFAULT_QUESTION_STREAM_PATH
+    question_record_ttl_seconds: int = Field(
+        default=DEFAULT_QUESTION_RECORD_TTL_SECONDS,
+        ge=1,
+    )
+    quota_user_capacity: int = Field(default=DEFAULT_QUOTA_USER_CAPACITY, ge=1)
+    quota_user_refill_per_second: float = Field(
+        default=DEFAULT_QUOTA_USER_REFILL_PER_SECOND,
+        ge=0.0,
+    )
+    quota_tenant_capacity: int = Field(default=DEFAULT_QUOTA_TENANT_CAPACITY, ge=1)
+    quota_tenant_refill_per_second: float = Field(
+        default=DEFAULT_QUOTA_TENANT_REFILL_PER_SECOND,
+        ge=0.0,
+    )
+    quota_reserve_tokens: int = Field(default=DEFAULT_QUOTA_RESERVE_TOKENS, ge=1)
 
     temp_meta_table: str = "rag-temp-meta"
     temp_chunks_bucket: str = "rag-temp-chunks"
@@ -264,6 +293,17 @@ class Settings(BaseModel):
         put("file_index_name", "FILE_INDEX_NAME")
         put("upload_url_ttl_seconds", "UPLOAD_URL_TTL_SECONDS")
         put("max_upload_bytes", "MAX_UPLOAD_BYTES")
+        put("questions_table", "QUESTIONS_TABLE")
+        put("quota_table", "QUOTA_TABLE")
+        put("pii_hydration_queue_url", "PII_HYDRATION_QUEUE_URL")
+        put("pii_hydration_audience", "PII_HYDRATION_AUDIENCE")
+        put("question_stream_path", "QUESTION_STREAM_PATH")
+        put("question_record_ttl_seconds", "QUESTION_RECORD_TTL_SECONDS")
+        put("quota_user_capacity", "QUOTA_USER_CAPACITY")
+        put("quota_user_refill_per_second", "QUOTA_USER_REFILL_PER_SECOND")
+        put("quota_tenant_capacity", "QUOTA_TENANT_CAPACITY")
+        put("quota_tenant_refill_per_second", "QUOTA_TENANT_REFILL_PER_SECOND")
+        put("quota_reserve_tokens", "QUOTA_RESERVE_TOKENS")
         put("temp_meta_table", "TEMP_META_TABLE")
         put("temp_chunks_bucket", "TEMP_CHUNKS_BUCKET")
         put("processed_bucket", "PROCESSED_BUCKET")
