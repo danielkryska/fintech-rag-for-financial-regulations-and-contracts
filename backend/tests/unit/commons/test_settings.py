@@ -256,6 +256,9 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
     assert defaults.quota_reserve_tokens == 1_000
     assert defaults.query_prep_queue_url == ""
     assert defaults.query_prep_audience == "rag-query-prep"
+    assert defaults.retrieve_queue_url == ""
+    assert defaults.retrieve_audience == "rag-retrieve"
+    assert defaults.query_prep_tier_threshold == 0.6
 
     settings = Settings.from_env(
         {
@@ -274,6 +277,9 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
             "QUOTA_RESERVE_TOKENS": "500",
             "QUERY_PREP_QUEUE_URL": ("http://localhost:4566/000000000000/rag-query-prep.fifo"),
             "QUERY_PREP_AUDIENCE": "rag-query-prep-local",
+            "RETRIEVE_QUEUE_URL": ("http://localhost:4566/000000000000/rag-retrieve.fifo"),
+            "RETRIEVE_AUDIENCE": "rag-retrieve-local",
+            "QUERY_PREP_TIER_THRESHOLD": "0.8",
         }
     )
 
@@ -290,6 +296,9 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
     assert settings.quota_reserve_tokens == 500
     assert settings.query_prep_queue_url.endswith("rag-query-prep.fifo")
     assert settings.query_prep_audience == "rag-query-prep-local"
+    assert settings.retrieve_queue_url.endswith("rag-retrieve.fifo")
+    assert settings.retrieve_audience == "rag-retrieve-local"
+    assert settings.query_prep_tier_threshold == 0.8
 
 
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:

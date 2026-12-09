@@ -41,6 +41,8 @@ DEFAULT_QUOTA_TENANT_CAPACITY = 2_000_000
 DEFAULT_QUOTA_TENANT_REFILL_PER_SECOND = 60.0
 DEFAULT_QUOTA_RESERVE_TOKENS = 1_000
 DEFAULT_QUERY_PREP_AUDIENCE = "rag-query-prep"
+DEFAULT_RETRIEVE_AUDIENCE = "rag-retrieve"
+DEFAULT_TIER_THRESHOLD = 0.6
 
 
 def _env(
@@ -115,6 +117,9 @@ class Settings(BaseModel):
 
     query_prep_queue_url: str = ""
     query_prep_audience: str = DEFAULT_QUERY_PREP_AUDIENCE
+    retrieve_queue_url: str = ""
+    retrieve_audience: str = DEFAULT_RETRIEVE_AUDIENCE
+    query_prep_tier_threshold: float = Field(default=DEFAULT_TIER_THRESHOLD, ge=0.0, le=1.0)
 
     temp_meta_table: str = "rag-temp-meta"
     temp_chunks_bucket: str = "rag-temp-chunks"
@@ -310,6 +315,9 @@ class Settings(BaseModel):
         put("quota_reserve_tokens", "QUOTA_RESERVE_TOKENS")
         put("query_prep_queue_url", "QUERY_PREP_QUEUE_URL")
         put("query_prep_audience", "QUERY_PREP_AUDIENCE")
+        put("retrieve_queue_url", "RETRIEVE_QUEUE_URL")
+        put("retrieve_audience", "RETRIEVE_AUDIENCE")
+        put("query_prep_tier_threshold", "QUERY_PREP_TIER_THRESHOLD")
         put("temp_meta_table", "TEMP_META_TABLE")
         put("temp_chunks_bucket", "TEMP_CHUNKS_BUCKET")
         put("processed_bucket", "PROCESSED_BUCKET")
