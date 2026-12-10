@@ -16,6 +16,7 @@ from rag.edge_stream.repositories.stream import EdgeStreamRepository
 @dataclass(frozen=True, slots=True)
 class Application:
     service: EdgeStreamService
+    cors_allow_origin: str | None = None
 
 
 def build_application(
@@ -55,4 +56,7 @@ def build_application(
         block_ms=settings.stream_read_block_ms,
         cancel_ttl_seconds=settings.cancel_ttl_seconds,
     )
-    return Application(service=service)
+    return Application(
+        service=service,
+        cors_allow_origin=settings.cors_allow_origin.strip() or None,
+    )

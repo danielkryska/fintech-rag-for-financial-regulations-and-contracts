@@ -45,6 +45,10 @@ class FakeService:
 @dataclass
 class FakeApplication:
     service: FakeService
+    cors_allow_origin: str | None = None
+
+
+ALLOWED_ORIGIN = "http://localhost:5173"
 
 
 def _scope(
@@ -53,19 +57,30 @@ def _scope(
     *,
     authorization: str | None = "Bearer token",
     last_event_id: str | None = None,
+    origin: str | None = None,
 ) -> dict[str, Any]:
     headers: list[tuple[bytes, bytes]] = []
     if authorization is not None:
         headers.append((b"authorization", authorization.encode()))
     if last_event_id is not None:
         headers.append((b"last-event-id", last_event_id.encode()))
+    if origin is not None:
+        headers.append((b"origin", origin.encode()))
     return {"type": "http", "method": method, "path": path, "headers": headers}
 
 
 def _call(
-    monkeypatch: pytest.MonkeyPatch, scope: dict[str, Any], service: FakeService
+    monkeypatch: pytest.MonkeyPatch,
+    scope: dict[str, Any],
+    service: FakeService,
+    *,
+    cors_allow_origin: str | None = None,
 ) -> list[dict[str, Any]]:
-    monkeypatch.setattr(main_module, "_application", FakeApplication(service))
+    monkeypatch.setattr(
+        main_module,
+        "_application",
+        FakeApplication(service, cors_allow_origin=cors_allow_origin),
+    )
     messages: list[dict[str, Any]] = []
 
     async def send(message: dict[str, Any]) -> None:
@@ -73,6 +88,13 @@ def _call(
 
     asyncio.run(main_module.app(scope, None, send))
     return messages
+
+
+def _header(messages: list[dict[str, Any]], name: bytes) -> bytes | None:
+    for key, value in messages[0].get("headers", []):
+        if key == name:
+            return value
+    return None
 
 
 def test_get_stream_starts_sse_and_relays_frames(monkeypatch) -> None:
@@ -135,3 +157,93 @@ def test_an_unknown_route_is_404(monkeypatch) -> None:
 
     assert messages[0]["status"] == 404
     assert json.loads(messages[1]["body"])["errorCode"] == "NOT_FOUND"
+
+
+def test_preflight_returns_204_with_the_allowed_origin_and_headers(monkeypatch) -> None:
+    messages = _call(
+        monkeypatch,
+        _scope("OPTIONS", f"/stream/{MSG_ID}", origin=ALLOWED_ORIGIN),
+        FakeService(),
+        cors_allow_origin=ALLOWED_ORIGIN,
+    )
+
+    assert messages[0]["status"] == 204
+    assert _header(messages, b"access-control-allow-origin") == ALLOWED_ORIGIN.encode()
+    assert b"GET" in (_header(messages, b"access-control-allow-methods") or b"")
+    assert b"POST" in (_header(messages, b"access-control-allow-methods") or b"")
+    assert b"OPTIONS" in (_header(messages, b"access-control-allow-methods") or b"")
+    assert b"Authorization" in (_header(messages, b"access-control-allow-headers") or b"")
+    assert b"Last-Event-ID" in (_header(messages, b"access-control-allow-headers") or b"")
+    assert b"Content-Type" in (_header(messages, b"access-control-allow-headers") or b"")
+
+
+def test_preflight_for_a_disallowed_origin_has_no_allow_header(monkeypatch) -> None:
+    messages = _call(
+        monkeypatch,
+        _scope("OPTIONS", f"/stream/{MSG_ID}", origin="http://evil.test"),
+        FakeService(),
+        cors_allow_origin=ALLOWED_ORIGIN,
+    )
+
+    assert messages[0]["status"] == 204
+    assert _header(messages, b"access-control-allow-origin") is None
+
+
+def test_preflight_without_an_origin_has_no_allow_header(monkeypatch) -> None:
+    messages = _call(
+        monkeypatch,
+        _scope("OPTIONS", f"/stream/{MSG_ID}"),
+        FakeService(),
+        cors_allow_origin=ALLOWED_ORIGIN,
+    )
+
+    assert messages[0]["status"] == 204
+    assert _header(messages, b"access-control-allow-origin") is None
+
+
+def test_get_from_the_allowed_origin_carries_the_header(monkeypatch) -> None:
+    messages = _call(
+        monkeypatch,
+        _scope("GET", f"/stream/{MSG_ID}", origin=ALLOWED_ORIGIN),
+        FakeService(),
+        cors_allow_origin=ALLOWED_ORIGIN,
+    )
+
+    assert messages[0]["status"] == 200
+    assert _header(messages, b"access-control-allow-origin") == ALLOWED_ORIGIN.encode()
+
+
+def test_get_from_a_disallowed_origin_has_no_allow_header(monkeypatch) -> None:
+    messages = _call(
+        monkeypatch,
+        _scope("GET", f"/stream/{MSG_ID}", origin="http://evil.test"),
+        FakeService(),
+        cors_allow_origin=ALLOWED_ORIGIN,
+    )
+
+    assert messages[0]["status"] == 200
+    assert _header(messages, b"access-control-allow-origin") is None
+
+
+def test_cancel_from_the_allowed_origin_carries_the_header(monkeypatch) -> None:
+    messages = _call(
+        monkeypatch,
+        _scope("POST", f"/stream/{MSG_ID}/cancel", origin=ALLOWED_ORIGIN),
+        FakeService(),
+        cors_allow_origin=ALLOWED_ORIGIN,
+    )
+
+    assert messages[0]["status"] == 202
+    assert _header(messages, b"access-control-allow-origin") == ALLOWED_ORIGIN.encode()
+
+
+def test_an_unset_cors_setting_sends_no_allow_header(monkeypatch) -> None:
+    messages = _call(
+        monkeypatch,
+        _scope("GET", f"/stream/{MSG_ID}", origin=ALLOWED_ORIGIN),
+        FakeService(),
+        cors_allow_origin=None,
+    )
+
+    assert messages[0]["status"] == 200
+    assert _header(messages, b"access-control-allow-origin") is None

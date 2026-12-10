@@ -45,6 +45,13 @@ def test_build_application_wires_the_edge_service() -> None:
     assert application.service._keepalive == 10
     assert application.service._block_ms == 15_000
     assert application.service._cancel_ttl == 3_600
+    assert application.cors_allow_origin == "http://localhost:5173"
+
+
+def test_an_empty_cors_origin_disables_cors() -> None:
+    application = _build(cors_allow_origin="")
+
+    assert application.cors_allow_origin is None
 
 
 def test_a_missing_valkey_url_fails_closed() -> None:
