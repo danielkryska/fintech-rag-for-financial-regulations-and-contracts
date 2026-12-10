@@ -1,0 +1,152 @@
+from __future__ import annotations
+
+import asyncio
+
+import httpx
+import pytest
+from answer_fakes import make_ready
+
+from rag.answer_worker.business.models import ChatUsage
+from rag.answer_worker.repositories import llm as llm_module
+from rag.answer_worker.repositories.llm import DeterministicChatClient, OpenAIChatClient
+from rag.commons.errors import ErrorCode, PermanentError, TransientError
+
+
+def _run(coro):
+    return asyncio.run(coro)
+
+
+def _collect(client, prompt=None, *, cancel_after: int | None = None):
+    chunks: list[str] = []
+    state = {"calls": 0}
+
+    async def on_token(text: str) -> None:
+        chunks.append(text)
+
+    async def should_cancel() -> bool:
+        state["calls"] += 1
+        return cancel_after is not None and state["calls"] > cancel_after
+
+    usage = _run(
+        client.stream(
+            prompt or make_ready().prompt,
+            on_token=on_token,
+            should_cancel=should_cancel,
+        )
+    )
+    return chunks, usage
+
+
+def test_the_deterministic_double_streams_a_cited_answer(monkeypatch) -> None:
+    monkeypatch.setattr(llm_module, "count_tokens", lambda text: len(text.split()))
+    client = DeterministicChatClient(model_id="local-test-double")
+
+    chunks, usage = _collect(client)
+
+    assert "".join(chunks).endswith("[1].")
+    assert usage.model == "local-test-double"
+    assert usage.tokens_in > 0
+    assert usage.cancelled is False
+
+
+def test_the_deterministic_double_honours_cancel(monkeypatch) -> None:
+    monkeypatch.setattr(llm_module, "count_tokens", lambda text: len(text.split()))
+    client = DeterministicChatClient()
+
+    _, usage = _collect(client, cancel_after=0)
+
+    assert usage.cancelled is True
+
+
+def _mock_client(body: str, status: int = 200) -> httpx.AsyncClient:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            status,
+            text=body,
+            headers={"content-type": "text/event-stream"},
+        )
+
+    return httpx.AsyncClient(transport=httpx.MockTransport(handler))
+
+
+def test_the_openai_client_streams_and_captures_usage() -> None:
+    body = (
+        'data: {"choices":[{"delta":{"content":"Hello "}}]}\n\n'
+        'data: {"choices":[{"delta":{"content":"world"}}]}\n\n'
+        'data: {"choices":[],"usage":{"prompt_tokens":7,"completion_tokens":2}}\n\n'
+        "data: [DONE]\n\n"
+    )
+    client = OpenAIChatClient(
+        base_url="http://llm.test/v1",
+        api_key=None,
+        model="local-model",
+        timeout_seconds=5,
+        http_client=_mock_client(body),
+    )
+
+    chunks, usage = _collect(client)
+
+    assert "".join(chunks) == "Hello world"
+    assert usage.tokens_in == 7
+    assert usage.tokens_out == 2
+    assert usage.model == "local-model"
+
+
+def test_the_openai_client_returns_transient_on_server_error() -> None:
+    client = OpenAIChatClient(
+        base_url="http://llm.test/v1",
+        api_key=None,
+        model="local-model",
+        timeout_seconds=5,
+        http_client=_mock_client("boom", status=500),
+    )
+
+    with pytest.raises(TransientError):
+        _collect(client)
+
+
+def test_the_openai_client_returns_permanent_on_client_error() -> None:
+    client = OpenAIChatClient(
+        base_url="http://llm.test/v1",
+        api_key=None,
+        model="local-model",
+        timeout_seconds=5,
+        http_client=_mock_client("bad", status=400),
+    )
+
+    with pytest.raises(PermanentError) as raised:
+        _collect(client)
+
+    assert raised.value.code is ErrorCode.CONFIGURATION
+
+
+def test_the_openai_client_requires_a_base_url() -> None:
+    client = OpenAIChatClient(
+        base_url="",
+        api_key=None,
+        model="local-model",
+        timeout_seconds=5,
+    )
+
+    with pytest.raises(PermanentError) as raised:
+        _collect(client)
+
+    assert raised.value.code is ErrorCode.CONFIGURATION
+
+
+def test_an_empty_usage_falls_back_to_counting(monkeypatch) -> None:
+    monkeypatch.setattr(llm_module, "count_tokens", lambda text: len(text.split()))
+    body = 'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\ndata: [DONE]\n\n'
+    client = OpenAIChatClient(
+        base_url="http://llm.test/v1",
+        api_key=None,
+        model="local-model",
+        timeout_seconds=5,
+        http_client=_mock_client(body),
+    )
+
+    _, usage = _collect(client)
+
+    assert isinstance(usage, ChatUsage)
+    assert usage.tokens_in >= 0
+    assert usage.tokens_out >= 0

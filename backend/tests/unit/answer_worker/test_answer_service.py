@@ -1,0 +1,231 @@
+from __future__ import annotations
+
+import asyncio
+
+import pytest
+from answer_fakes import (
+    CHUNK1,
+    MSG_ID,
+    FakeLLM,
+    FakeStream,
+    FakeVerify,
+    harness,
+    make_claims,
+    make_denied,
+    make_insufficient,
+    make_ready,
+    make_retrieval_only,
+    message,
+)
+
+from rag.commons.errors import ErrorCode, PermanentError, TransientError
+
+
+def _run(state, job=None, *, bearer: str | None = "obo-token") -> None:
+    asyncio.run(state.service.handle_message(message(job, bearer=bearer)))
+
+
+def _events(state) -> list:
+    return state.stream.events
+
+
+def _texts(events) -> str:
+    return "".join(event.text or "" for event in events if event.type == "token")
+
+
+def test_a_normal_answer_streams_tokens_citations_and_final() -> None:
+    state = harness(llm=FakeLLM("<Person_17> is not liable [1].", chunk_size=5))
+
+    _run(state)
+
+    events = _events(state)
+    assert events[0].type == "status"
+    assert events[0].status == "generating"
+    assert all(event.type == "token" for event in events[1:-2])
+    assert events[-2].type == "citation"
+    assert events[-1].type == "final"
+    assert [event.seq for event in events] == list(range(1, len(events) + 1))
+    assert _texts(events) == "Synthetic Name is not liable [1]."
+    citation = next(event for event in events if event.type == "citation")
+    assert citation.n == 1
+    assert citation.chunkId == CHUNK1
+    final = events[-1]
+    assert final.outcome == "answered"
+    assert final.usage is not None
+    assert final.usage.tokensIn == 10
+    assert final.usage.tokensOut == 5
+    assert final.usage.model == "fake-model"
+
+    record = state.audit.records[0]
+    assert record.outcome == "ok"
+    assert record.sources == [CHUNK1]
+    assert record.tokens_in == 10
+    assert record.tokens_out == 5
+    assert record.rehydrated == 1
+    assert record.unknown_keys == 0
+    assert record.prompt_version == "answer-v1"
+    assert state.usage.calls[0]["tokens_in"] == 10
+    assert state.usage.calls[0]["tokens_out"] == 5
+    assert state.stream.expired == 1
+
+
+def test_retrieval_only_streams_citations_and_no_model() -> None:
+    state = harness()
+
+    _run(state, make_retrieval_only())
+
+    events = _events(state)
+    assert [event.type for event in events] == ["status", "citation", "final"]
+    assert events[0].status == "retrieval_only"
+    assert events[1].n == 1
+    assert events[-1].outcome == "retrievalOnly"
+    assert events[-1].usage is not None
+    assert events[-1].usage.tokensIn == 0
+    assert state.llm.calls == 0
+    assert state.audit.records[0].sources == [CHUNK1]
+    assert state.audit.records[0].tokens_in == 0
+
+
+def test_a_denied_outcome_emits_only_a_final_event() -> None:
+    state = harness()
+
+    _run(state, make_denied())
+
+    events = _events(state)
+    assert [event.type for event in events] == ["final"]
+    assert events[0].outcome == "denied"
+    assert state.llm.calls == 0
+    assert state.audit.records[0].outcome == "denied"
+    assert state.audit.records[0].reason_code == "INJECTION_BLOCKED"
+
+
+def test_an_insufficient_context_outcome_emits_only_a_final_event() -> None:
+    state = harness()
+
+    _run(state, make_insufficient())
+
+    events = _events(state)
+    assert [event.type for event in events] == ["final"]
+    assert events[0].outcome == "insufficientContext"
+    assert state.audit.records[0].outcome == "skipped"
+    assert state.audit.records[0].reason_code == "NO_PASSAGES"
+
+
+def test_a_cancel_before_generation_emits_a_cancelled_final() -> None:
+    state = harness(stream=FakeStream(cancelled=True))
+
+    _run(state)
+
+    events = _events(state)
+    assert [event.type for event in events] == ["final"]
+    assert events[0].outcome == "cancelled"
+    assert state.llm.calls == 0
+    assert state.audit.records[0].outcome == "skipped"
+    assert state.audit.records[0].reason_code == "CANCELLED"
+
+
+def test_a_cancel_mid_generation_emits_a_cancelled_final() -> None:
+    state = harness(llm=FakeLLM(cancel_on_chunk=1, chunk_size=5))
+
+    _run(state)
+
+    events = _events(state)
+    assert events[0].type == "status"
+    assert events[-1].type == "final"
+    assert events[-1].outcome == "cancelled"
+    assert state.audit.records[0].reason_code == "CANCELLED"
+
+
+def test_a_permanent_llm_error_emits_an_error_event_and_failed_audit() -> None:
+    state = harness(llm=FakeLLM(error=PermanentError(ErrorCode.CONFIGURATION, "bad")))
+
+    _run(state)
+
+    events = _events(state)
+    assert [event.type for event in events] == ["status", "error"]
+    assert events[-1].code == "CONFIGURATION"
+    assert state.audit.records[0].outcome == "failed"
+    assert state.audit.records[0].reason_code == "CONFIGURATION"
+    assert state.stream.expired == 1
+
+
+def test_a_transient_llm_error_emits_an_error_and_propagates() -> None:
+    state = harness(llm=FakeLLM(error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "down")))
+
+    with pytest.raises(TransientError):
+        _run(state)
+
+    assert [event.type for event in _events(state)] == ["status", "error"]
+    assert state.audit.records == []
+    assert state.usage.calls == []
+    assert state.stream.expired == 1
+
+
+def test_an_unknown_placeholder_stays_and_is_counted() -> None:
+    state = harness(
+        llm=FakeLLM("<Person_99> is not liable [1].", chunk_size=5),
+    )
+
+    _run(state)
+
+    assert "<Person_99>" in _texts(_events(state))
+    assert state.audit.records[0].rehydrated == 0
+    assert state.audit.records[0].unknown_keys == 1
+
+
+def test_an_answer_without_brackets_emits_no_citation() -> None:
+    state = harness(llm=FakeLLM("No citation here."))
+
+    _run(state)
+
+    assert not [event for event in _events(state) if event.type == "citation"]
+    assert state.audit.records[0].sources == []
+
+
+def test_a_ready_message_without_a_prompt_is_permanent() -> None:
+    state = harness()
+
+    with pytest.raises(PermanentError) as raised:
+        _run(state, make_ready(prompt=None))
+
+    assert raised.value.code is ErrorCode.VALIDATION_FAILED
+    assert state.stream.events == []
+
+
+def test_a_missing_obo_token_is_invalid_token() -> None:
+    state = harness()
+
+    with pytest.raises(PermanentError) as raised:
+        _run(state, bearer=None)
+
+    assert raised.value.code is ErrorCode.INVALID_TOKEN
+    assert state.stream.events == []
+
+
+def test_a_token_for_another_user_is_forbidden() -> None:
+    state = harness(verify=FakeVerify(make_claims(sub="someone-else")))
+
+    with pytest.raises(PermanentError) as raised:
+        _run(state)
+
+    assert raised.value.code is ErrorCode.FORBIDDEN
+
+
+def test_the_audit_record_has_no_prompt_or_answer_text() -> None:
+    state = harness(llm=FakeLLM("<Person_17> is not liable [1]."))
+
+    _run(state)
+
+    rendered = state.audit.records[0].model_dump_json()
+    assert "liable" not in rendered
+    assert "Synthetic Name" not in rendered
+    assert "<Person_17>" not in rendered
+    assert MSG_ID in rendered
+
+
+def test_the_final_event_carries_the_context_builder_evaluation_flag() -> None:
+    state = harness(llm=FakeLLM())
+
+    _run(state, make_ready(evaluation=True))
+
+    assert state.audit.records[0].evaluation is True

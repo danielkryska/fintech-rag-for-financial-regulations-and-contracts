@@ -242,7 +242,7 @@ def test_pii_registry_settings_are_read() -> None:
     assert settings.pii_key_alias == "alias/rag-pii-map-local"
 
 
-def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
+def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa: PLR0915
     defaults = Settings.from_env({})
     assert defaults.questions_table == "rag-questions"
     assert defaults.quota_table == "rag-quota"
@@ -267,6 +267,21 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
     assert defaults.answer_audience == "rag-answer"
     assert defaults.prompt_budget_tokens == 6_000
     assert defaults.private_tenant is False
+    assert defaults.llm_mode == "test_double"
+    assert defaults.llm_base_url == "http://localhost:11434/v1"
+    assert defaults.llm_model == "local-test-double"
+    assert defaults.llm_timeout_seconds == 30.0
+    assert defaults.llm_cost_in_per_1k == 0.0
+    assert defaults.llm_cost_out_per_1k == 0.0
+    assert defaults.answer_prompt_version == "answer-v1"
+    assert defaults.valkey_url == "redis://localhost:6379/0"
+    assert defaults.answer_stream_maxlen == 2_000
+    assert defaults.answer_stream_ttl_seconds == 3_600
+    assert defaults.cancel_ttl_seconds == 3_600
+    assert defaults.edge_audience == "rag-edge"
+    assert defaults.edge_idle_timeout_seconds == 30
+    assert defaults.edge_keepalive_seconds == 10
+    assert defaults.stream_read_block_ms == 15_000
 
     settings = Settings.from_env(
         {
@@ -298,6 +313,22 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
             "ANSWER_AUDIENCE": "rag-answer-local",
             "PROMPT_BUDGET_TOKENS": "5000",
             "PRIVATE_TENANT": "true",
+            "LLM_MODE": "openai",
+            "LLM_BASE_URL": "http://ollama:11434/v1",
+            "LLM_API_KEY": "llm-secret",
+            "LLM_MODEL": "qwen2.5:7b-instruct",
+            "LLM_TIMEOUT_SECONDS": "45",
+            "LLM_COST_IN_PER_1K": "0.001",
+            "LLM_COST_OUT_PER_1K": "0.002",
+            "ANSWER_PROMPT_VERSION": "answer-v2",
+            "VALKEY_URL": "redis://valkey:6379/1",
+            "ANSWER_STREAM_MAXLEN": "1000",
+            "ANSWER_STREAM_TTL_SECONDS": "1800",
+            "CANCEL_TTL_SECONDS": "900",
+            "EDGE_AUDIENCE": "rag-edge-local",
+            "EDGE_IDLE_TIMEOUT_SECONDS": "20",
+            "EDGE_KEEPALIVE_SECONDS": "5",
+            "STREAM_READ_BLOCK_MS": "8000",
         }
     )
 
@@ -325,6 +356,22 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
     assert settings.answer_audience == "rag-answer-local"
     assert settings.prompt_budget_tokens == 5_000
     assert settings.private_tenant is True
+    assert settings.llm_mode == "openai"
+    assert settings.llm_base_url == "http://ollama:11434/v1"
+    assert settings.llm_api_key == SecretStr("llm-secret")
+    assert settings.llm_model == "qwen2.5:7b-instruct"
+    assert settings.llm_timeout_seconds == 45.0
+    assert settings.llm_cost_in_per_1k == 0.001
+    assert settings.llm_cost_out_per_1k == 0.002
+    assert settings.answer_prompt_version == "answer-v2"
+    assert settings.valkey_url == "redis://valkey:6379/1"
+    assert settings.answer_stream_maxlen == 1_000
+    assert settings.answer_stream_ttl_seconds == 1_800
+    assert settings.cancel_ttl_seconds == 900
+    assert settings.edge_audience == "rag-edge-local"
+    assert settings.edge_idle_timeout_seconds == 20
+    assert settings.edge_keepalive_seconds == 5
+    assert settings.stream_read_block_ms == 8_000
 
 
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -48,6 +48,20 @@ DEFAULT_RETRIEVE_TOP_N = 5
 DEFAULT_ENTITY_BOOST = 0.01
 DEFAULT_ANSWER_AUDIENCE = "rag-answer"
 DEFAULT_PROMPT_BUDGET_TOKENS = 6_000
+DEFAULT_LLM_MODE: Literal["test_double", "openai"] = "test_double"
+DEFAULT_LLM_BASE_URL = "http://localhost:11434/v1"
+DEFAULT_LLM_MODEL = "local-test-double"
+DEFAULT_LLM_TIMEOUT_SECONDS = 30.0
+MAX_LLM_TIMEOUT_SECONDS = 300.0
+DEFAULT_ANSWER_PROMPT_VERSION = "answer-v1"
+DEFAULT_VALKEY_URL = "redis://localhost:6379/0"
+DEFAULT_ANSWER_STREAM_MAXLEN = 2_000
+DEFAULT_ANSWER_STREAM_TTL_SECONDS = 3_600
+DEFAULT_CANCEL_TTL_SECONDS = 3_600
+DEFAULT_EDGE_AUDIENCE = "rag-edge"
+DEFAULT_EDGE_IDLE_TIMEOUT_SECONDS = 30
+DEFAULT_EDGE_KEEPALIVE_SECONDS = 10
+DEFAULT_STREAM_READ_BLOCK_MS = 15_000
 
 
 def _env(
@@ -133,6 +147,33 @@ class Settings(BaseModel):
     answer_audience: str = DEFAULT_ANSWER_AUDIENCE
     prompt_budget_tokens: int = Field(default=DEFAULT_PROMPT_BUDGET_TOKENS, ge=1)
     private_tenant: bool = False
+
+    llm_mode: Literal["test_double", "openai"] = DEFAULT_LLM_MODE
+    llm_base_url: str = DEFAULT_LLM_BASE_URL
+    llm_api_key: SecretStr | None = None
+    llm_model: str = Field(default=DEFAULT_LLM_MODEL, min_length=1, max_length=128)
+    llm_timeout_seconds: float = Field(
+        default=DEFAULT_LLM_TIMEOUT_SECONDS,
+        ge=0.1,
+        le=MAX_LLM_TIMEOUT_SECONDS,
+    )
+    llm_cost_in_per_1k: float = Field(default=0.0, ge=0.0)
+    llm_cost_out_per_1k: float = Field(default=0.0, ge=0.0)
+    answer_prompt_version: str = Field(
+        default=DEFAULT_ANSWER_PROMPT_VERSION,
+        min_length=1,
+        max_length=64,
+    )
+
+    valkey_url: str = DEFAULT_VALKEY_URL
+    answer_stream_maxlen: int = Field(default=DEFAULT_ANSWER_STREAM_MAXLEN, ge=1)
+    answer_stream_ttl_seconds: int = Field(default=DEFAULT_ANSWER_STREAM_TTL_SECONDS, ge=1)
+    cancel_ttl_seconds: int = Field(default=DEFAULT_CANCEL_TTL_SECONDS, ge=1)
+
+    edge_audience: str = DEFAULT_EDGE_AUDIENCE
+    edge_idle_timeout_seconds: int = Field(default=DEFAULT_EDGE_IDLE_TIMEOUT_SECONDS, ge=1)
+    edge_keepalive_seconds: int = Field(default=DEFAULT_EDGE_KEEPALIVE_SECONDS, ge=1)
+    stream_read_block_ms: int = Field(default=DEFAULT_STREAM_READ_BLOCK_MS, ge=1)
 
     temp_meta_table: str = "rag-temp-meta"
     temp_chunks_bucket: str = "rag-temp-chunks"
@@ -339,6 +380,22 @@ class Settings(BaseModel):
         put("answer_audience", "ANSWER_AUDIENCE")
         put("prompt_budget_tokens", "PROMPT_BUDGET_TOKENS")
         put("private_tenant", "PRIVATE_TENANT")
+        put("llm_mode", "LLM_MODE")
+        put("llm_base_url", "LLM_BASE_URL")
+        put("llm_api_key", "LLM_API_KEY")
+        put("llm_model", "LLM_MODEL")
+        put("llm_timeout_seconds", "LLM_TIMEOUT_SECONDS")
+        put("llm_cost_in_per_1k", "LLM_COST_IN_PER_1K")
+        put("llm_cost_out_per_1k", "LLM_COST_OUT_PER_1K")
+        put("answer_prompt_version", "ANSWER_PROMPT_VERSION")
+        put("valkey_url", "VALKEY_URL")
+        put("answer_stream_maxlen", "ANSWER_STREAM_MAXLEN")
+        put("answer_stream_ttl_seconds", "ANSWER_STREAM_TTL_SECONDS")
+        put("cancel_ttl_seconds", "CANCEL_TTL_SECONDS")
+        put("edge_audience", "EDGE_AUDIENCE")
+        put("edge_idle_timeout_seconds", "EDGE_IDLE_TIMEOUT_SECONDS")
+        put("edge_keepalive_seconds", "EDGE_KEEPALIVE_SECONDS")
+        put("stream_read_block_ms", "STREAM_READ_BLOCK_MS")
         put("temp_meta_table", "TEMP_META_TABLE")
         put("temp_chunks_bucket", "TEMP_CHUNKS_BUCKET")
         put("processed_bucket", "PROCESSED_BUCKET")
