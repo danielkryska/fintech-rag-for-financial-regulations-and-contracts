@@ -42,17 +42,19 @@ resource "aws_security_group" "index_writer" {
   description = "Index writer egress to VPC endpoints and OpenSearch (${var.env})"
   vpc_id      = var.vpc_id
 
-  egress {
-    description     = "HTTPS to VPC interface endpoints"
-    from_port       = 443
-    to_port         = 443
-    protocol        = "tcp"
-    security_groups = [var.endpoint_security_group_id]
-  }
-
   tags = merge(local.tags, {
     Name = "${var.name_prefix}-index-writer-${var.env}"
   })
+}
+
+resource "aws_security_group_rule" "index_writer_to_endpoints" {
+  type                     = "egress"
+  description              = "HTTPS to VPC interface endpoints"
+  security_group_id        = aws_security_group.index_writer.id
+  source_security_group_id = var.endpoint_security_group_id
+  from_port                = 443
+  to_port                  = 443
+  protocol                 = "tcp"
 }
 
 resource "aws_security_group_rule" "index_writer_to_opensearch" {
@@ -100,29 +102,31 @@ resource "aws_security_group" "opensearch" {
   description = "OpenSearch domain access (${var.env})"
   vpc_id      = var.vpc_id
 
-  dynamic "ingress" {
-    for_each = var.retrieve_security_group_id == "" ? [] : [var.retrieve_security_group_id]
-
-    content {
-      description     = "HTTPS from the retrieve worker"
-      from_port       = 443
-      to_port         = 443
-      protocol        = "tcp"
-      security_groups = [ingress.value]
-    }
-  }
-
-  egress {
-    description = "HTTPS between domain nodes"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
-    self        = true
-  }
-
   tags = merge(local.tags, {
     Name = "${var.name_prefix}-opensearch-${var.env}"
   })
+}
+
+resource "aws_security_group_rule" "retrieve_to_opensearch_ingress" {
+  count = var.retrieve_access_enabled ? 1 : 0
+
+  type                     = "ingress"
+  description              = "HTTPS from the retrieve worker"
+  security_group_id        = aws_security_group.opensearch.id
+  source_security_group_id = var.retrieve_security_group_id
+  from_port                = 443
+  to_port                  = 443
+  protocol                 = "tcp"
+}
+
+resource "aws_security_group_rule" "opensearch_self_egress" {
+  type              = "egress"
+  description       = "HTTPS between domain nodes"
+  security_group_id = aws_security_group.opensearch.id
+  self              = true
+  from_port         = 443
+  to_port           = 443
+  protocol          = "tcp"
 }
 
 resource "aws_security_group_rule" "opensearch_from_index_writer" {
@@ -136,7 +140,7 @@ resource "aws_security_group_rule" "opensearch_from_index_writer" {
 }
 
 resource "aws_security_group_rule" "retrieve_to_opensearch" {
-  count = var.retrieve_security_group_id == "" ? 0 : 1
+  count = var.retrieve_access_enabled ? 1 : 0
 
   type                     = "egress"
   description              = "HTTPS to the OpenSearch domain"

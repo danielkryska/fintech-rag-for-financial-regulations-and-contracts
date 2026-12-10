@@ -1,0 +1,3 @@
+# The local stack mounts shell scripts into Linux containers. Windows checkouts
+# default to core.autocrlf=true; force LF so /bin/sh never sees a CR.
+*.sh text eol=lf

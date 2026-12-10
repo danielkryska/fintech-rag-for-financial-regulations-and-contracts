@@ -134,17 +134,21 @@ resource "aws_security_group" "retrieve" {
   description = "Retrieval worker egress to VPC endpoints and OpenSearch (${var.env})"
   vpc_id      = var.vpc_id
 
-  egress {
-    description     = "HTTPS to VPC interface endpoints"
-    from_port       = 443
-    to_port         = 443
-    protocol        = "tcp"
-    security_groups = [var.endpoint_security_group_id]
-  }
-
   tags = merge(local.tags, {
     Name = "${var.name_prefix}-retrieve-${var.env}"
   })
+}
+
+# The OpenSearch egress is added by the indexing module, which owns the domain
+# security group; every rule on this group is a separate resource.
+resource "aws_security_group_rule" "retrieve_to_endpoints" {
+  type                     = "egress"
+  description              = "HTTPS to VPC interface endpoints"
+  security_group_id        = aws_security_group.retrieve.id
+  source_security_group_id = var.endpoint_security_group_id
+  from_port                = 443
+  to_port                  = 443
+  protocol                 = "tcp"
 }
 
 resource "aws_security_group" "context_builder" {
