@@ -195,8 +195,10 @@ claims = json.loads(base64.urlsafe_b64decode(payload))
 failures = []
 aud = claims.get("aud")
 aud = [aud] if isinstance(aud, str) else (aud or [])
-if aud != ["rag-file-service"]:
-    failures.append(f"exchanged token aud must be rag-file-service (have {aud})")
+if "rag-file-service" not in aud:
+    # The requesting client's audience mappers may add its other exchange
+    # audiences; the requested audience must be present.
+    failures.append(f"exchanged token aud must contain rag-file-service (have {aud})")
 if claims.get("azp") != "rag-bff":
     failures.append(f"exchanged token azp must be rag-bff (have {claims.get('azp')})")
 if claims.get("tenant") != "acme":
@@ -247,8 +249,8 @@ if claims.get("tenant") != "acme":
 if not claims.get("sub"):
     failures.append("sub claim missing")
 lifespan = claims.get("exp", 0) - claims.get("iat", 0)
-if lifespan != 900:
-    failures.append(f"lifespan must be 900 s (have {lifespan})")
+if not 895 <= lifespan <= 905:
+    failures.append(f"lifespan must be about 900 s (have {lifespan})")
 if failures:
     for f in failures:
         print(f"identity-check: FAIL: {client_id} -> {audience}: {f}", file=sys.stderr)

@@ -267,6 +267,16 @@
             "access.token.claim": "true",
             "id.token.claim": "false"
           }
+        },
+        {
+          "name": "audience-rag-pii-hydration",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "rag-pii-hydration",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
         }
       ]
     },
@@ -420,7 +430,19 @@
         "standard.token.exchange.enabled": "true",
         "access.token.lifespan": "900"
       },
-      "defaultClientScopes": ["rag-claims"]
+      "defaultClientScopes": ["rag-claims"],
+      "protocolMappers": [
+        {
+          "name": "audience-rag-query-prep",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "rag-query-prep",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     },
     {
       "clientId": "rag-query-prep",
@@ -438,7 +460,19 @@
         "standard.token.exchange.enabled": "true",
         "access.token.lifespan": "900"
       },
-      "defaultClientScopes": ["rag-claims"]
+      "defaultClientScopes": ["rag-claims"],
+      "protocolMappers": [
+        {
+          "name": "audience-rag-retrieve",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "rag-retrieve",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     },
     {
       "clientId": "rag-retrieve",
@@ -456,7 +490,19 @@
         "standard.token.exchange.enabled": "true",
         "access.token.lifespan": "900"
       },
-      "defaultClientScopes": ["rag-claims"]
+      "defaultClientScopes": ["rag-claims"],
+      "protocolMappers": [
+        {
+          "name": "audience-rag-context-builder",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "rag-context-builder",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     },
     {
       "clientId": "rag-context-builder",
@@ -474,7 +520,19 @@
         "standard.token.exchange.enabled": "true",
         "access.token.lifespan": "900"
       },
-      "defaultClientScopes": ["rag-claims"]
+      "defaultClientScopes": ["rag-claims"],
+      "protocolMappers": [
+        {
+          "name": "audience-rag-answer",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "rag-answer",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
     },
     {
       "clientId": "rag-answer",

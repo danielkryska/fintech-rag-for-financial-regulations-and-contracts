@@ -26,8 +26,9 @@ container keeps its realm until it is recreated.
   live 15 minutes (`access.token.lifespan = 900`, and the BFF allows the exchanged token to
   outlive the subject token so the 15-minute value is reachable).
 - Audience mappers: `rag-web` and `rag-eval-user` emit `aud = rag-bff` and `aud = rag-edge`;
-  `rag-bff` may request the `rag-file-service` audience for token exchange; each service client
-  emits its own client id as audience.
+  `rag-bff` may request the `rag-file-service` and `rag-pii-hydration` audiences for token
+  exchange; the other query-hop clients map the next hop's audience. Keycloak rejects a token
+  exchange whose requested audience is not mapped on the requesting client.
 - Token exchange chain: `rag-bff` → `rag-pii-hydration` → `rag-query-prep` → `rag-retrieve` →
   `rag-context-builder` → `rag-answer`. Each hop is a confidential client and carries the
   `rag-claims` scope, so the exchanged token keeps `sub` and `tenant`.
