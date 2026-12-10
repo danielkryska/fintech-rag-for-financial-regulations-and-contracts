@@ -3,6 +3,24 @@ import { ApiError } from "../api/client";
 import type { StreamEvent } from "../api/types";
 import { EDGE_BASE_URL } from "../config";
 
+const RETRY_BACKOFF_MS = [400, 800, 1600] as const;
+
+interface TerminalStreamError extends Error {
+  terminal: true;
+}
+
+function terminalError(message: string): TerminalStreamError {
+  return Object.assign(new Error(message), { terminal: true as const });
+}
+
+function isTerminal(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { terminal?: unknown }).terminal === true
+  );
+}
+
 export function resolveEdgeUrl(pathOrUrl: string): string {
   if (/^https?:\/\//i.test(pathOrUrl)) {
     return pathOrUrl;
@@ -28,6 +46,8 @@ export function openAnswerStream({
   onClose,
   onError,
 }: OpenAnswerStreamOptions): void {
+  let retries = 0;
+
   void fetchEventSource(resolveEdgeUrl(streamUrl), {
     method: "GET",
     headers: {
@@ -40,14 +60,19 @@ export function openAnswerStream({
     openWhenHidden: true,
     async onopen(response) {
       if (!response.ok) {
-        throw new Error(`The answer stream failed (${response.status}).`);
+        throw terminalError(
+          `The answer stream failed (${response.status}).`,
+        );
       }
       const contentType = response.headers.get("content-type") ?? "";
       if (!contentType.startsWith("text/event-stream")) {
-        throw new Error("The answer stream returned an unexpected response.");
+        throw terminalError(
+          "The answer stream returned an unexpected response.",
+        );
       }
     },
     onmessage(message) {
+      retries = 0;
       if (!message.data) {
         return;
       }
@@ -61,8 +86,19 @@ export function openAnswerStream({
       onClose();
     },
     onerror(error) {
-      onError(error instanceof Error ? error : new Error(String(error)));
+      if (isTerminal(error) || retries >= RETRY_BACKOFF_MS.length) {
+        // Throwing makes fetch-event-source dispose and reject; the promise
+        // catch below then reports one terminal error to the page.
+        throw error;
+      }
+      const delay = RETRY_BACKOFF_MS[retries];
+      retries += 1;
+      // Returning a delay keeps the stream alive and lets fetch-event-source
+      // reconnect with the last SSE id it saw in its Last-Event-ID header.
+      return delay;
     },
+  }).catch((error: unknown) => {
+    onError(error instanceof Error ? error : new Error(String(error)));
   });
 }
 

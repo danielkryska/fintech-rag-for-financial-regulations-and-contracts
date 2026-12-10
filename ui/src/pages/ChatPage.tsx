@@ -107,6 +107,7 @@ export function ChatPage() {
   const activeMsgIdRef = useRef<string | null>(null);
   const streamUrlRef = useRef<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
+  const seenSeqsRef = useRef<Map<string, Set<number>>>(new Map());
 
   useEffect(() => {
     mountedRef.current = true;
@@ -164,6 +165,15 @@ export function ChatPage() {
 
   const handleEvent = useCallback(
     (exchangeId: string, event: StreamEvent) => {
+      // A reconnect replays from Last-Event-ID and can repeat the boundary
+      // event, so seq is the idempotency key for every event type.
+      const seen = seenSeqsRef.current.get(exchangeId) ?? new Set<number>();
+      if (seen.has(event.seq)) {
+        return;
+      }
+      seen.add(event.seq);
+      seenSeqsRef.current.set(exchangeId, seen);
+
       if (event.type === "final") {
         finish(exchangeId, {
           outcome: event.outcome ?? null,

@@ -6,6 +6,7 @@ import { API_BASE_URL, EDGE_BASE_URL } from "../config";
 import type { DocumentGet } from "../api/types";
 import { server } from "../mocks/server";
 import {
+  droppedSseResponse,
   getChatMockFeedback,
   lastChatMockRecord,
   sseResponse,
@@ -156,6 +157,55 @@ describe("ChatPage", () => {
 
     await waitFor(() => expect(cancelCalls).toBe(1));
     expect(await screen.findByText("Stopped.")).toBeInTheDocument();
+  });
+
+  it("reconnects with Last-Event-ID and drops replayed seqs", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    const lastEventIds: Array<string | null> = [];
+    server.use(
+      http.get(`${EDGE_BASE_URL}/stream/:msgId`, ({ request }) => {
+        calls += 1;
+        lastEventIds.push(request.headers.get("last-event-id"));
+        if (calls === 1) {
+          return droppedSseResponse([
+            streamEvent("stream-test", 1, {
+              type: "status",
+              status: "generating",
+            }),
+            streamEvent("stream-test", 2, {
+              type: "token",
+              text: "Hello ",
+            }),
+          ]);
+        }
+        return sseResponse([
+          streamEvent("stream-test", 2, {
+            type: "token",
+            text: "Hello ",
+          }),
+          streamEvent("stream-test", 3, {
+            type: "token",
+            text: "world",
+          }),
+          streamEvent("stream-test", 4, {
+            type: "final",
+            outcome: "answered",
+          }),
+        ]);
+      }),
+    );
+    renderChat();
+
+    await ask(user, "Resume this answer");
+
+    expect(
+      await screen.findByText("Hello world", undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(calls).toBe(2));
+    expect(lastEventIds[1]).toBe("2-0");
+    expect(screen.queryByText("Hello Hello world")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Error STREAM_FAILED/)).not.toBeInTheDocument();
   });
 
   it("styles an insufficient-context answer distinctly", async () => {

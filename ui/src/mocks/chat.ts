@@ -188,6 +188,32 @@ export function sseResponse(
   });
 }
 
+export function droppedSseResponse(events: StreamEvent[]) {
+  const encoder = new TextEncoder();
+  const payload = events.map(encodeFrame).join("");
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(payload));
+      // Let the client parse the frames it already has, then fail the body so
+      // fetch-event-source reconnects instead of treating it as a clean end.
+      window.setTimeout(() => {
+        try {
+          controller.error(new Error("stream dropped"));
+        } catch {
+          // The consumer already closed the body.
+        }
+      }, 25);
+    },
+  });
+  return new HttpResponse(stream, {
+    status: 200,
+    headers: {
+      "content-type": "text/event-stream",
+      "cache-control": "no-cache",
+    },
+  });
+}
+
 function unauthorized(): Response {
   return HttpResponse.json({ message: "Unauthorized" }, { status: 401 });
 }
