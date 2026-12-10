@@ -27,6 +27,15 @@ class StubService:
 class FakeApplication:
     intake: StubService
     cors_allow_origin: str | None = None
+    feedback: Any = None
+
+
+class StubFeedback:
+    def __init__(self) -> None:
+        self.calls: list[Any] = []
+
+    async def submit(self, request: Any, *, user_id: str) -> None:
+        self.calls.append((request, user_id))
 
 
 def _event() -> dict[str, Any]:
@@ -57,6 +66,23 @@ def test_http_request_is_dispatched(monkeypatch: pytest.MonkeyPatch) -> None:
     assert response["statusCode"] == 202
     assert json.loads(response["body"])["msgId"] == MSG_ID
     assert service.calls[0]["request"].question == "A question?"
+
+
+def test_feedback_request_is_dispatched(monkeypatch: pytest.MonkeyPatch) -> None:
+    feedback = StubFeedback()
+    _install(monkeypatch, FakeApplication(intake=StubService(), feedback=feedback))
+    event = _event()
+    event["httpMethod"] = "POST"
+    event["resource"] = "/feedback"
+    event["path"] = "/feedback"
+    event["queryStringParameters"] = None
+    event["body"] = json.dumps({"msgId": "msg-1", "rating": "up"})
+
+    response = main_module.lambda_handler(event, None)
+
+    assert response["statusCode"] == 204
+    assert len(feedback.calls) == 1
+    assert feedback.calls[0][1] == "u-1017"
 
 
 def test_http_response_carries_the_configured_cors_origin(

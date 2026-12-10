@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from rag.bff.models import QuestionRecord
+from rag.bff.models import FeedbackRecord, QuestionRecord
 from rag.commons.auth import Entitlements
 from rag.commons.messaging import OutgoingMessage
 from rag.commons.uow import AuditEntry
@@ -68,10 +68,24 @@ class FakeQuota:
 
 
 class FakeQuestions:
-    def __init__(self) -> None:
-        self.records: list[QuestionRecord] = []
+    def __init__(self, records: list[QuestionRecord] | None = None) -> None:
+        self.records: list[QuestionRecord] = list(records or [])
 
     async def put(self, record: QuestionRecord) -> None:
+        self.records.append(record)
+
+    async def get(self, msg_id: str) -> QuestionRecord | None:
+        for record in self.records:
+            if record.msg_id == msg_id:
+                return record
+        return None
+
+
+class FakeFeedback:
+    def __init__(self) -> None:
+        self.records: list[FeedbackRecord] = []
+
+    async def put(self, record: FeedbackRecord) -> None:
         self.records.append(record)
 
 

@@ -15,7 +15,7 @@ from botocore.exceptions import ClientError
 from rag.bff.models import QuestionRecord
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.errors import ErrorCode, TransientError
-from rag.commons.iso_time import to_iso
+from rag.commons.iso_time import parse_iso, to_iso
 
 TABLE_PK = "PK"
 DEFAULT_TTL_SECONDS = 86_400
@@ -44,6 +44,30 @@ class QuestionsRepository:
             "expiresAt": self._serializer.serialize(self._expires_at(record)),
         }
 
+    async def get(self, msg_id: str) -> QuestionRecord | None:
+        try:
+            async with self._session.client("dynamodb") as client:
+                response = await client.get_item(
+                    TableName=self._table_name,
+                    Key={TABLE_PK: {"S": msg_id}},
+                    ConsistentRead=True,
+                )
+        except ClientError as exc:
+            raise _store_unavailable(exc) from exc
+        item = response.get("Item")
+        if not isinstance(item, dict):
+            return None
+        try:
+            return QuestionRecord(
+                msg_id=str(item["PK"]["S"]),
+                user_id=str(item["userId"]["S"]),
+                tenant=str(item["tenant"]["S"]),
+                created_at=parse_iso(str(item["createdAt"]["S"])),
+                status=str(item["status"]["S"]),
+            )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise _store_unavailable(exc) from exc
+
     async def put(self, record: QuestionRecord) -> None:
         try:
             async with self._session.client("dynamodb") as client:
@@ -52,11 +76,15 @@ class QuestionsRepository:
                     Item=self.to_item(record),
                 )
         except ClientError as exc:
-            raise TransientError(
-                ErrorCode.DEPENDENCY_UNAVAILABLE,
-                "the questions store is unavailable",
-                cause=exc,
-            ) from exc
+            raise _store_unavailable(exc) from exc
 
     def _expires_at(self, record: QuestionRecord) -> int:
         return int(record.created_at.timestamp()) + self._ttl_seconds
+
+
+def _store_unavailable(cause: BaseException | None = None) -> TransientError:
+    return TransientError(
+        ErrorCode.DEPENDENCY_UNAVAILABLE,
+        "the questions store is unavailable",
+        cause=cause,
+    )

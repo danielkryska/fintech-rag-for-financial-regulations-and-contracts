@@ -14,3 +14,13 @@ class QuestionRecord:
     tenant: str
     created_at: datetime
     status: str = "accepted"
+
+
+@dataclass(frozen=True, slots=True)
+class FeedbackRecord:
+    msg_id: str
+    user_id: str
+    tenant: str
+    rating: Literal["up", "down"]
+    reason_code: str | None
+    updated_at: datetime

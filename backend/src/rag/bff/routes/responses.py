@@ -54,3 +54,10 @@ def error_response(error: AppError, *, allow_origin: str | None = None) -> dict[
         {"errorCode": str(error.code)},
         allow_origin=allow_origin,
     )
+
+
+def no_content_response(*, allow_origin: str | None = None) -> dict[str, Any]:
+    headers: dict[str, str] = {}
+    if allow_origin:
+        headers["Access-Control-Allow-Origin"] = allow_origin
+    return {"statusCode": 204, "headers": headers, "body": ""}

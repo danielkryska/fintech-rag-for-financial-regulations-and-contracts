@@ -115,6 +115,7 @@ class Settings(BaseModel):
 
     questions_table: str = "rag-questions"
     quota_table: str = "rag-quota"
+    feedback_table: str = "rag-feedback"
     pii_hydration_queue_url: str = ""
     pii_hydration_audience: str = DEFAULT_PII_HYDRATION_AUDIENCE
     question_stream_path: str = DEFAULT_QUESTION_STREAM_PATH
@@ -358,6 +359,7 @@ class Settings(BaseModel):
         put("max_upload_bytes", "MAX_UPLOAD_BYTES")
         put("questions_table", "QUESTIONS_TABLE")
         put("quota_table", "QUOTA_TABLE")
+        put("feedback_table", "FEEDBACK_TABLE")
         put("pii_hydration_queue_url", "PII_HYDRATION_QUEUE_URL")
         put("pii_hydration_audience", "PII_HYDRATION_AUDIENCE")
         put("question_stream_path", "QUESTION_STREAM_PATH")

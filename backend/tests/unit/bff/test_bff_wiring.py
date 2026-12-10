@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import asyncio
 
-from bff_fakes import NOW, FakeAudit, FakeQuestions, FakeQueue
+from bff_fakes import NOW, FakeAudit, FakeFeedback, FakeQuestions, FakeQueue
 
 from rag.bff import app as app_module
 from rag.bff.app import build_application
-from rag.bff.models import QuestionRecord
+from rag.bff.models import FeedbackRecord, QuestionRecord
 from rag.bff.uow import BffUnitOfWork
 from rag.commons.messaging import OutgoingMessage
 from rag.commons.settings import Settings
@@ -18,6 +18,7 @@ def test_build_application_wires_without_network_calls() -> None:
         service_name="rag-bff-test",
         questions_table="rag-questions-test",
         quota_table="rag-quota-test",
+        feedback_table="rag-feedback-test",
         pii_hydration_queue_url="http://localhost:4566/000000000000/rag-pii-hydration.fifo",
         aws_endpoint_url="http://localhost:4566",
         keycloak_url="http://localhost:8080",
@@ -26,6 +27,7 @@ def test_build_application_wires_without_network_calls() -> None:
     application = build_application(settings)
 
     assert application.intake is not None
+    assert application.feedback is not None
     assert application.cors_allow_origin == settings.cors_allow_origin
 
 
@@ -96,4 +98,31 @@ def test_unit_of_work_rollback_writes_nothing() -> None:
 
     assert questions.records == []
     assert audit.entries == []
+    assert queue.messages == []
+
+
+def test_unit_of_work_writes_feedback_and_audit_once() -> None:
+    questions = FakeQuestions()
+    audit = FakeAudit()
+    queue = FakeQueue()
+    feedback = FakeFeedback()
+    unit_of_work = BffUnitOfWork(questions, audit, queue, feedback)  # type: ignore[arg-type]
+    unit_of_work.stage_feedback(
+        FeedbackRecord(
+            msg_id="msg-1",
+            user_id="u-1",
+            tenant="acme",
+            rating="up",
+            reason_code=None,
+            updated_at=NOW,
+        )
+    )
+    unit_of_work.add_audit(AuditEntry(tenant="acme", stage="feedback", msg_id="msg-1"))
+
+    asyncio.run(unit_of_work.commit())
+    asyncio.run(unit_of_work.commit())
+
+    assert len(feedback.records) == 1
+    assert len(audit.entries) == 1
+    assert questions.records == []
     assert queue.messages == []

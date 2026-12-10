@@ -20,7 +20,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from rag.bff.app import Application, build_application
-from rag.bff.routes.questions import handle_http
+from rag.bff.routes.dispatch import handle_http
 from rag.bff.routes.responses import json_response
 from rag.commons.settings import Settings
 from rag.commons.telemetry import bind_log_fields, setup_logging
@@ -57,10 +57,10 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
     if not isinstance(event, Mapping):
         return _malformed_response(application.cors_allow_origin)
     started = time.monotonic()
-    with bind_log_fields(stage="intake", tenant=_tenant(event)):
+    with bind_log_fields(stage=_stage(event), tenant=_tenant(event)):
         response = await handle_http(
             dict(event),
-            application.intake,
+            application,
             allow_origin=application.cors_allow_origin,
         )
         with bind_log_fields(**_accepted_log_fields(response)):
@@ -73,6 +73,11 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
                 (time.monotonic() - started) * 1000.0,
             )
     return response
+
+
+def _stage(event: Mapping[str, Any]) -> str:
+    resource = _field(event, "resource") or _field(event, "path")
+    return "feedback" if resource.rstrip("/").endswith("/feedback") else "intake"
 
 
 def _tenant(event: Mapping[str, Any]) -> str | None:

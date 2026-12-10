@@ -246,6 +246,7 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa
     defaults = Settings.from_env({})
     assert defaults.questions_table == "rag-questions"
     assert defaults.quota_table == "rag-quota"
+    assert defaults.feedback_table == "rag-feedback"
     assert defaults.pii_hydration_audience == "rag-pii-hydration"
     assert defaults.question_stream_path == "/stream"
     assert defaults.question_record_ttl_seconds == 86_400
@@ -287,6 +288,7 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa
         {
             "QUESTIONS_TABLE": "rag-questions-local",
             "QUOTA_TABLE": "rag-quota-local",
+            "FEEDBACK_TABLE": "rag-feedback-local",
             "PII_HYDRATION_QUEUE_URL": (
                 "http://localhost:4566/000000000000/rag-pii-hydration.fifo"
             ),
@@ -334,6 +336,7 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa
 
     assert settings.questions_table == "rag-questions-local"
     assert settings.quota_table == "rag-quota-local"
+    assert settings.feedback_table == "rag-feedback-local"
     assert settings.pii_hydration_queue_url.endswith("rag-pii-hydration.fifo")
     assert settings.pii_hydration_audience == "rag-pii-hydration-local"
     assert settings.question_stream_path == "/answers"

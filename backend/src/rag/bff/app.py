@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from rag.bff.business.feedback import FeedbackService
 from rag.bff.business.intake import QuestionIntakeService
 from rag.bff.business.quota import QuotaGate
+from rag.bff.repositories.feedback import FeedbackRepository
 from rag.bff.repositories.questions import QuestionsRepository
 from rag.bff.repositories.queue import HydrationQueueRepository
 from rag.bff.repositories.quota import QuotaRepository
@@ -21,6 +23,7 @@ from rag.file_service.repositories.directory import DirectoryRepository
 class Application:
     intake: QuestionIntakeService
     cors_allow_origin: str
+    feedback: FeedbackService | None = None
 
 
 def build_application(settings: Settings) -> Application:
@@ -30,6 +33,7 @@ def build_application(settings: Settings) -> Application:
         settings.questions_table,
         ttl_seconds=settings.question_record_ttl_seconds,
     )
+    feedback = FeedbackRepository(session, settings.feedback_table)
     quota = QuotaRepository(
         session,
         settings.quota_table,
@@ -51,7 +55,7 @@ def build_application(settings: Settings) -> Application:
         return await auth.exchange_token(token, audience=settings.pii_hydration_audience)
 
     def unit_of_work() -> BffUnitOfWork:
-        return BffUnitOfWork(questions, audit, queue)
+        return BffUnitOfWork(questions, audit, queue, feedback)
 
     intake = QuestionIntakeService(
         entitlements,
@@ -60,4 +64,9 @@ def build_application(settings: Settings) -> Application:
         exchange_token,
         stream_path=settings.question_stream_path,
     )
-    return Application(intake=intake, cors_allow_origin=settings.cors_allow_origin)
+    feedback_service = FeedbackService(questions, unit_of_work)
+    return Application(
+        intake=intake,
+        feedback=feedback_service,
+        cors_allow_origin=settings.cors_allow_origin,
+    )
