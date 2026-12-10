@@ -12,7 +12,9 @@ import asyncio
 import logging
 import threading
 import time
+import traceback
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Any
 
 from rag.answer_worker.app import Application, build_application
@@ -71,12 +73,13 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
                 )
                 if exc.is_transient:
                     failures.append({"itemIdentifier": message.message_id})
-            except Exception:  # an unexpected failure is retried, then redriven
-                logger.error(
-                    "answer_worker message_id=%s outcome=retry code=INTERNAL latency_ms=%.2f",
-                    message.message_id,
-                    (time.monotonic() - started) * 1000.0,
-                )
+            except Exception as exc:  # an unexpected failure is retried, then redriven
+                with bind_log_fields(error=type(exc).__name__, stack=_stack(exc)):
+                    logger.error(
+                        "answer_worker message_id=%s outcome=retry code=INTERNAL latency_ms=%.2f",
+                        message.message_id,
+                        (time.monotonic() - started) * 1000.0,
+                    )
                 failures.append({"itemIdentifier": message.message_id})
             else:
                 logger.info(
@@ -89,6 +92,16 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
 
 def _is_sqs_event(event: Any) -> bool:
     return isinstance(event, dict) and isinstance(event.get("Records"), list)
+
+
+def _stack(exc: BaseException) -> str:
+    """Frame locations only: the exception message may carry prompt content."""
+    frames = traceback.extract_tb(exc.__traceback__)[-8:]
+    if not frames:
+        return "-"
+    return " <- ".join(
+        f"{Path(frame.filename).name}:{frame.lineno}:{frame.name}" for frame in frames
+    )
 
 
 def _message_log_fields(message: IncomingMessage) -> dict[str, Any]:

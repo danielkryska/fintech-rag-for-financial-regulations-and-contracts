@@ -21,7 +21,7 @@ from rag.answer_worker.repositories.llm import ChatClient
 from rag.answer_worker.repositories.stream import AnswerStreamRepository
 from rag.answer_worker.uow import AnswerUnitOfWork, UsageRecord
 from rag.commons.auth import Claims
-from rag.commons.errors import AppError, ErrorCode, PermanentError, TransientError
+from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.commons.messaging import IncomingMessage
 from rag.contracts.dtos import AnswerRequested, StreamEvent, StreamUsage
 
@@ -413,14 +413,15 @@ class AnswerService:
     async def _is_cancelled(self, msg_id: str) -> bool:
         try:
             return await self._stream.is_cancelled(msg_id)
-        except TransientError:
+        except Exception as exc:  # a cancel probe must not kill an answer
+            logger.warning("answer cancel check failed error=%s", type(exc).__name__)
             return False
 
     async def _expire(self, msg_id: str) -> None:
         try:
             await self._stream.expire(msg_id)
-        except AppError as exc:
-            logger.warning("answer stream expiry failed code=%s", exc.code)
+        except Exception as exc:  # the final is already published; expiry is best effort
+            logger.warning("answer stream expiry failed error=%s", type(exc).__name__)
 
 
 __all__ = ["AnswerService"]

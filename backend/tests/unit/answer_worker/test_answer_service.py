@@ -229,3 +229,37 @@ def test_the_final_event_carries_the_context_builder_evaluation_flag() -> None:
     _run(state, make_ready(evaluation=True))
 
     assert state.audit.records[0].evaluation is True
+
+
+class BrokenCancelStream(FakeStream):
+    async def is_cancelled(self, msg_id: str) -> bool:
+        raise RuntimeError("the cancel probe is unavailable")
+
+
+class BrokenExpiryStream(FakeStream):
+    async def expire(self, msg_id: str) -> None:
+        raise RuntimeError("the stream expiry is unavailable")
+
+
+def test_a_cancel_probe_failure_does_not_stop_the_answer() -> None:
+    state = harness(stream=BrokenCancelStream(), llm=FakeLLM("<Person_17> is not liable [1]."))
+
+    _run(state)
+
+    events = _events(state)
+    assert events[0].type == "status"
+    assert events[0].status == "generating"
+    assert events[-1].outcome == "answered"
+    assert state.audit.records[0].outcome == "ok"
+
+
+def test_a_stream_expiry_failure_after_the_final_does_not_fail_the_message() -> None:
+    state = harness(stream=BrokenExpiryStream(), llm=FakeLLM("<Person_17> is not liable [1]."))
+
+    _run(state)
+
+    events = _events(state)
+    assert events[-1].type == "final"
+    assert events[-1].outcome == "answered"
+    assert state.audit.records[0].outcome == "ok"
+    assert state.usage.calls

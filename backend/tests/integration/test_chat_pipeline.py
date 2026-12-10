@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -132,6 +133,12 @@ def _final(events: list[tuple[str | None, str, dict[str, Any]]]) -> dict[str, An
     return next(data for _, event_type, data in events if event_type == "final")
 
 
+def _answer_audit(stack: Stack, msg_id: str) -> dict[str, Any]:
+    at = datetime.now(UTC)
+    key = f"audit/acme/{at:%Y/%m/%d}/{msg_id}/answer/1.json"
+    return json.loads(stack.read_object(stack.settings.audit_bucket, key))
+
+
 def _cancel(edge_base: str, token: str, msg_id: str) -> None:
     response = httpx.post(
         f"{edge_base}/stream/{msg_id}/cancel",
@@ -176,7 +183,8 @@ def test_bob_cannot_use_a_geneva_only_file_and_gets_insufficient_context(
     assert not [data for _, kind, data in events if kind == "citation"]
     final = _final(events)
     assert final["outcome"] == "insufficientContext"
-    assert final["reasonCode"] == "NO_PASSAGES"
+    # The stream contract carries the outcome; the audit carries the reason code.
+    assert _answer_audit(stack, accepted["msgId"])["reasonCode"] == "NO_PASSAGES"
 
 
 def test_stop_cancels_the_stream(stack: Stack, edge_base: str) -> None:

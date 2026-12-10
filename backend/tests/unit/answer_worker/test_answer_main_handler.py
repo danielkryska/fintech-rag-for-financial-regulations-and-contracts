@@ -100,7 +100,7 @@ def test_non_mapping_records_are_skipped() -> None:
     assert worker.messages == []
 
 
-def _json_log_for(event: dict[str, Any]) -> dict[str, Any]:
+def _json_log_for(event: dict[str, Any], worker: FakeWorker | None = None) -> dict[str, Any]:
     stream = io.StringIO()
     handler = logging.StreamHandler(stream)
     handler.setFormatter(JsonFormatter())
@@ -111,7 +111,7 @@ def _json_log_for(event: dict[str, Any]) -> dict[str, Any]:
     logger.setLevel(logging.INFO)
     logger.propagate = False
     try:
-        asyncio.run(_handle(event, _application(FakeWorker())))
+        asyncio.run(_handle(event, _application(worker or FakeWorker())))
     finally:
         logger.removeHandler(handler)
         logger.setLevel(previous_level)
@@ -127,3 +127,18 @@ def test_logs_carry_ids_and_never_the_prompt_or_answer() -> None:
     assert payload["tenant"] == "acme"
     assert "prompt" not in payload
     assert "liable" not in json.dumps(payload)
+
+
+def test_an_unexpected_failure_logs_a_safe_stack_without_the_message() -> None:
+    secret = "secret prompt <Person_17>"
+    worker = FakeWorker(error=RuntimeError(secret))
+
+    payload = _json_log_for(_sqs_event(_body()), worker)
+    rendered = json.dumps(payload)
+
+    assert payload["error"] == "RuntimeError"
+    assert "test_answer_main_handler" in payload["stack"]
+    assert "INTERNAL" in payload["message"]
+    assert payload["msgId"] == MSG_ID
+    assert "secret" not in rendered
+    assert "<Person_17>" not in rendered

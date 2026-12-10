@@ -104,6 +104,39 @@ def test_the_stream_repository_writes_an_event_with_maxlen() -> None:
     assert kwargs["approximate"] is True
 
 
+class LoopBoundClient(FakeClient):
+    def __init__(self) -> None:
+        super().__init__()
+        self.loop = asyncio.get_running_loop()
+
+    async def xadd(self, name: str, fields: dict[str, Any], **kwargs: Any) -> str:
+        assert asyncio.get_running_loop() is self.loop
+        return await super().xadd(name, fields, **kwargs)
+
+
+def test_the_stream_client_is_created_for_each_event_loop() -> None:
+    created: list[LoopBoundClient] = []
+
+    def factory() -> LoopBoundClient:
+        client = LoopBoundClient()
+        created.append(client)
+        return client
+
+    repository = AnswerStreamRepository(
+        "redis://valkey:6379/0",
+        maxlen=2000,
+        stream_ttl_seconds=3600,
+        client_factory=factory,
+    )
+    event = StreamEvent(msgId=MSG_ID, seq=1, type="status", status="generating")
+
+    asyncio.run(repository.xadd(event))
+    asyncio.run(repository.xadd(event))
+
+    assert len(created) == 2
+    assert all(client.calls for client in created)
+
+
 def test_the_stream_repository_reads_the_cancel_key_and_sets_the_ttl() -> None:
     client = FakeClient()
     repository = AnswerStreamRepository(
