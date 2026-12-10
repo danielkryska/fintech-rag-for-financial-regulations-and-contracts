@@ -229,6 +229,21 @@ def test_answer_requested_forwards_the_evaluation_flag() -> None:
     assert "evaluation?: boolean;" in TS_PATH.read_text(encoding="utf-8")
 
 
+def test_answer_requested_enforces_the_conditional_outcome_fields() -> None:
+    ready = _example("answer-requested", 0)
+    without_prompt = dict(ready)
+    del without_prompt["prompt"]
+    assert _schema_errors("answer-requested", without_prompt)
+    dtos.AnswerRequested.model_validate(ready)
+
+    for index in (1, 2):
+        outcome = _example("answer-requested", index)
+        without_reason = dict(outcome)
+        del without_reason["reasonCode"]
+        assert _schema_errors("answer-requested", without_reason)
+        dtos.AnswerRequested.model_validate(outcome)
+
+
 def test_prepared_query_message_enforces_the_outcome_fields() -> None:
     prepared = _example("prepared-query-message")
     without_query = dict(prepared)

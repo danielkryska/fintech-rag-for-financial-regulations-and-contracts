@@ -155,6 +155,18 @@ def test_frames_replay_and_close_after_final() -> None:
     assert close.counts["events"] == 3
 
 
+def test_a_reconnect_resumes_after_the_last_event_id() -> None:
+    final = event(3, "final", outcome="answered").model_dump_json()
+    state = harness(stream=FakeStream([[("3-0", final)]]))
+
+    frames = _frames(state, _session(last_id="2-0"))
+
+    assert state.stream.reads[0] == (MSG_ID, "2-0", 15_000)
+    assert len(frames) == 1
+    assert "id: 3-0" in frames[0]
+    assert "id: 2-0" not in frames[0]
+
+
 def test_frames_drop_a_duplicate_sequence_number() -> None:
     first = event(1, "status", status="generating").model_dump_json()
     batches = [

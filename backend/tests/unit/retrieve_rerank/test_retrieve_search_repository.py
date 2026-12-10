@@ -90,6 +90,8 @@ def test_dense_query_carries_the_same_filters_and_the_vector() -> None:
     assert knn["vector"] == [0.1, 0.2, 0.3]
     assert knn["k"] == 20
     assert {"term": {"tenant": "acme"}} in knn["filter"]["bool"]["filter"]
+    assert {"terms": {"aclGroups": ["/acme/geneva"]}} in knn["filter"]["bool"]["filter"]
+    assert {"terms": {"docId": ["doc-1"]}} in knn["filter"]["bool"]["filter"]
 
 
 def test_a_doc_class_filter_is_added_when_present() -> None:
