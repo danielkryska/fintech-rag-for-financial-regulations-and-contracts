@@ -11,7 +11,7 @@ from bff_fakes import MSG_ID
 
 from rag.bff import main as main_module
 from rag.commons.telemetry import JsonFormatter
-from rag.contracts.dtos import QuestionAccepted
+from rag.contracts.dtos import ChunkPassage, QuestionAccepted
 
 
 class StubService:
@@ -28,6 +28,7 @@ class FakeApplication:
     intake: StubService
     cors_allow_origin: str | None = None
     feedback: Any = None
+    chunks: Any = None
 
 
 class StubFeedback:
@@ -36,6 +37,22 @@ class StubFeedback:
 
     async def submit(self, request: Any, *, user_id: str) -> None:
         self.calls.append((request, user_id))
+
+
+class StubChunks:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str]] = []
+
+    async def get(self, chunk_id: str, user_id: str) -> ChunkPassage:
+        self.calls.append((chunk_id, user_id))
+        return ChunkPassage(
+            chunkId=chunk_id,
+            docId="doc-1",
+            title="Liability",
+            pageStart=1,
+            pageEnd=1,
+            text="The supplier is not liable for <Person_17>.",
+        )
 
 
 def _event() -> dict[str, Any]:
@@ -83,6 +100,24 @@ def test_feedback_request_is_dispatched(monkeypatch: pytest.MonkeyPatch) -> None
     assert response["statusCode"] == 204
     assert len(feedback.calls) == 1
     assert feedback.calls[0][1] == "u-1017"
+
+
+def test_chunk_request_is_dispatched(monkeypatch: pytest.MonkeyPatch) -> None:
+    chunks = StubChunks()
+    _install(monkeypatch, FakeApplication(intake=StubService(), chunks=chunks))
+    event = _event()
+    event["httpMethod"] = "GET"
+    event["resource"] = "/chunks/{chunkId}"
+    event["path"] = "/chunks/0000000000000001"
+    event["pathParameters"] = {"chunkId": "0000000000000001"}
+    event["queryStringParameters"] = None
+    event["body"] = None
+
+    response = main_module.lambda_handler(event, None)
+
+    assert response["statusCode"] == 200
+    assert json.loads(response["body"])["chunkId"] == "0000000000000001"
+    assert chunks.calls == [("0000000000000001", "u-1017")]
 
 
 def test_http_response_carries_the_configured_cors_origin(

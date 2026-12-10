@@ -12,6 +12,8 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 QUESTIONS_ROUTE = "/questions"
+CHUNK_RESOURCE = "/chunks/{chunkId}"
+_CHUNK_SEGMENTS = 2
 
 
 class ApiGatewayEvent(BaseModel):
@@ -34,9 +36,24 @@ class ApiGatewayEvent(BaseModel):
 
     def route_resource(self) -> str:
         if self.resource:
-            return _normalise(self.resource)
+            resource = _normalise(self.resource)
+            if resource.startswith("/chunks/") and self.chunk_id():
+                return CHUNK_RESOURCE
+            return resource
         segments = [part for part in (self.path or "").split("/") if part]
+        if len(segments) == _CHUNK_SEGMENTS and segments[0] == "chunks":
+            return CHUNK_RESOURCE
         return "/" + "/".join(segments) if segments else "/"
+
+    def chunk_id(self) -> str | None:
+        if self.path_parameters:
+            value = self.path_parameters.get("chunkId")
+            if isinstance(value, str) and value:
+                return value
+        segments = [part for part in (self.path or "").split("/") if part]
+        if len(segments) == _CHUNK_SEGMENTS and segments[0] == "chunks":
+            return segments[1]
+        return None
 
     def authorizer_user_id(self) -> str | None:
         value = self._authorizer_value("userId")

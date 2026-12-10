@@ -19,6 +19,7 @@ def test_build_application_wires_without_network_calls() -> None:
         questions_table="rag-questions-test",
         quota_table="rag-quota-test",
         feedback_table="rag-feedback-test",
+        chunks_table="rag-chunks-test",
         pii_hydration_queue_url="http://localhost:4566/000000000000/rag-pii-hydration.fifo",
         aws_endpoint_url="http://localhost:4566",
         keycloak_url="http://localhost:8080",
@@ -28,6 +29,7 @@ def test_build_application_wires_without_network_calls() -> None:
 
     assert application.intake is not None
     assert application.feedback is not None
+    assert application.chunks is not None
     assert application.cors_allow_origin == settings.cors_allow_origin
 
 

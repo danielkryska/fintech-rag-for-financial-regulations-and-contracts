@@ -24,3 +24,16 @@ class FeedbackRecord:
     rating: Literal["up", "down"]
     reason_code: str | None
     updated_at: datetime
+
+
+@dataclass(frozen=True, slots=True)
+class ChunkRecord:
+    chunk_id: str
+    doc_id: str
+    tenant: str
+    text: str
+    section_path: tuple[str, ...]
+    page_start: int
+    page_end: int
+    acl_groups: tuple[str, ...]
+    doc_class: str

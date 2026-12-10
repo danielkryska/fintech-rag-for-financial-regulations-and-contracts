@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
 
-from rag.bff.models import FeedbackRecord, QuestionRecord
+from rag.bff.models import ChunkRecord, FeedbackRecord, QuestionRecord
 from rag.commons.auth import Entitlements
 from rag.commons.messaging import OutgoingMessage
 from rag.commons.uow import AuditEntry
@@ -87,6 +87,40 @@ class FakeFeedback:
 
     async def put(self, record: FeedbackRecord) -> None:
         self.records.append(record)
+
+
+def make_chunk(**overrides: Any) -> ChunkRecord:
+    values: dict[str, Any] = {
+        "chunk_id": "0000000000000001",
+        "doc_id": "doc-1",
+        "tenant": "acme",
+        "text": "The supplier shall not be liable for losses suffered by <Person_17>.",
+        "section_path": ("1 Introduction", "Liability"),
+        "page_start": 3,
+        "page_end": 3,
+        "acl_groups": ("/acme/geneva",),
+        "doc_class": "regulated",
+    }
+    values.update(overrides)
+    return ChunkRecord(**values)
+
+
+class FakeChunks:
+    def __init__(
+        self,
+        records: list[ChunkRecord] | None = None,
+        *,
+        error: Exception | None = None,
+    ) -> None:
+        self.records = {record.chunk_id: record for record in (records or [])}
+        self.error = error
+        self.calls: list[str] = []
+
+    async def get(self, chunk_id: str) -> ChunkRecord | None:
+        self.calls.append(chunk_id)
+        if self.error is not None:
+            raise self.error
+        return self.records.get(chunk_id)
 
 
 class FakeAudit:

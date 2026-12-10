@@ -77,7 +77,12 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
 
 def _stage(event: Mapping[str, Any]) -> str:
     resource = _field(event, "resource") or _field(event, "path")
-    return "feedback" if resource.rstrip("/").endswith("/feedback") else "intake"
+    cleaned = resource.rstrip("/")
+    if cleaned.endswith("/feedback"):
+        return "feedback"
+    if cleaned.startswith("/chunks"):
+        return "chunk"
+    return "intake"
 
 
 def _tenant(event: Mapping[str, Any]) -> str | None:
