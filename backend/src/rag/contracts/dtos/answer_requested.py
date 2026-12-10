@@ -22,6 +22,7 @@ class AnswerRequested(BaseModel):
     userId: str = Field(min_length=1, max_length=128)
     tenant: str = Field(pattern="^[a-z0-9][a-z0-9-]{0,62}$")
     mode: Literal["normal", "retrievalOnly"]
+    evaluation: bool = False
     riskTier: Literal["low", "standard"]
     privateTenant: bool
     prompt: AnswerPrompt | None = None

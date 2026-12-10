@@ -150,19 +150,36 @@ def _constraints(prop: dict[str, Any]) -> dict[str, str]:
     return constraints
 
 
-def _field_args(required: bool, constraints: dict[str, str]) -> list[str]:
+def _field_args(
+    required: bool,
+    constraints: dict[str, str],
+    default: Any = None,
+) -> list[str]:
     args: list[str] = []
     if not required:
-        args.append("default=None")
+        rendered_default = (
+            f"default={_python_literal(default)}" if default is not None else "default=None"
+        )
+        args.append(rendered_default)
     args.extend(f"{key}={constraints[key]}" for key in _CONSTRAINT_ORDER if key in constraints)
     return args
+
+
+def _python_literal(value: Any) -> str:
+    if isinstance(value, bool):
+        return "True" if value else "False"
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, (int, float)):
+        return repr(value)
+    raise ValueError(f"unsupported default value: {value!r}")
 
 
 def _render_field(name: str, annotation: str, args: list[str]) -> list[str]:
     if not args:
         return [f"    {name}: {annotation}"]
-    if args == ["default=None"]:
-        return [f"    {name}: {annotation} = None"]
+    if len(args) == 1 and args[0].startswith("default="):
+        return [f"    {name}: {annotation} = {args[0].removeprefix('default=')}"]
     inline = f"    {name}: {annotation} = Field({', '.join(args)})"
     if len(inline) <= _MAX_LINE_LENGTH:
         return [inline]
@@ -217,14 +234,19 @@ def _render_object(
     optional_non_null: list[str] = []
     for name, prop in schema["properties"].items():
         is_required = name in required
+        default = prop.get("default")
         annotation = _py_type(prop, schemas, refs)
-        if not is_required and not _allows_null(prop):
+        if not is_required and not _allows_null(prop) and default is None:
             optional_non_null.append(name)
             annotation = f"{annotation} | None"
         if "Literal[" in annotation:
             typing_names.add("Literal")
-        args = _field_args(is_required, _constraints(prop))
-        if args and args != ["default=None"]:
+        args = _field_args(is_required, _constraints(prop), default)
+        if (
+            args
+            and args != ["default=None"]
+            and not (len(args) == 1 and args[0].startswith("default="))
+        ):
             pydantic_names.add("Field")
         body.extend(_render_field(name, annotation, args))
 

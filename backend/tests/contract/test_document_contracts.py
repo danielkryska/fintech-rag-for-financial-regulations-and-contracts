@@ -130,7 +130,7 @@ def _optional_non_null(key: str) -> list[str]:
     return [
         name
         for name, prop in schema["properties"].items()
-        if name not in required and not _allows_null(prop)
+        if name not in required and not _allows_null(prop) and "default" not in prop
     ]
 
 

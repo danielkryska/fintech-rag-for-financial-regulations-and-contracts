@@ -1,6 +1,7 @@
 // Generated from backend/src/rag/contracts/schemas. Do not edit by hand.
 
 export interface AnswerPrompt {
+  system: string;
   question: string;
   passages: PromptPassage[];
   allowedKeys: string[];
@@ -12,6 +13,7 @@ export interface AnswerRequested {
   userId: string;
   tenant: string;
   mode: "normal" | "retrievalOnly";
+  evaluation?: boolean;
   riskTier: "low" | "standard";
   privateTenant: boolean;
   prompt?: AnswerPrompt | null;

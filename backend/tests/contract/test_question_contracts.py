@@ -168,6 +168,48 @@ def test_answer_requested_carries_the_resolved_pii_block_and_citation_map() -> N
     assert answer.mode == "normal"
 
 
+def test_answer_prompt_requires_the_rendered_system_instructions() -> None:
+    example = _example("answer-prompt")
+
+    parsed = dtos.AnswerPrompt.model_validate(example)
+    assert parsed.system == example["system"]
+
+    without_system = dict(example)
+    del without_system["system"]
+    assert _schema_errors("answer-prompt", without_system)
+
+    assert "system: string;" in TS_PATH.read_text(encoding="utf-8")
+
+
+def test_answer_prompt_allows_corpus_and_temporary_placeholder_keys() -> None:
+    example = _example("answer-prompt")
+
+    with_temporary = {
+        **example,
+        "allowedKeys": ["<Person_17>", "<Person_t1>"],
+    }
+    assert not _schema_errors("answer-prompt", with_temporary)
+    assert dtos.AnswerPrompt.model_validate(with_temporary).allowedKeys == [
+        "<Person_17>",
+        "<Person_t1>",
+    ]
+
+    malformed = {**example, "allowedKeys": ["Person_17"]}
+    assert _schema_errors("answer-prompt", malformed)
+
+
+def test_answer_requested_forwards_the_evaluation_flag() -> None:
+    example = _example("answer-requested")
+
+    assert dtos.AnswerRequested.model_validate(example).evaluation is False
+    assert dtos.AnswerRequested.model_validate({**example, "evaluation": True}).evaluation is True
+
+    without_evaluation = dict(example)
+    del without_evaluation["evaluation"]
+    assert dtos.AnswerRequested.model_validate(without_evaluation).evaluation is False
+    assert "evaluation?: boolean;" in TS_PATH.read_text(encoding="utf-8")
+
+
 def test_prepared_query_message_enforces_the_outcome_fields() -> None:
     prepared = _example("prepared-query-message")
     without_query = dict(prepared)
