@@ -19,7 +19,12 @@ for name in \
   RAG_BFF_CLIENT_SECRET \
   RAG_FILE_SERVICE_CLIENT_SECRET \
   RAG_INGEST_CLIENT_SECRET \
-  RAG_EVAL_CLIENT_SECRET; do
+  RAG_EVAL_CLIENT_SECRET \
+  RAG_PII_HYDRATION_CLIENT_SECRET \
+  RAG_QUERY_PREP_CLIENT_SECRET \
+  RAG_RETRIEVE_CLIENT_SECRET \
+  RAG_CONTEXT_BUILDER_CLIENT_SECRET \
+  RAG_ANSWER_CLIENT_SECRET; do
   eval "value=\${$name}"
   if [ -z "$value" ]; then
     echo "render-realm: $name is not set; run make bootstrap and make up" >&2

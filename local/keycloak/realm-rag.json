@@ -226,6 +226,16 @@
             "access.token.claim": "true",
             "id.token.claim": "false"
           }
+        },
+        {
+          "name": "audience-rag-edge",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "rag-edge",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
         }
       ]
     },
@@ -381,8 +391,121 @@
             "access.token.claim": "true",
             "id.token.claim": "false"
           }
+        },
+        {
+          "name": "audience-rag-edge",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "rag-edge",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
         }
       ]
+    },
+    {
+      "clientId": "rag-pii-hydration",
+      "name": "RAG PII hydration worker",
+      "description": "Confidential token-exchange client and audience for the PII hydration hop",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${env.RAG_PII_HYDRATION_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "access.token.lifespan": "900"
+      },
+      "defaultClientScopes": ["rag-claims"]
+    },
+    {
+      "clientId": "rag-query-prep",
+      "name": "RAG query preparation worker",
+      "description": "Confidential token-exchange client and audience for the query-preparation hop",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${env.RAG_QUERY_PREP_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "access.token.lifespan": "900"
+      },
+      "defaultClientScopes": ["rag-claims"]
+    },
+    {
+      "clientId": "rag-retrieve",
+      "name": "RAG retrieval worker",
+      "description": "Confidential token-exchange client and audience for the retrieval hop",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${env.RAG_RETRIEVE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "access.token.lifespan": "900"
+      },
+      "defaultClientScopes": ["rag-claims"]
+    },
+    {
+      "clientId": "rag-context-builder",
+      "name": "RAG context builder",
+      "description": "Confidential token-exchange client and audience for the context-building hop",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${env.RAG_CONTEXT_BUILDER_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "access.token.lifespan": "900"
+      },
+      "defaultClientScopes": ["rag-claims"]
+    },
+    {
+      "clientId": "rag-answer",
+      "name": "RAG answer worker",
+      "description": "Confidential token-exchange client and audience for the answer hop",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "${env.RAG_ANSWER_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "standard.token.exchange.enabled": "true",
+        "access.token.lifespan": "900"
+      },
+      "defaultClientScopes": ["rag-claims"]
+    },
+    {
+      "clientId": "rag-edge",
+      "name": "RAG edge streaming service",
+      "description": "Audience the browser token carries for the edge stream; the edge verifies and never mints",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "defaultClientScopes": ["rag-claims"]
     }
   ]
 }

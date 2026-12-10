@@ -106,8 +106,9 @@ resource "aws_kms_alias" "main" {
 }
 
 # The account statement is the KMS administrator delegation. Data use is limited
-# to the PII redaction, hydration, and answer task roles; no ingestion or
-# orchestrator role is named, and the role list is matched by principal ARN.
+# to the PII redaction, hydration, and context-builder task roles; the answer
+# worker receives the resolved map and holds no key, and the role list is matched
+# by principal ARN.
 data "aws_iam_policy_document" "pii_key" {
   statement {
     sid    = "EnableAccountAdministration"
@@ -158,9 +159,29 @@ data "aws_iam_policy_document" "pii_key" {
       values = [
         "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-worker-${var.env}",
         "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-worker-task-${var.env}",
-        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-hydration-*-${var.env}",
-        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-answer-*-${var.env}",
+        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-hydration-${var.env}",
       ]
+    }
+  }
+
+  # The context builder only resolves placeholders for the answer prompt; it
+  # never creates a data key.
+  statement {
+    sid    = "PiiContextBuilderDecrypt"
+    effect = "Allow"
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+
+    actions   = ["kms:Decrypt"]
+    resources = ["*"]
+
+    condition {
+      test     = "ArnLike"
+      variable = "aws:PrincipalArn"
+      values   = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-context-builder-${var.env}"]
     }
   }
 
@@ -191,8 +212,8 @@ data "aws_iam_policy_document" "pii_key" {
       values = [
         "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-worker-${var.env}",
         "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-worker-task-${var.env}",
-        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-hydration-*-${var.env}",
-        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-answer-*-${var.env}",
+        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-pii-hydration-${var.env}",
+        "arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:role/${var.name_prefix}-context-builder-${var.env}",
       ]
     }
 

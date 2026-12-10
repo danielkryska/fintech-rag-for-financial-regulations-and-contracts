@@ -31,8 +31,14 @@ ner_timeout_seconds = 10
 
 # Secret containers only; values are set out of band (locally from .env.local).
 secrets = {
-  "oidc/rag-bff"          = "Keycloak confidential client secret for rag-bff"
-  "oidc/rag-file-service" = "Keycloak confidential client secret for rag-file-service"
-  "oidc/rag-ingest"       = "Keycloak confidential client secret for rag-ingest"
-  "oidc/rag-eval"         = "Keycloak confidential client secret for rag-eval"
+  "oidc/rag-bff"             = "Keycloak confidential client secret for rag-bff"
+  "oidc/rag-file-service"    = "Keycloak confidential client secret for rag-file-service"
+  "oidc/rag-ingest"          = "Keycloak confidential client secret for rag-ingest"
+  "oidc/rag-eval"            = "Keycloak confidential client secret for rag-eval"
+  "oidc/rag-pii-hydration"   = "Keycloak confidential client secret for rag-pii-hydration"
+  "oidc/rag-query-prep"      = "Keycloak confidential client secret for rag-query-prep"
+  "oidc/rag-retrieve"        = "Keycloak confidential client secret for rag-retrieve"
+  "oidc/rag-context-builder" = "Keycloak confidential client secret for rag-context-builder"
+  "oidc/rag-answer"          = "Keycloak confidential client secret for rag-answer"
+  "llm/api-key"              = "Approved LLM API key; unused by the C5 test double"
 }

@@ -31,11 +31,13 @@ help: ## Show the available targets.
 
 bootstrap: ## Create local/.env.local with generated local secrets.
 	@bash local/scripts/bootstrap.sh "$(ENV_FILE)" "local/.env.example"
+	@if [ -f ui/.env.example ] && [ ! -f ui/.env.local ]; then cp ui/.env.example ui/.env.local; echo "bootstrap: wrote ui/.env.local"; fi
 
-up: bootstrap ## Start MiniStack, Keycloak, OpenSearch, and the observability stack.
+up: bootstrap ## Start MiniStack, Keycloak, OpenSearch, Valkey, the edge service, and the observability stack.
 	$(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE) up -d
 	@echo "MiniStack http://localhost:4566  Keycloak http://localhost:8080"
-	@echo "OpenSearch http://localhost:9200  Jaeger http://localhost:16686  Grafana http://localhost:3000"
+	@echo "OpenSearch http://localhost:9200  Valkey localhost:6379  Edge http://localhost:8081"
+	@echo "Jaeger http://localhost:16686  Grafana http://localhost:3000"
 
 down: ## Stop the local stack (volumes are kept).
 	$(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE) down
@@ -134,10 +136,24 @@ tf-plan: bootstrap lambda-build ## Plan the infrastructure root with local TF_VA
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
 		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
+		TF_VAR_bff_client_secret="$${RAG_BFF_CLIENT_SECRET:?missing}" \
+		TF_VAR_pii_hydration_client_secret="$${RAG_PII_HYDRATION_CLIENT_SECRET:?missing}" \
+		TF_VAR_query_prep_client_secret="$${RAG_QUERY_PREP_CLIENT_SECRET:?missing}" \
+		TF_VAR_retrieve_client_secret="$${RAG_RETRIEVE_CLIENT_SECRET:?missing}" \
+		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
+		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
+		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
 		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
+		TF_VAR_bff_client_secret="$${RAG_BFF_CLIENT_SECRET:?missing}" \
+		TF_VAR_pii_hydration_client_secret="$${RAG_PII_HYDRATION_CLIENT_SECRET:?missing}" \
+		TF_VAR_query_prep_client_secret="$${RAG_QUERY_PREP_CLIENT_SECRET:?missing}" \
+		TF_VAR_retrieve_client_secret="$${RAG_RETRIEVE_CLIENT_SECRET:?missing}" \
+		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
+		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
+		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) plan -input=false
 
 tf-apply: bootstrap lambda-build ## Apply the infrastructure root with local TF_VAR secrets.
@@ -145,10 +161,24 @@ tf-apply: bootstrap lambda-build ## Apply the infrastructure root with local TF_
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
 		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
+		TF_VAR_bff_client_secret="$${RAG_BFF_CLIENT_SECRET:?missing}" \
+		TF_VAR_pii_hydration_client_secret="$${RAG_PII_HYDRATION_CLIENT_SECRET:?missing}" \
+		TF_VAR_query_prep_client_secret="$${RAG_QUERY_PREP_CLIENT_SECRET:?missing}" \
+		TF_VAR_retrieve_client_secret="$${RAG_RETRIEVE_CLIENT_SECRET:?missing}" \
+		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
+		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
+		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
 		TF_VAR_ingest_client_secret="$${RAG_INGEST_CLIENT_SECRET:?missing}" \
+		TF_VAR_bff_client_secret="$${RAG_BFF_CLIENT_SECRET:?missing}" \
+		TF_VAR_pii_hydration_client_secret="$${RAG_PII_HYDRATION_CLIENT_SECRET:?missing}" \
+		TF_VAR_query_prep_client_secret="$${RAG_QUERY_PREP_CLIENT_SECRET:?missing}" \
+		TF_VAR_retrieve_client_secret="$${RAG_RETRIEVE_CLIENT_SECRET:?missing}" \
+		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
+		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
+		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) apply -auto-approve -input=false
 
 identity-check: ## Verify the Keycloak realm, users, clients, mappers, and token lifetimes.

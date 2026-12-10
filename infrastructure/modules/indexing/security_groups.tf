@@ -134,3 +134,15 @@ resource "aws_security_group_rule" "opensearch_from_index_writer" {
   to_port                  = 443
   protocol                 = "tcp"
 }
+
+resource "aws_security_group_rule" "retrieve_to_opensearch" {
+  count = var.retrieve_security_group_id == "" ? 0 : 1
+
+  type                     = "egress"
+  description              = "HTTPS to the OpenSearch domain"
+  security_group_id        = var.retrieve_security_group_id
+  source_security_group_id = aws_security_group.opensearch.id
+  from_port                = 443
+  to_port                  = 443
+  protocol                 = "tcp"
+}

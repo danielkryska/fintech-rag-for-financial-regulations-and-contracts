@@ -164,3 +164,69 @@ variable "pii_worker_image_tag" {
   type        = string
   default     = "latest"
 }
+
+variable "bff_client_secret" {
+  description = "Keycloak rag-bff client secret; supplied through TF_VAR_ from local/.env.local."
+  type        = string
+  sensitive   = true
+}
+
+variable "pii_hydration_client_secret" {
+  description = "Keycloak rag-pii-hydration client secret; supplied through TF_VAR_ from local/.env.local."
+  type        = string
+  sensitive   = true
+}
+
+variable "query_prep_client_secret" {
+  description = "Keycloak rag-query-prep client secret; supplied through TF_VAR_ from local/.env.local."
+  type        = string
+  sensitive   = true
+}
+
+variable "retrieve_client_secret" {
+  description = "Keycloak rag-retrieve client secret; supplied through TF_VAR_ from local/.env.local."
+  type        = string
+  sensitive   = true
+}
+
+variable "context_builder_client_secret" {
+  description = "Keycloak rag-context-builder client secret; supplied through TF_VAR_ from local/.env.local."
+  type        = string
+  sensitive   = true
+}
+
+variable "answer_client_secret" {
+  description = "Keycloak rag-answer client secret; supplied through TF_VAR_ from local/.env.local."
+  type        = string
+  sensitive   = true
+}
+
+variable "valkey_host" {
+  description = "Valkey host reachable from the MiniStack Lambda runtime."
+  type        = string
+  default     = "valkey"
+}
+
+variable "valkey_password" {
+  description = "Valkey auth token; supplied through TF_VAR_ from local/.env.local."
+  type        = string
+  sensitive   = true
+}
+
+variable "embedding_model" {
+  description = "Embedding model id used to embed the query."
+  type        = string
+  default     = "bge-m3"
+}
+
+variable "client_vpn_cidr" {
+  description = "Corporate VPN CIDR allowed to reach the internal edge ALB."
+  type        = string
+  default     = "10.0.0.0/8"
+}
+
+variable "edge_certificate_arn" {
+  description = "ACM certificate for the internal edge ALB HTTPS listener; empty locally."
+  type        = string
+  default     = ""
+}

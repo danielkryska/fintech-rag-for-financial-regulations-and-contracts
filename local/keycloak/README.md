@@ -18,14 +18,19 @@ container keeps its realm until it is recreated.
 - Users: `alice` (geneva, `user`), `bob` (zurich, `user`), `rita` (geneva, `user` +
   `records-admin`), `eval-bot` (`ci-runner`, no group; entitlements fail closed).
 - Clients: `rag-web` (public, authorization code + PKCE S256), `rag-bff`, `rag-file-service`,
-  `rag-ingest`, `rag-eval` (confidential), and `rag-eval-user` (local-only password grant for
-  `eval-bot`, see `DECISIONS.md`).
+  `rag-ingest`, `rag-eval` (confidential), `rag-eval-user` (local-only password grant for
+  `eval-bot`, see `DECISIONS.md`), the five query-hop clients (`rag-pii-hydration`,
+  `rag-query-prep`, `rag-retrieve`, `rag-context-builder`, `rag-answer`), and `rag-edge` (public
+  audience for the browser stream token).
 - Web access tokens live 5 minutes (realm `accessTokenLifespan`); exchanged and service tokens
   live 15 minutes (`access.token.lifespan = 900`, and the BFF allows the exchanged token to
   outlive the subject token so the 15-minute value is reachable).
-- Audience mappers: `rag-web` and `rag-eval-user` emit `aud = rag-bff`; `rag-bff` may request
-  the `rag-file-service` audience for token exchange; each service client emits its own
-  client id as audience.
+- Audience mappers: `rag-web` and `rag-eval-user` emit `aud = rag-bff` and `aud = rag-edge`;
+  `rag-bff` may request the `rag-file-service` audience for token exchange; each service client
+  emits its own client id as audience.
+- Token exchange chain: `rag-bff` → `rag-pii-hydration` → `rag-query-prep` → `rag-retrieve` →
+  `rag-context-builder` → `rag-answer`. Each hop is a confidential client and carries the
+  `rag-claims` scope, so the exchanged token keeps `sub` and `tenant`.
 - The `rag-claims` client scope adds top-level `groups`, `roles` and `tenant` claims. Tenant is
   the fixed v1 tenant `acme` (single-tenant scope cut in `DECISIONS.md`) and `nbf` is a
   hardcoded `0`.

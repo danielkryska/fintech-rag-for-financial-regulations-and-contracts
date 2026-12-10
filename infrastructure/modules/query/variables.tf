@@ -279,3 +279,221 @@ variable "raw_docs_created_rule_arn" {
   description = "EventBridge rule ARN the raw-docs queue policy trusts."
   type        = string
 }
+
+variable "questions_table_name" {
+  description = "Question-record table name (PK is the msgId value)."
+  type        = string
+}
+
+variable "quota_table_name" {
+  description = "Quota table name (PK is the bucket or usage-marker key)."
+  type        = string
+}
+
+variable "feedback_table_name" {
+  description = "Feedback table name (PK msgId, SK userId)."
+  type        = string
+}
+
+variable "chunks_table_name" {
+  description = "Chunk table name; the BFF and context builder read it."
+  type        = string
+  default     = "rag-chunks"
+}
+
+variable "pii_map_table_name" {
+  description = "PII entity registry table name owned by the ingestion module."
+  type        = string
+}
+
+variable "pii_map_table_arn" {
+  description = "PII entity registry table ARN owned by the ingestion module."
+  type        = string
+}
+
+variable "pii_key_alias" {
+  description = "KMS alias the hydration and context-builder workers use."
+  type        = string
+}
+
+variable "pii_kms_key_arn" {
+  description = "Dedicated PII KMS key ARN."
+  type        = string
+}
+
+variable "pii_hydration_queue_url" {
+  description = "PII hydration FIFO queue URL."
+  type        = string
+}
+
+variable "pii_hydration_queue_arn" {
+  description = "PII hydration FIFO queue ARN."
+  type        = string
+}
+
+variable "query_prep_queue_url" {
+  description = "Query preparation FIFO queue URL."
+  type        = string
+}
+
+variable "query_prep_queue_arn" {
+  description = "Query preparation FIFO queue ARN."
+  type        = string
+}
+
+variable "retrieve_queue_url" {
+  description = "Retrieval FIFO queue URL."
+  type        = string
+}
+
+variable "retrieve_queue_arn" {
+  description = "Retrieval FIFO queue ARN."
+  type        = string
+}
+
+variable "context_builder_queue_url" {
+  description = "Context builder FIFO queue URL."
+  type        = string
+}
+
+variable "context_builder_queue_arn" {
+  description = "Context builder FIFO queue ARN."
+  type        = string
+}
+
+variable "answer_queue_url" {
+  description = "Answer worker FIFO queue URL."
+  type        = string
+}
+
+variable "answer_queue_arn" {
+  description = "Answer worker FIFO queue ARN."
+  type        = string
+}
+
+variable "bff_client_secret" {
+  description = "Keycloak client secret for rag-bff."
+  type        = string
+  sensitive   = true
+}
+
+variable "pii_hydration_client_secret" {
+  description = "Keycloak client secret for rag-pii-hydration."
+  type        = string
+  sensitive   = true
+}
+
+variable "query_prep_client_secret" {
+  description = "Keycloak client secret for rag-query-prep."
+  type        = string
+  sensitive   = true
+}
+
+variable "retrieve_client_secret" {
+  description = "Keycloak client secret for rag-retrieve."
+  type        = string
+  sensitive   = true
+}
+
+variable "context_builder_client_secret" {
+  description = "Keycloak client secret for rag-context-builder."
+  type        = string
+  sensitive   = true
+}
+
+variable "secret_arns" {
+  description = "Secrets Manager container ARNs by short name."
+  type        = map(string)
+  default     = {}
+}
+
+variable "ner_url" {
+  description = "Base URL of the NER provider the hydration worker calls."
+  type        = string
+  default     = "http://ner-service:8000"
+}
+
+variable "ner_timeout_seconds" {
+  description = "HTTP timeout for one NER request."
+  type        = number
+  default     = 10
+}
+
+variable "embedding_model" {
+  description = "Embedding model id used to embed the query."
+  type        = string
+  default     = "bge-m3"
+}
+
+variable "embedding_base_url" {
+  description = "OpenAI/Ollama-compatible embedding endpoint."
+  type        = string
+  default     = "http://host.docker.internal:11434/v1"
+}
+
+variable "embedding_api_key" {
+  description = "Embedding endpoint key; Ollama ignores it."
+  type        = string
+  sensitive   = true
+  default     = "local-embedding-key"
+}
+
+variable "embedding_timeout_seconds" {
+  description = "HTTP timeout for one embedding call."
+  type        = number
+  default     = 30
+}
+
+variable "embedding_cost_per_1k_tokens" {
+  description = "Accounting cost per 1,000 embedding tokens."
+  type        = number
+  default     = 0
+}
+
+variable "question_record_ttl_seconds" {
+  description = "TTL on a question record."
+  type        = number
+  default     = 86400
+}
+
+variable "quota_user_capacity" {
+  description = "Per-user token-bucket capacity."
+  type        = number
+  default     = 50000
+}
+
+variable "quota_user_refill_per_second" {
+  description = "Per-user token-bucket refill rate."
+  type        = number
+  default     = 2.3
+}
+
+variable "quota_tenant_capacity" {
+  description = "Per-tenant token-bucket capacity."
+  type        = number
+  default     = 2000000
+}
+
+variable "quota_tenant_refill_per_second" {
+  description = "Per-tenant token-bucket refill rate."
+  type        = number
+  default     = 60
+}
+
+variable "quota_reserve_tokens" {
+  description = "Tokens reserved at intake."
+  type        = number
+  default     = 1000
+}
+
+variable "prompt_budget_tokens" {
+  description = "Context-builder prompt budget."
+  type        = number
+  default     = 6000
+}
+
+variable "private_tenant" {
+  description = "Whether the tenant requires the private prompt profile."
+  type        = bool
+  default     = false
+}

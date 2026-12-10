@@ -53,6 +53,12 @@ managed_vars=(
   RAG_FILE_SERVICE_CLIENT_SECRET
   RAG_INGEST_CLIENT_SECRET
   RAG_EVAL_CLIENT_SECRET
+  RAG_PII_HYDRATION_CLIENT_SECRET
+  RAG_QUERY_PREP_CLIENT_SECRET
+  RAG_RETRIEVE_CLIENT_SECRET
+  RAG_CONTEXT_BUILDER_CLIENT_SECRET
+  RAG_ANSWER_CLIENT_SECRET
+  VALKEY_PASSWORD
 )
 
 for name in "${managed_vars[@]}"; do
@@ -79,6 +85,13 @@ while IFS= read -r line; do
     printf '\n%s\n' "$line" >>"$target"
   fi
 done < <(grep -vE '^[[:space:]]*(#|$)' "$example")
+
+# Compose interpolates VALKEY_PASSWORD, but host-facing tools read the URL
+# directly, so fold the generated password into the host-facing VALKEY_URL.
+valkey_password="$(grep -E '^VALKEY_PASSWORD=' "$target" | head -n 1 | cut -d= -f2- || true)"
+if [[ -n "$valkey_password" ]] && grep -q '__VALKEY_PASSWORD__' "$target"; then
+  sed -i "s|__VALKEY_PASSWORD__|${valkey_password}|g" "$target"
+fi
 
 # Podman's host-gateway address is not reachable from WSL in every setup. Write
 # the WSL default gateway (the Windows host) so compose maps host.docker.internal

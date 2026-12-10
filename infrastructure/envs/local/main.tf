@@ -14,7 +14,55 @@ locals {
   raw_docs_bucket_name = "${local.name_prefix}-raw-docs-${var.env}"
   documents_table_name = "${local.name_prefix}-documents-${var.env}"
   file_reg_queue_name  = "${local.name_prefix}-file-reg-${var.env}"
+
+  chunks_table_name    = "${local.name_prefix}-chunks-${var.env}"
+  questions_table_name = "${local.name_prefix}-questions-${var.env}"
+  quota_table_name     = "${local.name_prefix}-quota-${var.env}"
+  feedback_table_name  = "${local.name_prefix}-feedback-${var.env}"
+
+  pipeline_queues = {
+    pii_hydration = {
+      name       = "${local.name_prefix}-pii-hydration-${var.env}.fifo"
+      visibility = 360
+    }
+    query_prep = {
+      name       = "${local.name_prefix}-query-prep-${var.env}.fifo"
+      visibility = 180
+    }
+    retrieve = {
+      name       = "${local.name_prefix}-retrieve-${var.env}.fifo"
+      visibility = 360
+    }
+    context_builder = {
+      name       = "${local.name_prefix}-context-builder-${var.env}.fifo"
+      visibility = 360
+    }
+    answer = {
+      name       = "${local.name_prefix}-answer-${var.env}.fifo"
+      visibility = 1800
+    }
+  }
+
+  # The query module needs the queue URLs while the answer module needs query's
+  # table and function outputs. Building the URLs from the names keeps the two
+  # modules from referencing each other.
+  sqs_url_base = var.use_localstack ? "${var.localstack_endpoint}/${data.aws_caller_identity.current.account_id}" : "https://sqs.${var.region}.amazonaws.com/${data.aws_caller_identity.current.account_id}"
+  pipeline_queue_urls = {
+    for key, queue in local.pipeline_queues : key => "${local.sqs_url_base}/${queue.name}"
+  }
+  pipeline_queue_arns = {
+    for key, queue in local.pipeline_queues : key => "arn:${data.aws_partition.current.partition}:sqs:${var.region}:${data.aws_caller_identity.current.account_id}:${queue.name}"
+  }
+
+  valkey_url = var.valkey_password == "" ? (
+    "redis://${var.valkey_host}:6379/0"
+    ) : (
+    "redis://:${var.valkey_password}@${var.valkey_host}:6379/0"
+  )
 }
+
+data "aws_partition" "current" {}
+data "aws_caller_identity" "current" {}
 
 moved {
   from = module.query.aws_cloudwatch_event_rule.raw_docs_created
@@ -154,6 +202,42 @@ module "query" {
   temp_reg_queue_url           = module.ingestion.temp_reg_queue_url
   temp_reg_queue_arn           = module.ingestion.temp_reg_queue_arn
   raw_docs_created_rule_arn    = module.ingestion.raw_docs_created_rule_arn
+
+  chunks_table_name    = local.chunks_table_name
+  questions_table_name = local.questions_table_name
+  quota_table_name     = local.quota_table_name
+  feedback_table_name  = local.feedback_table_name
+  pii_map_table_name   = module.ingestion.pii_map_table_name
+  pii_map_table_arn    = module.ingestion.pii_map_table_arn
+  pii_key_alias        = module.shared.pii_kms_alias_name
+  pii_kms_key_arn      = module.shared.pii_kms_key_arn
+  secret_arns          = module.shared.secret_arns
+
+  pii_hydration_queue_url   = local.pipeline_queue_urls["pii_hydration"]
+  pii_hydration_queue_arn   = local.pipeline_queue_arns["pii_hydration"]
+  query_prep_queue_url      = local.pipeline_queue_urls["query_prep"]
+  query_prep_queue_arn      = local.pipeline_queue_arns["query_prep"]
+  retrieve_queue_url        = local.pipeline_queue_urls["retrieve"]
+  retrieve_queue_arn        = local.pipeline_queue_arns["retrieve"]
+  context_builder_queue_url = local.pipeline_queue_urls["context_builder"]
+  context_builder_queue_arn = local.pipeline_queue_arns["context_builder"]
+  answer_queue_url          = local.pipeline_queue_urls["answer"]
+  answer_queue_arn          = local.pipeline_queue_arns["answer"]
+
+  bff_client_secret             = var.bff_client_secret
+  pii_hydration_client_secret   = var.pii_hydration_client_secret
+  query_prep_client_secret      = var.query_prep_client_secret
+  retrieve_client_secret        = var.retrieve_client_secret
+  context_builder_client_secret = var.context_builder_client_secret
+
+  ner_url             = var.ner_url
+  ner_timeout_seconds = var.ner_timeout_seconds
+
+  embedding_model              = var.embedding_model
+  embedding_base_url           = var.embedding_base_url
+  embedding_api_key            = var.embedding_api_key
+  embedding_timeout_seconds    = var.embedding_timeout_seconds
+  embedding_cost_per_1k_tokens = var.embedding_cost_per_1k_tokens
 }
 
 module "indexing" {
@@ -183,7 +267,58 @@ module "indexing" {
   otel_endpoint                = var.otel_endpoint
   lambda_package_path          = data.archive_file.lambda_code.output_path
   lambda_layer_path            = data.archive_file.lambda_deps.output_path
+  retrieve_role_arn            = module.query.retrieve_role_arn
+  retrieve_security_group_id   = module.query.retrieve_security_group_id
   tags                         = local.tags
+}
+
+module "answer" {
+  source    = "../../modules/answer"
+  providers = { aws = aws }
+
+  env                        = var.env
+  name_prefix                = local.name_prefix
+  aws_region                 = var.region
+  kms_key_arn                = module.shared.kms_key_arn
+  permission_boundary_arn    = module.shared.permission_boundary_arn
+  log_retention_days         = var.log_retention_days
+  vpc_id                     = local.network.vpc_id
+  endpoint_security_group_id = local.network.endpoint_security_group_id
+  lambda_subnet_ids          = local.network.app_subnet_ids
+  data_subnet_ids            = local.network.data_subnet_ids
+  ecs_subnet_ids             = local.network.app_subnet_ids
+  ecs_cluster_arn            = module.shared.ecs_cluster_arn
+  emulator                   = var.use_localstack
+  tags                       = local.tags
+
+  lambda_package_path = data.archive_file.lambda_code.output_path
+  lambda_layer_path   = data.archive_file.lambda_deps.output_path
+  aws_endpoint_url    = var.localstack_endpoint
+  otel_endpoint       = var.otel_endpoint
+
+  audit_bucket     = module.shared.audit_bucket_name
+  audit_bucket_arn = module.shared.audit_bucket_arn
+
+  questions_table     = module.query.questions_table_name
+  questions_table_arn = module.query.questions_table_arn
+  quota_table         = module.query.quota_table_name
+  quota_table_arn     = module.query.quota_table_arn
+
+  queues = local.pipeline_queues
+  upstream_function_arns = {
+    pii_hydration   = module.query.pii_hydration_function_arn
+    query_prep      = module.query.query_prep_function_arn
+    retrieve        = module.query.retrieve_function_arn
+    context_builder = module.query.context_builder_function_arn
+  }
+
+  valkey_url           = local.valkey_url
+  valkey_password      = var.valkey_password
+  answer_client_secret = var.answer_client_secret
+  secret_arns          = module.shared.secret_arns
+
+  client_vpn_cidr      = var.client_vpn_cidr
+  edge_certificate_arn = var.edge_certificate_arn
 }
 
 output "network_vpc_id" {
@@ -614,4 +749,109 @@ output "opensearch_url" {
 output "opensearch_domain_endpoint" {
   description = "Managed OpenSearch domain endpoint in prod; null locally."
   value       = module.indexing.opensearch_domain_endpoint
+}
+
+output "questions_table_name" {
+  description = "Question-record table name."
+  value       = module.query.questions_table_name
+}
+
+output "questions_table_arn" {
+  description = "Question-record table ARN."
+  value       = module.query.questions_table_arn
+}
+
+output "quota_table_name" {
+  description = "Quota table name."
+  value       = module.query.quota_table_name
+}
+
+output "quota_table_arn" {
+  description = "Quota table ARN."
+  value       = module.query.quota_table_arn
+}
+
+output "feedback_table_name" {
+  description = "Feedback table name."
+  value       = module.query.feedback_table_name
+}
+
+output "feedback_table_arn" {
+  description = "Feedback table ARN."
+  value       = module.query.feedback_table_arn
+}
+
+output "pipeline_queue_urls" {
+  description = "Query and answer pipeline FIFO queue URLs keyed by hop."
+  value       = module.answer.pipeline_queue_urls
+}
+
+output "pipeline_queue_arns" {
+  description = "Query and answer pipeline FIFO queue ARNs keyed by hop."
+  value       = module.answer.pipeline_queue_arns
+}
+
+output "pipeline_dlq_urls" {
+  description = "Query and answer pipeline dead-letter queue URLs keyed by hop."
+  value       = module.answer.pipeline_dlq_urls
+}
+
+output "bff_function_name" {
+  description = "Query BFF Lambda function name."
+  value       = module.query.bff_function_name
+}
+
+output "bff_function_arn" {
+  description = "Query BFF Lambda function ARN."
+  value       = module.query.bff_function_arn
+}
+
+output "answer_function_name" {
+  description = "Answer worker Lambda function name."
+  value       = module.answer.answer_function_name
+}
+
+output "answer_function_arn" {
+  description = "Answer worker Lambda function ARN."
+  value       = module.answer.answer_function_arn
+}
+
+output "pii_hydration_function_name" {
+  description = "PII hydration Lambda function name."
+  value       = module.query.pii_hydration_function_name
+}
+
+output "query_prep_function_name" {
+  description = "Query preparation Lambda function name."
+  value       = module.query.query_prep_function_name
+}
+
+output "retrieve_function_name" {
+  description = "Retrieval Lambda function name."
+  value       = module.query.retrieve_function_name
+}
+
+output "context_builder_function_name" {
+  description = "Context builder Lambda function name."
+  value       = module.query.context_builder_function_name
+}
+
+output "edge_ecr_repository_url" {
+  description = "Edge streaming image repository."
+  value       = module.answer.edge_ecr_repository_url
+}
+
+output "edge_ecs_service_name" {
+  description = "Edge streaming ECS service name in prod; null locally."
+  value       = module.answer.edge_ecs_service_name
+}
+
+output "edge_alb_dns_name" {
+  description = "Internal edge ALB DNS name in prod; null locally."
+  value       = module.answer.edge_alb_dns_name
+}
+
+output "valkey_endpoint" {
+  description = "Serverless Valkey endpoint address in prod; null locally."
+  value       = module.answer.valkey_endpoint
 }
