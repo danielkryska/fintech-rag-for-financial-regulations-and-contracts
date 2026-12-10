@@ -61,6 +61,10 @@ Services inside the compose network can fetch keys from
 `http://localhost:8080/realms/rag` (`OIDC_ISSUER`). `KC_HOSTNAME_BACKCHANNEL_DYNAMIC=true`
 keeps backchannel URLs usable from both sides.
 
+The hostname `keycloak` is the compose service alias. A container recreated outside
+compose (for example with `podman run`) must keep the same network alias, or the
+authorizer and workers fail closed with `INVALID_TOKEN` because the JWKS fetch fails.
+
 ## Verify
 
 ```bash
