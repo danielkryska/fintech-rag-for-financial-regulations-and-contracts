@@ -23,17 +23,6 @@ export interface ChatExchange {
   feedback: FeedbackRating | null;
 }
 
-// GET /chunks/{chunkId} has no generated contract yet: the backend chunk-read
-// and feedback routes are outstanding dependencies. Keep the shape minimal until
-// the backend contract publishes it.
-export interface ChunkPassage {
-  chunkId: string;
-  text: string;
-  title?: string | null;
-  pageStart?: number | null;
-  pageEnd?: number | null;
-}
-
 export type AnswerStyle =
   | "normal"
   | "insufficient"

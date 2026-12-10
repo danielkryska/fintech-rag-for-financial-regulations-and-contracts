@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type {
   ChatTurn,
+  ChunkPassage,
   DocumentGet,
   DocumentList,
   Feedback,
@@ -14,7 +15,6 @@ import {
   answerStyle,
   type AnswerStyle,
   type ChatExchange,
-  type ChunkPassage,
   type Citation,
   type FeedbackRating,
 } from "../chat/types";
@@ -68,14 +68,10 @@ function statusLabel(status: string): string {
   }
 }
 
-function formatPages(passage: ChunkPassage): string | null {
-  if (passage.pageStart == null) {
-    return null;
-  }
-  if (passage.pageEnd != null && passage.pageEnd !== passage.pageStart) {
-    return `pp. ${passage.pageStart}-${passage.pageEnd}`;
-  }
-  return `p. ${passage.pageStart}`;
+function formatPages(passage: ChunkPassage): string {
+  return passage.pageEnd !== passage.pageStart
+    ? `pp. ${passage.pageStart}-${passage.pageEnd}`
+    : `p. ${passage.pageStart}`;
 }
 
 function styleClass(style: AnswerStyle): string {
