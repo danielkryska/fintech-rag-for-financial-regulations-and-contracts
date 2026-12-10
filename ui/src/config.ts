@@ -7,3 +7,9 @@ export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ??
   "http://localhost:4566/restapis/c50710dd/local/_user_request_"
 ).replace(/\/+$/, "");
+
+// The edge stream is a separate service from the API Gateway BFF, so the
+// relative `streamUrl` from POST /questions resolves against this origin.
+export const EDGE_BASE_URL = (
+  import.meta.env.VITE_EDGE_BASE_URL ?? "http://localhost:8081"
+).replace(/\/+$/, "");

@@ -5,6 +5,7 @@ import type {
   DocumentStatus,
 } from "../api/types";
 import { API_BASE_URL } from "../config";
+import { chatHandlers } from "./chat";
 import {
   archiveMockDocument,
   createMockDocument,
@@ -207,4 +208,6 @@ export const handlers = [
     }
     return new HttpResponse(null, { status: 200 });
   }),
+
+  ...chatHandlers,
 ];
