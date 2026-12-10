@@ -38,6 +38,7 @@ CONTRACT_SCHEMA_KEYS = frozenset(
         "answer-prompt",
         "answer-requested",
         "chat-turn",
+        "chunk-passage",
         "context-requested",
         "document-archive-request",
         "document-create-request",

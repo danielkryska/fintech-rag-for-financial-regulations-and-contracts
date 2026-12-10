@@ -28,6 +28,15 @@ export interface ChatTurn {
   text: string;
 }
 
+export interface ChunkPassage {
+  chunkId: string;
+  docId: string;
+  title: string;
+  pageStart: number;
+  pageEnd: number;
+  text: string;
+}
+
 export interface ContextRequested {
   outcome: "results" | "insufficientContext" | "denied";
   msgId: string;

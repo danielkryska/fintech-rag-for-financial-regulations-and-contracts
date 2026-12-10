@@ -3,6 +3,7 @@
 from rag.contracts.dtos.answer_prompt import AnswerPrompt
 from rag.contracts.dtos.answer_requested import AnswerRequested
 from rag.contracts.dtos.chat_turn import ChatTurn
+from rag.contracts.dtos.chunk_passage import ChunkPassage
 from rag.contracts.dtos.context_requested import ContextRequested
 from rag.contracts.dtos.document_archive_request import DocumentArchiveRequest
 from rag.contracts.dtos.document_create_request import DocumentCreateRequest
@@ -42,6 +43,7 @@ __all__ = [
     "AnswerPrompt",
     "AnswerRequested",
     "ChatTurn",
+    "ChunkPassage",
     "ContextRequested",
     "DocumentArchiveRequest",
     "DocumentCreateRequest",

@@ -114,6 +114,25 @@ def test_stream_event_requires_the_field_for_its_type() -> None:
     assert _schema_errors("stream-event", citation)
 
 
+def test_chunk_passage_returns_the_redacted_passage() -> None:
+    example = _example("chunk-passage")
+
+    parsed = dtos.ChunkPassage.model_validate(example)
+    assert parsed.chunkId == example["chunkId"]
+    assert parsed.docId == example["docId"]
+    assert parsed.pageStart >= 1
+    assert "<Person_17>" in parsed.text
+
+    with pytest.raises(ValidationError):
+        dtos.ChunkPassage.model_validate({**example, "piiBlock": "x"})
+
+    assert _schema_errors("chunk-passage", {**example, "pageStart": 0})
+
+    typescript = TS_PATH.read_text(encoding="utf-8")
+    assert "export interface ChunkPassage {" in typescript
+    assert "chunkId: string;" in typescript
+
+
 def test_feedback_rejects_free_text() -> None:
     example = _example("feedback")
 
