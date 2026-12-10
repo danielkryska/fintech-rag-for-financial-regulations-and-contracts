@@ -46,6 +46,8 @@ DEFAULT_TIER_THRESHOLD = 0.6
 DEFAULT_CONTEXT_BUILDER_AUDIENCE = "rag-context-builder"
 DEFAULT_RETRIEVE_TOP_N = 5
 DEFAULT_ENTITY_BOOST = 0.01
+DEFAULT_ANSWER_AUDIENCE = "rag-answer"
+DEFAULT_PROMPT_BUDGET_TOKENS = 6_000
 
 
 def _env(
@@ -127,6 +129,10 @@ class Settings(BaseModel):
     entity_boost: float = Field(default=DEFAULT_ENTITY_BOOST, ge=0.0)
     context_builder_queue_url: str = ""
     context_builder_audience: str = DEFAULT_CONTEXT_BUILDER_AUDIENCE
+    answer_queue_url: str = ""
+    answer_audience: str = DEFAULT_ANSWER_AUDIENCE
+    prompt_budget_tokens: int = Field(default=DEFAULT_PROMPT_BUDGET_TOKENS, ge=1)
+    private_tenant: bool = False
 
     temp_meta_table: str = "rag-temp-meta"
     temp_chunks_bucket: str = "rag-temp-chunks"
@@ -329,6 +335,10 @@ class Settings(BaseModel):
         put("entity_boost", "ENTITY_BOOST")
         put("context_builder_queue_url", "CONTEXT_BUILDER_QUEUE_URL")
         put("context_builder_audience", "CONTEXT_BUILDER_AUDIENCE")
+        put("answer_queue_url", "ANSWER_QUEUE_URL")
+        put("answer_audience", "ANSWER_AUDIENCE")
+        put("prompt_budget_tokens", "PROMPT_BUDGET_TOKENS")
+        put("private_tenant", "PRIVATE_TENANT")
         put("temp_meta_table", "TEMP_META_TABLE")
         put("temp_chunks_bucket", "TEMP_CHUNKS_BUCKET")
         put("processed_bucket", "PROCESSED_BUCKET")

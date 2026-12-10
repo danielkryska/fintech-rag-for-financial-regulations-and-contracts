@@ -263,6 +263,10 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
     assert defaults.entity_boost == 0.01
     assert defaults.context_builder_queue_url == ""
     assert defaults.context_builder_audience == "rag-context-builder"
+    assert defaults.answer_queue_url == ""
+    assert defaults.answer_audience == "rag-answer"
+    assert defaults.prompt_budget_tokens == 6_000
+    assert defaults.private_tenant is False
 
     settings = Settings.from_env(
         {
@@ -290,6 +294,10 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
                 "http://localhost:4566/000000000000/rag-context-builder.fifo"
             ),
             "CONTEXT_BUILDER_AUDIENCE": "rag-context-builder-local",
+            "ANSWER_QUEUE_URL": ("http://localhost:4566/000000000000/rag-answer.fifo"),
+            "ANSWER_AUDIENCE": "rag-answer-local",
+            "PROMPT_BUDGET_TOKENS": "5000",
+            "PRIVATE_TENANT": "true",
         }
     )
 
@@ -313,6 +321,10 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:
     assert settings.entity_boost == 0.05
     assert settings.context_builder_queue_url.endswith("rag-context-builder.fifo")
     assert settings.context_builder_audience == "rag-context-builder-local"
+    assert settings.answer_queue_url.endswith("rag-answer.fifo")
+    assert settings.answer_audience == "rag-answer-local"
+    assert settings.prompt_budget_tokens == 5_000
+    assert settings.private_tenant is True
 
 
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
