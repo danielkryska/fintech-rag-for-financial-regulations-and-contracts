@@ -61,7 +61,7 @@
     "piiBlock": {
       "type": "string",
       "maxLength": 65536,
-      "description": "Encrypted PII block passed through untouched; never read or logged."
+      "description": "Opaque encrypted PII block. Retrieval never reads it; the context builder decrypts it to build the answer's placeholder-to-value map. Never logged."
     },
     "provisionalTier": {
       "description": "Provisional tier received from query preparation; null for a denied outcome.",
