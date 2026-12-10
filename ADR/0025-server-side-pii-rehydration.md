@@ -15,7 +15,7 @@ an encrypted map inside the tenant boundary, no PII in embeddings or model promp
 unchanged and is not revisited here.
 
 Since ADR-0004 was accepted, the current Level 2 drawing
-`step3_lvl2_v9_retrieve-generate-stream.drawio` and the C5 contracts place resolution inside the
+`step3_lvl2_v10_retrieve-generate-stream.drawio` and the C5 contracts place resolution inside the
 answer pipeline instead: `ContextRequested.piiBlock` is an opaque encrypted string, while
 `AnswerRequested.piiBlock` is the resolved placeholder → value map, and the answer worker
 substitutes placeholders in the streamed output. The drawing itself records the conflict —
@@ -139,7 +139,7 @@ without the entitlement could not have retrieved the chunk in the first place.
 ## Diagram
 
 The current Level 2 drawing is
-[step3_lvl2_v9_retrieve-generate-stream.drawio](../architecture/c4/step3_lvl2_v9_retrieve-generate-stream.drawio).
+[step3_lvl2_v10_retrieve-generate-stream.drawio](../architecture/c4/step3_lvl2_v10_retrieve-generate-stream.drawio).
 The server-side positions in the question path:
 
 ```mermaid

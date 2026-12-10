@@ -1,0 +1,394 @@
+<mxfile host="app.diagrams.net">
+  <diagram id="retrieve-generate-stream" name="Retrieve generate stream">
+    <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2740" pageHeight="5605" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="&lt;b style=&quot;font-size:16px&quot;&gt;C4 Level 2 - Retrieve, generate, cite, stream, authorize (step 3, v10, Confirmed)&lt;/b&gt;&lt;br&gt;Date: 2026-12-10&lt;br&gt;Requirements: FR-03, FR-04, FR-05, FR-06, FR-07, FR-08, NFR-01, NFR-02, NFR-03, NFR-05, NFR-06, NFR-07, NFR-08, NFR-09, NFR-10&lt;br&gt;Question path: employee (corporate VPN) → web app → API gateway (WAF, JWT, rate limit) → BFF (limits, entitlements from the directory, quota check + reserve, intake audit) → PII hydration (NER model + stem lookup → placeholders) → query preparation (input classifier, complexity, follow-up, glossary, provisional risk tier) → retrieve &amp;amp; rerank (BM25 + dense, RRF, profile-pinned reranker (ADR-0014)) → context builder (small-to-big, final risk tier, PII values by key) → answer worker (tier routing standard-tier / low-tier / self-hosted models, output validator, verify, re-hydration on the fly, final audit).&lt;br&gt;Answer path: answer worker → answer event stream → edge streaming service → browser over SSE / HTTP/2, private, not through the gateway or the BFF (ADR-0015). Audit path: WORM audit log → audit exporter → SIEM; the compliance officer reads the audit trail through the BFF (role-gated, ADR-0016).&lt;br&gt;Low-risk recognition: yellow note left of the query preparation worker (ADR-0022, proposed); the two small self-hosted classifier models (risk tier, input guardrail) live in the classifier model store and run inside the query preparation worker. The LLM never detects or sees PII. Every container emits OpenTelemetry with the message id as correlation id (step 4). Cross-cutting services: dashed box at the top right. Yellow notes show example records (illustrative values).&lt;br&gt;ADRs: 0001 LLM, 0004 PII (re-hydration superseded by 0025), 0006 lifecycle, 0007 encryption, 0008 private ingress, 0009 embedding, 0010 hybrid retrieval, 0011 permissions, 0012 quota, 0013 guardrails, 0014 reranker, 0015 streaming, 0016 audit, 0017 observability, 0022 risk tier (proposed), 0025 PII re-hydration.&lt;br&gt;Open: ADR-0013 does not say whether the input classifier is a trained model or rules (drawn as a model, to be confirmed); ADR-0022 does not yet fix the classifier base model or threshold. ADR-0025 (accepted) records server-side, entitlement-gated re-hydration with registry keys &amp;lt;Person_17&amp;gt;; the browser never reaches the identity vault. ADR-0004 is superseded by ADR-0025." style="text;html=1;align=left;verticalAlign=top;fontSize=12;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="10" width="2640" height="205" as="geometry" />
+        </mxCell>
+        <mxCell id="sys-container" value="&lt;b style=&quot;font-size:15px&quot;&gt;Enterprise RAG knowledge assistant&lt;/b&gt;&lt;br&gt;[Software System]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F4F8FD;strokeColor=#6C8EBF;strokeWidth=2;verticalAlign=top;align=center;spacingTop=6;container=1;collapsible=0;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="420" y="235" width="1560" height="5310" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-representation" value="&lt;b&gt;Representation&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="sys-container">
+          <mxGeometry x="40" y="50" width="340" height="505" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-backend" value="&lt;b&gt;Backend&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="sys-container">
+          <mxGeometry x="1080" y="540" width="440" height="4730" as="geometry" />
+        </mxCell>
+        <mxCell id="grp-repos" value="&lt;b&gt;Repositories (DBs)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="sys-container">
+          <mxGeometry x="520" y="540" width="400" height="3330" as="geometry" />
+        </mxCell>
+        <mxCell id="web-ui" value="&lt;b style=&quot;font-size:15px&quot;&gt;Web Application&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: web ui]&lt;/span&gt;&lt;br&gt;• reachable only over the corporate VPN / private link (ADR-0008); asks questions and renders streamed tokens with clickable citations [1], [2]&lt;br&gt;• shows the remaining quota and usage, and the notice &quot;budget exhausted - showing retrieved sources only&quot; in retrieval-only mode&lt;br&gt;• keeps the chat context (last turns) only in browser memory and sends it with every question; closing the tab discards it&lt;br&gt;• opens the answer stream directly on the edge streaming service over SSE / HTTP/2 (JWT + message id), not through the gateway; reconnects with Last-Event-ID; cancel button stops the answer&lt;br&gt;• one-click helpful / not helpful feedback with the message id (FR-08), so a not-helpful mark can be traced to its sources&lt;br&gt;• compliance view: reconstructs an answer by message id - sources, model, prompt and index versions, tier, cost (compliance officer and auditor roles only)&lt;br&gt;• signs in through the IDP (OIDC, SSO + MFA) and holds the JWT" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-representation">
+          <mxGeometry x="30" y="35" width="280" height="430" as="geometry" />
+        </mxCell>
+        <mxCell id="api-gateway" value="&lt;b style=&quot;font-size:15px&quot;&gt;API gateway&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: api gateway]&lt;/span&gt;&lt;br&gt;• private only: reachable through the corporate VPN / private link, no public endpoint (ADR-0008)&lt;br&gt;• terminates TLS, WAF, load-balances, registers / deregisters service instances&lt;br&gt;• validates the JWT signature with the IDP public key and forwards the groups / roles claims as trusted headers&lt;br&gt;• per-user and per-tenant request rate limits (token bucket); answers 429 when exceeded&lt;br&gt;• closes any request that runs longer than 30 s, so it carries only short request / response calls; answer streams do not pass through it" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="sys-container">
+          <mxGeometry x="40" y="595" width="340" height="240" as="geometry" />
+        </mxCell>
+        <mxCell id="bff" value="&lt;b style=&quot;font-size:15px&quot;&gt;BFF service&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: service]&lt;/span&gt;&lt;br&gt;• accepts the question, assigns chat id and message id (the correlation id) and returns the message id to the browser (the answer arrives on the stream)&lt;br&gt;• resolves the user's entitlements (tenant, roles, scopes) against the IDP directory at query time, cached ≤ 60 s so a revocation takes effect within a minute; client claims are never trusted beyond the signed JWT&lt;br&gt;• resolution failure → &quot;permissions unavailable&quot;, never an unfiltered query (fail-closed, ADR-0011)&lt;br&gt;• validates the hard limits before any work: question length, size of the chat context, request format; rejects with 4xx&lt;br&gt;• checks and reserves the user's and the tenant's token bucket in the quota store; exhausted, or the quota store unreachable → marks the query retrieval-only (ADR-0012)&lt;br&gt;• writes the intake audit record (user, tenant, entitlements, validation and quota decisions) before the query is published, also for rejected requests&lt;br&gt;• publishes the query message: question, chat context from the browser, user id, tenant, entitlements, mode - never the JWT&lt;br&gt;• returns the user's quota and usage when the UI asks&lt;br&gt;• stores helpful / not helpful feedback for the regression set (step 4)&lt;br&gt;• compliance view: reads the audit trail of a message for the compliance officer and auditor roles only (ADR-0016 HR-6)&lt;br&gt;• accepts evaluation questions from the evaluation service (step 4) with an evaluation flag; they run in a separate evaluation tenant with their own budget&lt;br&gt;• emits metrics: requests, rejections by reason, permissions-unavailable, share of exhausted budgets (step 4)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="40" y="40" width="360" height="1060" as="geometry" />
+        </mxCell>
+        <mxCell id="pii-hyd" value="&lt;b style=&quot;font-size:15px&quot;&gt;PII hydration worker&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• consumes the query message from the BFF: question, chat context, user id, tenant, entitlements, mode&lt;br&gt;• finds personal data in the question and the chat context in two layers, no LLM: an NER model hosted at the NER model provider for names, organizations and addresses (questions are English, ADR-0009; names keep their de / fr / it / pl origin), then rules for structured values (IBAN, e-mail, phone)&lt;br&gt;• entity resolution by stem: the stem of each name part (&quot;kowal&quot;) is looked up in the PII entity registry, which returns the candidate entity ids; the set is narrowed by the other name parts, so &quot;Kowalski&quot; and &quot;J. Kowalski&quot; resolve to the same key&lt;br&gt;• unknown name → temporary key valid for this message only; still ambiguous → all candidate ids are kept, none is guessed&lt;br&gt;• replaces every mention with the typed placeholder of its key, e.g. &amp;lt;Person_17&amp;gt;, in the question and the chat context; the real text goes no further: only the values of temporary keys travel on, in a separate PII block of the message&lt;br&gt;• passes the redacted query, the resolved entity ids and the redaction counts on: chunks were stored with the same placeholders and ids, so retrieval matches on the key, not on the spelling&lt;br&gt;• emits metrics: mentions by layer, stem hit rate, unknown and ambiguous names, NER latency and errors (step 4)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="40" y="1180" width="360" height="480" as="geometry" />
+        </mxCell>
+        <mxCell id="prep" value="&lt;b style=&quot;font-size:15px&quot;&gt;Query preparation worker&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• receives the redacted query (placeholders, entity ids) from the PII hydration worker; no real names are in this message&lt;br&gt;• input classifier (guardrail layer 1, ADR-0013): screens the question and the chat context for prompt-injection and instruction fragments before retrieval, with a small self-hosted model from the classifier model store (to be confirmed in ADR-0013); strips a flagged fragment or blocks the question; every decision goes to the audit trail&lt;br&gt;• validates complexity and scope against the system limits (sub-questions, entities counted from the resolved ids, expanded query size); refuses over-limit or out-of-scope questions with a reason and a hint to split them&lt;br&gt;• turns a follow-up into a standalone question using the chat context from the message (no backend session)&lt;br&gt;• checks tenant and entitlements from the message; refuses queries the user may not run&lt;br&gt;• expands acronyms from the static glossary: BM25 gets the expanded terms, the embedding gets the definitions&lt;br&gt;• provisional risk tier (low / standard): rules on the redacted question, then a small self-hosted text classifier model (no LLM call, runs in this worker on CPU, loaded from the classifier model store); anything uncertain, or the model unavailable, is standard - see the note on the left (ADR-0022, proposed)&lt;br&gt;• appends its decisions (refusals, injection hits, tier and reason codes) and the redaction counts to the audit trail of the message and emits them as metrics (step 4)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="40" y="1740" width="360" height="540" as="geometry" />
+        </mxCell>
+        <mxCell id="ret" value="&lt;b style=&quot;font-size:15px&quot;&gt;Retrieve &amp;amp; rerank worker&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• embeds the query with the profile's embedding model (ADR-0009), the same model and version as the index (placeholders stay in the text)&lt;br&gt;• hybrid search: BM25 + dense vectors in parallel, both with mandatory filters on tenant, allowed ACL groups and class before any result leaves the worker (ADR-0011); the resolved entity ids boost chunks that mention the same entity; results fused by reciprocal-rank fusion (ADR-0010)&lt;br&gt;• reranks the top 20 with the profile's cross-encoder reranker (ADR-0014) under the profile timeout; timeout or outage → retrieval order, bi-encoder re-scorer if the reranker is down for a full window; every fallback is a degradation metric (ADR-0014); keeps the best chunk per parent section&lt;br&gt;• below the score threshold: rewrites the query once with the LLM and retries; still low → insufficient context&lt;br&gt;• adds the filters applied and, for every stage (BM25, dense, fused, reranked), the ranked chunk ids with rank and score to the audit trail: the top 20 in production, the full lists for evaluation runs&lt;br&gt;• emits search metrics (step 4): latency per stage, candidates per retriever, empty-result rate, top-1 score and margin, rerank score drop, reranker fallback and rewrite-and-retry rate" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="40" y="2360" width="360" height="450" as="geometry" />
+        </mxCell>
+        <mxCell id="ctx" value="&lt;b style=&quot;font-size:15px&quot;&gt;Context builder&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• takes the ranked passages (or a denied / insufficient-context result)&lt;br&gt;• small-to-big: for each selected chunk fetches the previous chunk, the next chunk and the parent section header by id from the chunk store&lt;br&gt;• removes duplicates and overlaps, fits everything into the prompt context budget (NFR-08)&lt;br&gt;• final risk tier: a provisional &quot;low&quot; stays low only if every selected passage comes from a general-class document, no placeholder keys occur in the passages, the top-1 rerank score and margin clear the threshold and the reranker did not fall back; otherwise standard (ADR-0022, proposed)&lt;br&gt;• collects the placeholder keys that occur in the question and the passages: they are the only keys the answer may contain&lt;br&gt;• resolves the keys to values for the answer worker: one batch read by key from the PII entity registry, only for keys the requester's roles may see; temporary keys take the value carried in the message. The result is a separate PII block (key → value), never part of the prompt&lt;br&gt;• assembles the prompt with instruction hierarchy: system instructions and domain rules outrank passage text (ADR-0013); passages and the key list (placeholders only) - the LLM never sees real names&lt;br&gt;• emits metrics: context tokens used, passages dropped for the budget, keys resolved / denied, tier changes low → standard" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="40" y="2890" width="360" height="490" as="geometry" />
+        </mxCell>
+        <mxCell id="ans" value="&lt;b style=&quot;font-size:15px&quot;&gt;Answer worker&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: worker]&lt;/span&gt;&lt;br&gt;• follows the mode set by the BFF: retrieval-only → returns the cited passages with the budget notice, no LLM call&lt;br&gt;• routes by risk tier through one generate interface (configuration table, ADR-0001): standard → the standard-tier model, low → the low-tier model; tenants whose data may not leave → the self-hosted model&lt;br&gt;• prompt rule: copy placeholders exactly as given, never invent, translate, shorten or reformat them&lt;br&gt;• asks for structured output: JSON with answer segments and citation ids; a placeholder must be one of the allowed keys (enum in the schema); a provider without constrained decoding gets schema validation + one retry&lt;br&gt;• output validator (guardrail layer 3, before anything streams): an unknown, invented or malformed placeholder, a PII-like string (name, IBAN, e-mail), or an ungrounded / out-of-scope answer → regenerates once, then insufficient context; validator down → the answer is held, never streamed unvalidated&lt;br&gt;• verify: an NLI entailment cross-encoder model (exported to ONNX, stored under nli/ in the classifier model store) checks every claim against its cited passage through verify(claims, passages); regenerates once, else insufficient context; no second LLM pass&lt;br&gt;• escalation: a low-tier answer that fails validation or verify is regenerated once on the standard-tier model (counted)&lt;br&gt;• re-hydration on the fly: replaces each placeholder with its value from the PII block of the message, no database access; a streaming matcher holds back text from &quot;&amp;lt;&quot; until the closing &quot;&amp;gt;&quot; (max length, timeout flush), so a split placeholder is replaced once complete; an unknown key or a key the requester may not see stays a placeholder; every replacement is counted (ADR-0004 HR-6)&lt;br&gt;• commits token usage to the quota store once per message id (idempotent), so a retry or replay never debits twice; the edge only checks, never writes&lt;br&gt;• counts tokens and cost, stops when a cancel event arrives; publishes token, citation, done and error events to the answer event stream with the real values already substituted; the LLM provider and the audit log only ever see placeholders&lt;br&gt;• writes the final audit record for every outcome (answered, denied, insufficient context, retrieval-only, cancelled, failed): citations, model + prompt + index + embedding version, risk tier and reason, escalation, tokens, cost, re-hydration count&lt;br&gt;• emits metrics: time to first token, tokens and cost per answer and tier, verify-failure, regeneration and escalation rate, insufficient-context rate, placeholders replaced, held-back fragments, unknown keys" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="40" y="3460" width="360" height="750" as="geometry" />
+        </mxCell>
+        <mxCell id="edge" value="&lt;b style=&quot;font-size:15px&quot;&gt;Edge streaming service&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: service]&lt;/span&gt;&lt;br&gt;• private streaming tier, reachable only through the corporate VPN / private link (ADR-0008); the browser connects directly over SSE / HTTP/2, not through the gateway (30 s timeout) or the BFF (ADR-0015)&lt;br&gt;• validates the user's JWT itself with the IDP public key (JWKS), fetched from the IDP and cached in memory for a few minutes&lt;br&gt;• authorizes each stream: the user in the token must be the asker of the message&lt;br&gt;• checks the user's quota before the first token and limits open streams per user (no gateway in front)&lt;br&gt;• reads the answer events of the message from the answer event stream (real values already substituted) and relays them; on Last-Event-ID it re-reads from that offset - no session state in the edge (ADR-0015 SR-1)&lt;br&gt;• 30 s idle timeout ends a dead stream; the UI offers to reconnect&lt;br&gt;• on client disconnect sends a cancel event towards the answer worker&lt;br&gt;• never writes usage: the answer worker commits token usage idempotently by message id; the edge only checks the quota before the first token&lt;br&gt;• emits metrics: open streams, time to first token at the edge, reconnects, idle timeouts, cancels" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-backend">
+          <mxGeometry x="40" y="4290" width="360" height="400" as="geometry" />
+        </mxCell>
+        <mxCell id="quota" value="&lt;b style=&quot;font-size:15px&quot;&gt;Quota &amp;amp; usage store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: key-value store]&lt;/span&gt;&lt;br&gt;• per-user and per-tenant token buckets for LLM calls (ADR-0012): budget, usage, reservations&lt;br&gt;• checked and reserved by the BFF before every query, checked by the edge before the first token&lt;br&gt;• usage committed by the answer worker idempotently by message id; the BFF reserves and the edge checks; exhausted → retrieval-only mode (NFR-02)&lt;br&gt;• quota decisions (reserved, exhausted, degraded) are written to the audit log by the BFF and emitted as metrics&lt;br&gt;• lifecycle: counters reset each budget period" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="205" width="320" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="note-quota" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example quota record (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;{ &amp;quot;user&amp;quot;: &amp;quot;u-1017&amp;quot;, &amp;quot;period&amp;quot;: &amp;quot;2026-11&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;tokenBudget&amp;quot;: 400000, &amp;quot;used&amp;quot;: 128450,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;openStreams&amp;quot;: 1, &amp;quot;mode&amp;quot;: &amp;quot;normal&amp;quot; }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="425" width="320" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="audit" value="&lt;b style=&quot;font-size:15px&quot;&gt;Audit log&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: database]&lt;/span&gt;&lt;br&gt;• WORM: append-only with a data lock; records are never modified or deleted (ADR-0006, ADR-0016); correlated by message id; redacted question only&lt;br&gt;• intake record from the BFF (entitlements, quota) + final record from the answer worker (outcome, sources, risk tier, ranked chunk ids and scores per search stage, model + prompt + index + embedding version, guardrail decisions, verification, tokens, cost, stage trail)&lt;br&gt;• reads role-gated: compliance officer and auditor through the BFF; redacted reads by the sampling and curation job (step 4)&lt;br&gt;• exported continuously to the SIEM by the audit exporter&lt;br&gt;• lifecycle: never deleted; old partitions move to the archived tier" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="525" width="320" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="note-audit" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example audit records (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;{ &amp;quot;msgId&amp;quot;: &amp;quot;m-8841&amp;quot;, &amp;quot;stage&amp;quot;: &amp;quot;intake&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;user&amp;quot;: &amp;quot;u-1017&amp;quot;, &amp;quot;decision&amp;quot;: &amp;quot;accepted&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;entitlements&amp;quot;: [&amp;quot;tenant-a/legal&amp;quot;], &amp;quot;quota&amp;quot;: &amp;quot;reserved&amp;quot; }&lt;br&gt;{ &amp;quot;msgId&amp;quot;: &amp;quot;m-8841&amp;quot;, &amp;quot;stage&amp;quot;: &amp;quot;final&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;outcome&amp;quot;: &amp;quot;answered&amp;quot;, &amp;quot;tokens&amp;quot;: 1840, &amp;quot;cost&amp;quot;: 0.013,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;question&amp;quot;: &amp;quot;What did &amp;amp;lt;Person_17&amp;amp;gt; agree?&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;tier&amp;quot;: &amp;quot;standard&amp;quot;, &amp;quot;tierReason&amp;quot;: [&amp;quot;entity&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;sources&amp;quot;: [&amp;quot;doc42@v3:c32&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;ranked&amp;quot;: { &amp;quot;rerank&amp;quot;: [&amp;quot;c32 0.92&amp;quot;, &amp;quot;c8 0.61&amp;quot;] },&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;model&amp;quot;: &amp;quot;standard-tier@v3&amp;quot;, &amp;quot;prompt&amp;quot;: &amp;quot;ctx-v12&amp;quot;, &amp;quot;index&amp;quot;: &amp;quot;i-118&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;rehydrated&amp;quot;: 1,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;trail&amp;quot;: [&amp;quot;pii:1&amp;quot;, &amp;quot;guard:ok&amp;quot;, &amp;quot;filters:ok&amp;quot;, &amp;quot;verify:ok&amp;quot;] }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="835" width="320" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="feedback" value="&lt;b style=&quot;font-size:15px&quot;&gt;Feedback store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: database]&lt;/span&gt;&lt;br&gt;• helpful / not helpful mark per answer id&lt;br&gt;• read by the curation job (step 4), which turns not-helpful marks into candidate regression cases for the CI gate (FR-08, EVAL-04)&lt;br&gt;• lifecycle: kept with the answer's audit record, never deleted" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1055" width="320" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="note-feedback" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example feedback record (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;{ &amp;quot;msgId&amp;quot;: &amp;quot;m-8841&amp;quot;, &amp;quot;mark&amp;quot;: &amp;quot;not_helpful&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;comment&amp;quot;: &amp;quot;wrong clause&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;ts&amp;quot;: &amp;quot;2026-11-26T09:14:00Z&amp;quot; }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1205" width="320" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="pii" value="&lt;b style=&quot;font-size:15px&quot;&gt;PII entity registry (token map)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: key-value store]&lt;/span&gt;&lt;br&gt;• one entity per person, address, company or id: key (PERSON_17), type, value encrypted with a dedicated KMS key (ADR-0007), aliases, tenant, document ids (filled by step 1)&lt;br&gt;• stem index (secondary index), per tenant: stem of a name part → entity ids, e.g. &quot;kowal&quot; → [PERSON_17, PERSON_23]; the PII hydration worker finds the key of a name here, no search engine and no embeddings&lt;br&gt;• values are read by key, in one batch per message, by the context builder; identity vault, access-restricted&lt;br&gt;• erasure: the value is crypto-shredded and the stems removed, so every placeholder of the entity becomes unresolvable at once (exception to ADR-0006, to be recorded)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1305" width="320" height="300" as="geometry" />
+        </mxCell>
+        <mxCell id="note-pii" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example entity record + stem item (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;{ &amp;quot;entity&amp;quot;: &amp;quot;PERSON_17&amp;quot;, &amp;quot;type&amp;quot;: &amp;quot;PERSON&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;value&amp;quot;: &amp;quot;enc:Jan Kowalski&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;aliases&amp;quot;: [&amp;quot;J. Kowalski&amp;quot;, &amp;quot;Kowalski, Jan&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;tenant&amp;quot;: &amp;quot;tenant-a&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;docs&amp;quot;: [&amp;quot;doc42&amp;quot;, &amp;quot;doc57&amp;quot;] }&lt;br&gt;{ &amp;quot;stem&amp;quot;: &amp;quot;kowal&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;entities&amp;quot;: [&amp;quot;PERSON_17&amp;quot;, &amp;quot;PERSON_23&amp;quot;] }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1605" width="320" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="gloss" value="&lt;b style=&quot;font-size:15px&quot;&gt;Glossary store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: key-value store]&lt;/span&gt;&lt;br&gt;• static acronym / abbreviation → definition and synonyms, O(1) lookup&lt;br&gt;• prepared from the area wiki and existing dictionaries, reviewed by engineers; no LLM involved&lt;br&gt;• lifecycle: versioned, changed through reviewed updates" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1850" width="320" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="note-gloss" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example glossary entry (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;&amp;quot;LCR&amp;quot;: { &amp;quot;expansion&amp;quot;: &amp;quot;Liquidity Coverage Ratio&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;synonyms&amp;quot;: [&amp;quot;liquidity coverage&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;domain&amp;quot;: &amp;quot;treasury&amp;quot;, &amp;quot;version&amp;quot;: 12 }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="1980" width="320" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="vec" value="&lt;b style=&quot;font-size:15px&quot;&gt;Hybrid search index&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: search engine]&lt;/span&gt;&lt;br&gt;• one entry per child chunk: text (BM25) and vector (k-NN, 1024 dims, model pinned per profile, ADR-0009) with the same filterable metadata (tenant, allowed ACL groups, class, document id, parent id, entity ids)&lt;br&gt;• filled by step 2; the chunk store stays the text source of truth&lt;br&gt;• two queries with identical filters (BM25 and k-NN); fusion is reciprocal-rank fusion (k = 60) in application code (ADR-0010)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="2580" width="320" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="note-vec" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example index entry (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;id: doc42@v3:c32&lt;br&gt;vector: [0.021, -0.113, … 1024 dims]&lt;br&gt;text: &amp;quot;… &amp;lt;Person_17&amp;gt; shall not be liable …&amp;quot;&lt;br&gt;filterable: tenant, aclGroups, class, doc, parent, entities&lt;br&gt;embedModel: profile-pinned (ADR-0009)&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="2790" width="320" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="chunk" value="&lt;b style=&quot;font-size:15px&quot;&gt;Chunk store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: key-value store]&lt;/span&gt;&lt;br&gt;• chunk id → text, parent id, previous id, next id, section path (filled by step 2)&lt;br&gt;• read by key for the neighbours and the parent section; the text source of truth for retrieval (ADR-0010)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="3060" width="320" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="note-chunk" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example chunk record (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;{ &amp;quot;id&amp;quot;: &amp;quot;doc42@v3:c32&amp;quot;, &amp;quot;parent&amp;quot;: &amp;quot;doc42@v3:s7&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;prev&amp;quot;: &amp;quot;…:c31&amp;quot;, &amp;quot;next&amp;quot;: &amp;quot;…:c33&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;path&amp;quot;: [&amp;quot;4 Liability&amp;quot;, &amp;quot;4.2 Exclusions&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;pages&amp;quot;: [11, 11], &amp;quot;core&amp;quot;: [120, 860],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;entities&amp;quot;: [&amp;quot;PERSON_17&amp;quot;],&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;text&amp;quot;: &amp;quot;… &amp;lt;Person_17&amp;gt; shall not be liable …&amp;quot; }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="3160" width="320" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="actor" value="&lt;span style=&quot;color:#ffffff;font-weight:bold;font-size:15px&quot;&gt;Employee&lt;/span&gt;&lt;br&gt;[Person]&lt;br&gt;• asks questions about policies, contracts and regulations over the corporate VPN" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="315" width="240" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="idp" value="&lt;b style=&quot;font-size:15px&quot;&gt;Corporate identity provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;register / login with SSO + MFA, federation; issues the JWT with groups and roles; directory for entitlement resolution; publishes the public key (JWKS)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="565" width="240" height="310" as="geometry" />
+        </mxCell>
+        <mxCell id="ner" value="&lt;b style=&quot;font-size:15px&quot;&gt;NER model provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;hosts the NER model that finds names, organizations and addresses in questions (same model as step 1). It sees unredacted text, so it is an internal or in-account private endpoint, no external API, inputs not logged (see ADR)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2200" y="1979" width="280" height="210" as="geometry" />
+        </mxCell>
+        <mxCell id="embmodel" value="&lt;b style=&quot;font-size:15px&quot;&gt;Embedding model provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;the embedding model is pinned per profile by ADR-0009; embeds queries (same model and version as step 2)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2200" y="3135" width="280" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="rerank" value="&lt;b style=&quot;font-size:15px&quot;&gt;Reranking model provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;cross-encoder reranker pinned per profile by ADR-0014: top 20, timeout per profile; redacted text only" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2200" y="3292" width="280" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="llm" value="&lt;b style=&quot;font-size:15px&quot;&gt;Text generation model provider&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;The standard-tier model, the low-tier model, and a self-hosted model for private tenants behind one generate interface (ADR-0001); query rewrite and answer generation; sees placeholders only" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="2200" y="4235" width="280" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-1" value="&lt;b&gt;Legend&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="925" width="340" height="470" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-person" value="Person" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="34" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-system" value="System boundary" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F4F8FD;strokeColor=#6C8EBF;strokeWidth=2;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="72" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-external" value="External system" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="110" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-ui" value="UI / API container" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#666666;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="148" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-service" value="Service / worker" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="186" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-swatch-store" value="Data store" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="224" width="120" height="32" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-sync-text" value="sync call [http / api]" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="legend-1">
+          <mxGeometry x="150" y="266" width="180" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-async-text" value="async [event / queue]" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="legend-1">
+          <mxGeometry x="150" y="304" width="180" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-jump-text" value="arc = lines cross, not connected" style="text;html=1;align=left;verticalAlign=middle;fontSize=10;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="342" width="310" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-e-sync" style="html=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.5;" edge="1" parent="legend-1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="15" y="278" as="sourcePoint" />
+            <mxPoint x="135" y="278" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="legend-e-async" style="html=1;rounded=0;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;" edge="1" parent="legend-1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="15" y="316" as="sourcePoint" />
+            <mxPoint x="135" y="316" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ask" value="ask questions&#10;[https over VPN]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.6062;exitPerimeter=0;entryX=0.0;entryY=0.2562;entryPerimeter=0;" edge="1" parent="1" source="actor" target="web-ui">
+          <mxGeometry x="-0.3333" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-signin" value="sign in (OIDC)&#10;[https]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.6481;exitPerimeter=0;entryX=1.0;entryY=0.1613;entryPerimeter=0;" edge="1" parent="1" source="web-ui" target="idp">
+          <mxGeometry x="0.0303" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="380" y="598" />
+              <mxPoint x="380" y="615" />
+            </Array>
+            <mxPoint x="-40" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-question" value="question, usage&#10;request [https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3214;exitY=1.0;exitPerimeter=0;entryX=0.3529;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="web-ui" target="api-gateway">
+          <mxGeometry x="-0.0154" relative="1" as="geometry">
+            <mxPoint x="-70" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-jwt" value="validate JWT&#10;(public key / JWKS)&#10;[http]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.1069;exitPerimeter=0;entryX=1.0;entryY=0.9376;entryPerimeter=0;" edge="1" parent="1" source="api-gateway" target="idp">
+          <mxGeometry x="0.2222" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-route" value="route with identity (groups / roles);&#10;BFF replies 4xx on rejected requests,&#10;returns message id, quota and usage [http]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.139;exitPerimeter=0;entryX=0.0;entryY=0.0456;entryPerimeter=0;" edge="1" parent="1" source="api-gateway" target="bff">
+          <mxGeometry x="-0.0541" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-stream" value="open stream (JWT, message id, Last-Event-ID);&#10;answer events over SSE / HTTP/2 - direct, private, no gateway&#10;[https over VPN]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.8824;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="edge" target="web-ui">
+          <mxGeometry x="0.6475" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2600" y="5417" />
+              <mxPoint x="2600" y="287" />
+              <mxPoint x="630" y="287" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-jwks" value="fetch public key (JWKS), cached in memory&#10;for a few minutes&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.8824;exitPerimeter=0;entryX=1.0;entryY=0.9032;entryPerimeter=0;" edge="1" parent="1" source="edge" target="idp">
+          <mxGeometry x="-0.8062" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="400" y="5417" />
+              <mxPoint x="400" y="844" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-query" value="query message: question,&#10;chat context, user id, tenant,&#10;entitlements, mode [queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3056;exitY=1.0;exitPerimeter=0;entryX=0.3056;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="bff" target="pii-hyd">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-prep" value="prepared query with&#10;placeholders + entity ids&#10;+ audit trail, or denied&#10;[queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3056;exitY=1.0;exitPerimeter=0;entryX=0.3056;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="prep" target="ret">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ret" value="ranked passages, or&#10;insufficient context&#10;[queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3056;exitY=1.0;exitPerimeter=0;entryX=0.3056;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="ret" target="ctx">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ctx" value="prompt with passages,&#10;allowed placeholder keys&#10;+ PII block [queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3056;exitY=1.0;exitPerimeter=0;entryX=0.3056;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="ctx" target="ans">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-events" value="token / citation /&#10;done / error, real&#10;values substituted&#10;[answer event stream]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.2222;exitY=1.0;exitPerimeter=0;entryX=0.2222;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="ans" target="edge">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-cancel-e" value="cancel on&#10;disconnect&#10;[event]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.6944;exitY=0.0;exitPerimeter=0;entryX=0.6944;entryY=1.0;entryPerimeter=0;" edge="1" parent="1" source="edge" target="ans">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-quota" value="check + reserve tokens,&#10;read quota + usage&#10;[key-value read/write]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.1613;exitPerimeter=0;entryX=1.0;entryY=0.2998;entryPerimeter=0;startArrow=block;startFill=1;" edge="1" parent="1" source="bff" target="quota">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-audit" value="write intake, quota and refusal records;&#10;read the audit trail (compliance view, role-gated)&#10;[db write / read]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.4656;exitPerimeter=0;entryX=1.0;entryY=0.2209;entryPerimeter=0;startArrow=block;startFill=1;" edge="1" parent="1" source="bff" target="audit">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-feedback" value="store feedback&#10;[key-value write]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.9545;exitPerimeter=0;entryX=1.0;entryY=0.3784;entryPerimeter=0;" edge="1" parent="1" source="bff" target="feedback">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-pii" value="stem → entity ids&#10;[key-value read]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.1726;exitPerimeter=0;entryX=1.0;entryY=0.0594;entryPerimeter=0;" edge="1" parent="1" source="pii-hyd" target="pii">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-gloss" value="expand acronyms&#10;[key-value read]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.2333;exitPerimeter=0;entryX=1.0;entryY=0.5846;entryPerimeter=0;" edge="1" parent="1" source="prep" target="gloss">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-vec" value="dense search + filters&#10;[api call]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.3733;exitPerimeter=0;entryX=1.0;entryY=0.12;entryPerimeter=0;" edge="1" parent="1" source="ret" target="vec">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-es" value="BM25 search + filters&#10;[api call]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.9753;exitPerimeter=0;entryX=1.0;entryY=0.78;entryPerimeter=0;" edge="1" parent="1" source="ret" target="vec">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-chunk" value="fetch previous / next /&#10;parent chunks&#10;[key-value read]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.2452;exitPerimeter=0;entryX=1.0;entryY=0.1013;entryPerimeter=0;" edge="1" parent="1" source="ctx" target="chunk">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-usage" value="check quota only, no usage written&#10;(read-only)&#10;[key-value read]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.1471;exitPerimeter=0;entryX=0.0;entryY=0.1875;entryPerimeter=0;" edge="1" parent="1" source="edge" target="quota">
+          <mxGeometry x="-0.803" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="830" y="5123" />
+              <mxPoint x="830" y="1021" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-usage-ans" value="commit token usage, idempotent&#10;by message id&#10;[key-value read/write]" style="rounded=0;html=1;startArrow=block;startFill=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.2;exitPerimeter=0;entryX=0.0;entryY=0.35;entryPerimeter=0;" edge="1" parent="1" source="ans" target="quota">
+          <mxGeometry x="-0.803" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="860" y="4385" />
+              <mxPoint x="860" y="1057" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-final-audit" value="write final audit record&#10;(outcome, tier, sources, cost, trail)&#10;[db write]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.1154;exitPerimeter=0;entryX=0.0;entryY=0.1304;entryPerimeter=0;" edge="1" parent="1" source="ans" target="audit">
+          <mxGeometry x="-0.7143" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="900" y="4321" />
+              <mxPoint x="900" y="1340" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-emb" value="embed query&#10;[http]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.1069;exitPerimeter=0;entryX=0.0;entryY=0.4813;entryPerimeter=0;" edge="1" parent="1" source="ret" target="embmodel">
+          <mxGeometry x="0.1333" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-rerank" value="rerank top 20&#10;(timeout per profile) [http]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.5012;exitPerimeter=0;entryX=0.0;entryY=0.6229;entryPerimeter=0;" edge="1" parent="1" source="ret" target="rerank">
+          <mxGeometry x="0.1333" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-rewrite" value="rewrite query&#10;(fallback) [https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.8438;exitPerimeter=0;entryX=0.0;entryY=0.1875;entryPerimeter=0;" edge="1" parent="1" source="ret" target="llm">
+          <mxGeometry x="0.0976" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="2090" y="3514" />
+              <mxPoint x="2090" y="4270" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-llm" value="generate, routed by tier&#10;[https, streaming]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.0939;exitPerimeter=0;entryX=0.0;entryY=0.3705;entryPerimeter=0;" edge="1" parent="1" source="ans" target="llm">
+          <mxGeometry x="0.1333" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-hyd-prep" value="redacted query:&#10;placeholders + entity ids,&#10;PII block [queue]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;dashed=1;dashPattern=5 3;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3056;exitY=1.0;exitPerimeter=0;entryX=0.3056;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="pii-hyd" target="prep">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-hyd-ner" value="recognize entities&#10;[http]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.1235;exitPerimeter=0;entryX=0.0;entryY=0.1679;entryPerimeter=0;" edge="1" parent="1" source="pii-hyd" target="ner">
+          <mxGeometry x="0.1333" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-ctx-pii" value="keys → real values&#10;(one batch read per message)&#10;[key-value read]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.0789;exitPerimeter=0;entryX=1.0;entryY=0.4615;entryPerimeter=0;" edge="1" parent="1" source="ctx" target="pii">
+          <mxGeometry x="0.8589" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1520" y="3703" />
+              <mxPoint x="1520" y="2218" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="clf" value="&lt;b style=&quot;font-size:15px&quot;&gt;Classifier model store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: model registry (object store)]&lt;/span&gt;&lt;br&gt;• versioned, signed model artifacts of the self-hosted classifiers: risk tier (low / standard, ADR-0022), input guardrail (injection, instruction fragments, ADR-0013), and the NLI claim verifier (cross-encoder NLI model in ONNX under nli/, ADR-0013 A12)&lt;br&gt;• risk and input classifiers: small text classifiers (encoder of about 100M parameters, CPU, under 20 ms), input the redacted question only, output a label and a confidence; the NLI verifier scores a claim and passage pair through verify(claims, passages)&lt;br&gt;• the query preparation worker loads the risk and input classifiers at start and on a new release; the answer worker loads the NLI claim verifier (nli/, ONNX) - its load is recorded here in text rather than drawn as a second model-store edge so the fixed-layout routes do not gain another crossing; rollback = switch back to the previous version; the version is written to every audit record&lt;br&gt;• trained and re-evaluated on the golden cases (expected tier) and on reviewed production questions, redacted only (step 4); a new version is released only through the CI gate (ADR-0018)&lt;br&gt;• encrypted at rest, in the pinned region (ADR-0007, ADR-0020)&lt;br&gt;• lifecycle: every version is kept, because audit records refer to it; never deleted" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="2080" width="320" height="360" as="geometry" />
+        </mxCell>
+        <mxCell id="note-clf" value="&lt;b style=&quot;font-size:10px&quot;&gt;Example model record (illustrative)&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;font-family:Courier New;font-size:10px&quot;&gt;{ &amp;quot;model&amp;quot;: &amp;quot;risk-clf@v4&amp;quot;, &amp;quot;active&amp;quot;: true,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;labels&amp;quot;: [&amp;quot;low&amp;quot;, &amp;quot;standard&amp;quot;], &amp;quot;threshold&amp;quot;: 0.90,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;trainedOn&amp;quot;: &amp;quot;golden g-001..g-100 + 412 reviewed&amp;quot;,&lt;br&gt;&amp;nbsp;&amp;nbsp;&amp;quot;gate&amp;quot;: &amp;quot;pass&amp;quot;, &amp;quot;lowPrecision&amp;quot;: 0.97 }&lt;/span&gt;" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="2440" width="320" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="exporter" value="&lt;b style=&quot;font-size:15px&quot;&gt;Audit exporter&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: service]&lt;/span&gt;&lt;br&gt;• reads the audit log as a continuous change stream and ships every event to the corporate SIEM within seconds (ADR-0016)&lt;br&gt;• exporter down → events wait in the stream and catch up; nothing is dropped, nothing is rewritable&lt;br&gt;• emits metrics: export lag, events shipped" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#666666;fontSize=12;align=left;verticalAlign=top;" vertex="1" parent="sys-container">
+          <mxGeometry x="40" y="1025" width="340" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="note-risk" value="&lt;b style=&quot;font-size:10px&quot;&gt;Low-risk recognition (ADR-0022, proposed)&lt;/b&gt;&lt;br&gt;&lt;b&gt;Stage 1 - query preparation, provisional tier&lt;/b&gt;&lt;br&gt;standard if any: an entity placeholder in the question; more than one sub-question; a follow-up that depends on an earlier answer; intent = interpretation, obligation, advice, comparison or calculation (&amp;quot;may we&amp;quot;, &amp;quot;must&amp;quot;, &amp;quot;should&amp;quot;, &amp;quot;compare&amp;quot;, &amp;quot;how much&amp;quot;); an injection flag&lt;br&gt;low candidate if: intent = definition, lookup of a fact, deadline, contact or procedure step; a single short question; classifier confidence ≥ threshold&lt;br&gt;&lt;b&gt;Stage 2 - context builder, final tier&lt;/b&gt;&lt;br&gt;low only if: every passage comes from a general-class document (class set at upload, default client); no placeholder keys in the passages; top-1 rerank score and margin clear the threshold; no reranker fallback&lt;br&gt;&lt;b&gt;Classifier model&lt;/b&gt;: small self-hosted text classifier (about 100M-parameter encoder, CPU, under 20 ms) loaded by this worker from the classifier model store; input = redacted question only; output = label + confidence; below the threshold, or model unavailable → standard; trained on golden cases and reviewed production questions (step 4)&lt;br&gt;&lt;b&gt;Routing&lt;/b&gt;: low → the low-tier model; standard → the standard-tier model; a low answer that fails validation or verify is regenerated once on the standard-tier model&lt;br&gt;&lt;b&gt;Audit and evaluation&lt;/b&gt;: tier, reason codes and classifier version in the final record; step 4 measures low-tier precision, faithfulness per tier and the escalation rate&lt;br&gt;&lt;b&gt;Examples&lt;/b&gt;: &amp;quot;What is the deadline for submitting KYC documents?&amp;quot; → low (lookup, general policy) · &amp;quot;What did &amp;amp;lt;Person_17&amp;amp;gt; agree?&amp;quot; → standard (entity) · &amp;quot;Must we report a client's LCR breach?&amp;quot; → standard (obligation)" style="shape=note;size=10;whiteSpace=wrap;html=1;fillColor=#FFF8DC;strokeColor=#B8A04A;fontSize=10;align=left;verticalAlign=top;spacingLeft=4;spacingTop=2;spacingRight=2;spacing=0;" vertex="1" parent="sys-container">
+          <mxGeometry x="40" y="2280" width="340" height="410" as="geometry" />
+        </mxCell>
+        <mxCell id="siem" value="&lt;b style=&quot;font-size:15px&quot;&gt;SIEM / security monitoring&lt;/b&gt;&lt;br&gt;[Software System]&lt;br&gt;corporate SIEM: receives every audit event (intake, guardrail, quota, final) continuously" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontColor=#333333;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1450" width="240" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="actor-compliance" value="&lt;span style=&quot;color:#ffffff;font-weight:bold;font-size:15px&quot;&gt;Compliance officer&lt;/span&gt;&lt;br&gt;[Person]&lt;br&gt;• reconstructs any answer from the audit trail: sources, versions, tier, cost&lt;br&gt;• read-only, role-gated" style="shape=mxgraph.c4.person2;whiteSpace=wrap;html=1;fillColor=#1F4E79;strokeColor=#06315C;fontColor=#ffffff;fontSize=12;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1640" width="240" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="xcut" value="&lt;b style=&quot;font-size:13px&quot;&gt;Cross-cutting platform services&lt;/b&gt; (not drawn per store)&lt;br&gt;• encryption: every store encrypted at rest with platform-managed keys (KMS / Key Vault / K8s key management), dedicated key for the PII entity registry, TLS 1.2+ on every hop (ADR-0007)&lt;br&gt;• backup: snapshots of every store every 3 h to a passive in-boundary region, multi-region keys, WORM kept on restore; RPO ≤ 3 h, RTO ≤ 8 h, quarterly drill (ADR-0021)&lt;br&gt;• residency: one pinned region per deployment - AWS eu-central-1, Azure Switzerland North, K8s Swiss data center (ADR-0020)&lt;br&gt;• network: private-only ingress over the corporate VPN / private link; WAF and rate limits kept inside (ADR-0008)&lt;br&gt;• observability: OpenTelemetry traces, metrics and logs, message id as correlation id, spans per stage, token and cost counters per query (ADR-0017)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;dashed=1;dashPattern=8 4;fontSize=12;align=left;verticalAlign=top;spacingLeft=6;container=1;collapsible=0;" vertex="1" parent="1">
+          <mxGeometry x="2180" y="275" width="380" height="360" as="geometry" />
+        </mxCell>
+        <mxCell id="e-export" value="change stream&#10;[event stream]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;dashed=1;dashPattern=5 3;exitX=0.0;exitY=0.1935;exitPerimeter=0;entryX=1.0;entryY=0.2667;entryPerimeter=0;" edge="1" parent="1" source="audit" target="exporter">
+          <mxGeometry x="0.0" relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-siem" value="ship audit events&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.3;exitY=1.0;exitPerimeter=0;entryX=1.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="exporter" target="siem">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="562" y="1515" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-compliance" value="reconstruct answers&#10;(compliance view)&#10;[https over VPN]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=1.0;exitY=0.5;exitPerimeter=0;entryX=0.0;entryY=0.93;entryPerimeter=0;" edge="1" parent="1" source="actor-compliance" target="web-ui">
+          <mxGeometry x="0.6" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="440" y="1740" />
+              <mxPoint x="440" y="719" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-entitle" value="resolve entitlements (directory),&#10;cached ≤ 60 s, fail-closed&#10;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.0113;exitPerimeter=0;entryX=1.0;entryY=0.7903;entryPerimeter=0;" edge="1" parent="1" source="bff" target="idp">
+          <mxGeometry x="0.3" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1500" y="827" />
+              <mxPoint x="1500" y="810" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-clf" value="load risk + input classifier models&#10;(on start, new version) [object read]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.8519;exitPerimeter=0;entryX=1.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="prep" target="clf">
+          <mxGeometry x="0.0" relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="questions" value="&lt;b style=&quot;font-size:15px&quot;&gt;Question record store&lt;/b&gt;&lt;br&gt;&lt;span style=&quot;color:#555555&quot;&gt;[Container: key-value store]&lt;/span&gt;&lt;br&gt;• msgId, userId, tenant, createdAt, status&lt;br&gt;• written by the BFF on the representative request path before the query is published&lt;br&gt;• read by the edge streaming service to authorize and resume the stream" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#666666;fontSize=11;align=left;verticalAlign=top;" vertex="1" parent="grp-repos">
+          <mxGeometry x="40" y="115" width="320" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="shared-cluster" value="&lt;b&gt;Shared container cluster&lt;/b&gt;&lt;br&gt;[container orchestration]&lt;br&gt;hosts the edge streaming service and the step-1 PII worker" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=5 3;fillColor=#F5F5F5;strokeColor=#666666;fontSize=10;align=center;verticalAlign=middle;" vertex="1" parent="xcut">
+          <mxGeometry x="10" y="285" width="360" height="65" as="geometry" />
+        </mxCell>
+        <mxCell id="legend-tenant-claim" value="&lt;b&gt;Service-account tokens&lt;/b&gt;&lt;br&gt;carry a tenant claim; the authorizer rejects a token with no tenant or a tenant mismatch (ADR-0011)." style="text;html=1;align=left;verticalAlign=top;fontSize=9;whiteSpace=wrap;" vertex="1" parent="legend-1">
+          <mxGeometry x="15" y="370" width="310" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="e-write-questions" value="write question record:&#10;msgId, userId, tenant, status&#10;[key-value write]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.1179;exitPerimeter=0;entryX=1.0;entryY=0.625;entryPerimeter=0;" edge="1" parent="1" source="bff" target="questions">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-read-questions" value="read question record&#10;(owner, status)&#10;[key-value read]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.5875;exitPerimeter=0;entryX=0.0;entryY=0.25;entryPerimeter=0;" edge="1" parent="1" source="edge" target="questions">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="812" y="5300" />
+              <mxPoint x="812" y="910" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-chunks-route" value="GET /chunks/{chunkId}:&#10;citation passage, ACL-checked&#10;[key-value read]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0;exitY=0.9434;exitPerimeter=0;entryX=0.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="bff" target="chunk">
+          <mxGeometry x="0.0" relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="920" y="1815" />
+              <mxPoint x="920" y="3885" />
+            </Array>
+            <mxPoint x="80" y="0" as="offset" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

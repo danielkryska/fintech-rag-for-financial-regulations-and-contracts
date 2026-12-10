@@ -252,6 +252,18 @@ OpenSearch request signing
 SECURITY.md records fine-grained access control with IAM role mapping on the managed domain
 The local profile runs the OpenSearch container with the security plugin disabled (A16) and the clients send unsigned HTTP; the target clients add SigV4 signing at the first AWS deployment
 ADR-0023 local profile; the deferred item is recorded in `docs/v1-scope.md`
+Edge token usage accounting
+Level 2 v9 gave the token counter to the edge; Level 2 v10 moves it to the answer worker
+The answer worker commits usage idempotently by msgId; the edge only checks the quota bucket and never writes usage
+One owner for accounting; the chunk assigns the final usage commit to the answer worker, and the edge check is read-only
+Edge quota-store outage
+ADR-0012 fails closed to retrieval-only when the quota service is unavailable
+The edge streams the already-generated, quota-reserved answer and writes an audit entry; the second check is check-only and never a hard failure
+The answer was generated and its quota reserved at intake; refusing it would waste the call and break the never-a-hard-failure rule
+Budget-exhausted notice on the stream
+The drawings leave the notice representation open
+A `status` StreamEvent with code `budget_exhausted` accompanies the retrieval-only answer; no new event type is added
+The stream event contract has one status code field, and the notice must not look like an error
 
 ## Open alignment (A1)
 
@@ -263,7 +275,7 @@ One revision is still open, owned by the C6 chunk. Until it lands, ADR-0001 and 
 system-context and answer-worker drawings keep the invented model names.
 
 A1
-ADR-0001, step3_lvl2_v9, lvl1_v5, answer worker level 3 (C6)
+ADR-0001, step3_lvl2_v10, lvl1_v5, answer worker level 3 (C6)
 Invented models (Atlas-70B, Atlas-8B, Meridian-72B) with invented scores and prices
 Replace with one OpenAI-standard chat-completions client against the approved DeepSeek endpoint
 (LLM_BASE_URL, LLM_API_KEY, LLM_MODEL); the judge is a different model family. Turn the benchmark
