@@ -4,35 +4,133 @@ The local profile runs the same code, contracts, stores, queues, and security ru
 stand-in infrastructure ([ADR-0023](ADR/0023-local-prototype-profile.md)). You need Docker (or
 Podman), GNU Make, Python 3.12 with Poetry, and Node.js 22.
 
-1. `make bootstrap` creates the gitignored `local/.env.local` with generated local secrets. `make up`
-   runs it for you; run it first if you want to inspect the generated values.
-2. `make up` starts MiniStack (AWS emulation), Keycloak, OpenSearch, the NER service, Jaeger, the
-   OTel collector, Prometheus, and Grafana, and prints their endpoints.
+1. `make bootstrap` creates the gitignored `local/.env.local` with generated local secrets, and
+   copies `ui/.env.example` to `ui/.env.local` when the UI file does not exist. `make up` runs it
+   for you; run it first if you want to inspect the generated values.
+2. `make up` starts MiniStack (AWS emulation), Keycloak, OpenSearch, the NER service, Valkey, the
+   edge streaming service, and the observability stack (Jaeger, the OTel collector, Prometheus,
+   and Grafana), and prints their endpoints.
 3. Deploy the backend into MiniStack: `make tf-bootstrap` (one-time state bucket), then
    `make tf-network`, then `make tf-apply`. `make tf-apply` stages the Lambda dependencies, lets
-   Terraform pack the handler and layer artifacts, and creates the API Gateway routes;
-   `make identity-check` verifies the Keycloak realm, clients, and users. It also creates the
-   `rag-pii-map-local` entity registry and the `alias/rag-pii-map-local` key. Terraform supplies
-   the local PII Lambda's `NER_URL`, `PII_MAP_TABLE`, and `PII_KEY_ALIAS` from `terraform.tfvars`
-   and module outputs; `local/.env.local` carries the matching values for host-facing runs such as
-   the integration tests.
+   Terraform pack the handler and layer artifacts, and creates the API Gateway routes; it also
+   creates the C5 question, quota, and feedback tables and the five FIFO query queues with their
+   DLQs (described under [Chat vertical slice (C5)](#chat-vertical-slice-c5)). `make identity-check`
+   verifies the Keycloak realm, clients, and users, the `rag-bff` → `rag-pii-hydration` →
+   `rag-query-prep` → `rag-retrieve` → `rag-context-builder` → `rag-answer` token-exchange chain,
+   and the `rag-edge` audience on the browser token. It also creates the `rag-pii-map-local`
+   entity registry and the `alias/rag-pii-map-local` key. Terraform supplies the local PII
+   Lambda's `NER_URL`, `PII_MAP_TABLE`, and `PII_KEY_ALIAS` from `terraform.tfvars` and module
+   outputs; `local/.env.local` carries the matching values for host-facing runs such as the
+   integration tests.
 4. Run the backend gates with `make lint` and `make test` (they also run the UI lint, type check,
    and tests when `ui/package.json` exists). `make test` excludes the `integration` marker; the
    integration tests need the running stack from step 3.
 5. Run the UI dev server with `cd ui && npm install && npm run dev`, then open
-   <http://localhost:5173>.
-
-The UI reads `ui/.env.example`; copy it to `ui/.env.local` to override the defaults.
+   <http://localhost:5173>. `make bootstrap` already copied `ui/.env.example` to `ui/.env.local`;
+   edit that file to override the defaults, then restart the dev server.
 
 | Setting | Local default |
 | --- | --- |
 | API base URL (`VITE_API_BASE_URL`) | `terraform -chdir=infrastructure/envs/local output -raw api_local_invoke_url` |
+| Edge base URL (`VITE_EDGE_BASE_URL`) | `http://localhost:8081` |
 | OIDC issuer (`VITE_OIDC_ISSUER`) | `http://localhost:8080/realms/rag` |
 | Client id (`VITE_OIDC_CLIENT_ID`) | `rag-web` |
-| Mocks (`VITE_ENABLE_MOCKS`) | `true` (MSW mocks; set `false` to call the local API) |
+| Mocks (`VITE_ENABLE_MOCKS`) | `true` (MSW mocks; set `false` to call the local BFF and edge) |
+
+To drive the real stack instead of the MSW mocks, set `VITE_ENABLE_MOCKS=false` and set
+`VITE_API_BASE_URL` to the Terraform output above, then restart the dev server. The edge default
+matches the compose `EDGE_PORT`; change `VITE_EDGE_BASE_URL` only if you change that port. Both the
+BFF and the edge service allow the Vite origin `http://localhost:5173`.
 
 The OIDC issuer is the Keycloak realm `rag`; the local users, roles, and clients are described in
 [local/keycloak/README.md](local/keycloak/README.md).
+
+## Local services and ports
+
+| Service | Local endpoint | Use it for |
+| --- | --- | --- |
+| MiniStack | <http://localhost:4566> | DynamoDB, SQS, S3, KMS, API Gateway, and the Lambda runtime |
+| Keycloak | <http://localhost:8080> | Realm `rag`, users, clients, and token exchange |
+| OpenSearch | <http://localhost:9200> | The BM25 and dense vector chunk index (performance endpoint on 9600) |
+| Valkey | `localhost:6379` | Answer streams and cancel keys; password from `local/.env.local` |
+| Edge streaming service | <http://localhost:8081> | SSE `GET /stream/{msgId}` and `POST /stream/{msgId}/cancel` |
+| UI dev server | <http://localhost:5173> | Chat, Files, and Upload |
+| NER service | <http://localhost:8000> | PII detection for ingestion and query hydration |
+
+## Chat vertical slice (C5)
+
+A signed-in user asks a question in `/chat` (the default route), receives a streamed answer with
+inline citations, can limit retrieval to selected indexed files, stop generation, open a cited
+passage, and rate the answer. The browser calls the BFF for `POST /questions`,
+`GET /chunks/{chunkId}`, and `POST /feedback`; it calls the edge service for the SSE stream and
+cancel.
+
+### Stores and queues
+
+The C5 path uses these stores and queues, created by `make tf-apply` in MiniStack:
+
+- DynamoDB `rag-questions-local` (question records with a one-day TTL), `rag-quota-local`
+  (per-user and per-tenant token budgets), and `rag-feedback-local` (ratings keyed by message and
+  user). The `rag-chunks-local` table is the chunk text and embedding cache the retrieval path
+  reads.
+- S3 `rag-audit-local`: the WORM audit bucket. Each stage writes counts and codes under
+  `audit/<tenant>/<yyyy>/<mm>/<dd>/<msgId>/<stage>/`; the final answer entry records the model,
+  prompt version, sources, tokens, cost, and tier.
+- Five SQS FIFO queues, `rag-pii-hydration-local.fifo` → `rag-query-prep-local.fifo` →
+  `rag-retrieve-local.fifo` → `rag-context-builder-local.fifo` → `rag-answer-local.fifo`, each with
+  a matching `-dlq.fifo` and a redrive after three receives.
+- Valkey stream `answer:{msgId}` (`XADD`, `MAXLEN ~ 2000`, one-hour TTL) and key `cancel:{msgId}`.
+  The edge service relays the stream as SSE using the Valkey entry id as the SSE `id`, so a
+  reconnect with `Last-Event-ID` resumes without replaying earlier events.
+
+### Identity chain
+
+Every hop exchanges the caller's token on behalf of the user (OBO): `rag-bff` →
+`rag-pii-hydration` → `rag-query-prep` → `rag-retrieve` → `rag-context-builder` → `rag-answer`.
+The browser's token also carries the `rag-edge` audience for the stream and cancel routes.
+`make identity-check` performs each exchange and fails with the missing client or claim.
+
+### Deterministic C5 answers
+
+The answer worker defaults to `LLM_MODE=test_double`, the deterministic in-repo test double, so C5
+needs no generation model. Generation through Ollama arrives with the local-model wiring; the
+answer Lambda's `LLM_MODE`, `LLM_BASE_URL`, and `LLM_MODEL` come from the answer module, whose
+`LLM_MODE` default is `test_double`. Ollama is still required for the `bge-m3` embedding worker
+(next section).
+
+### Exercise the chat end to end
+
+1. Start and deploy the stack: `make up`, `make tf-bootstrap` (first run only), `make tf-network`,
+   `make tf-apply`, then `make identity-check`.
+2. Seed a document. Sign in as `rita` (the `records-admin` user in `/acme/geneva`; password
+   `RAG_RITA_PASSWORD` in `local/.env.local`), open **Upload files**, choose a synthetic PDF from
+   `backend/tests/fixtures/manual/pdfs/` (for example `m7-c4-multisection.pdf`; regenerate them
+   with `make fixtures`), select the ACL group `/acme/geneva`, choose a doc class, and upload. The
+   Files page polls until the ordinary ingestion and indexing path reaches `INDEXED`; only indexed
+   files are offered to the chat. Upload is limited to `records-admin`; `alice` can chat but not
+   upload.
+3. Point the UI at the real stack. In `ui/.env.local`, set `VITE_ENABLE_MOCKS=false` and set
+   `VITE_API_BASE_URL` from `terraform -chdir=infrastructure/envs/local output -raw
+   api_local_invoke_url`; keep `VITE_EDGE_BASE_URL=http://localhost:8081`. Restart `npm run dev`
+   after the change.
+4. Sign out and sign in as `alice` (`/acme/geneva`) or `bob` (`/acme/zurich`) with the password in
+   `local/.env.local` (`RAG_ALICE_PASSWORD` or `RAG_BOB_PASSWORD`). Chat opens at `/chat`.
+5. Ask a question and press Enter or **Start**. The answer streams token by token; citation chips
+   appear as the answer cites passages. Shift+Enter adds a line, and the counter enforces the
+   2,000-character limit. Insufficient-context, retrieval-only (quota exhausted), declined, and
+   stopped answers use distinct styles; `budget_exhausted` shows a notice.
+6. Select one or more files in the **Files** selector on the chat page to limit retrieval to them;
+   the page shows "Answering from selected files only." **Clear selection** returns to every file
+   the user is entitled to see. The selector lists only indexed files the user's ACL groups can
+   see; an entitled answer whose passages do not support the question uses the insufficient-context
+   style.
+7. **Stop** cancels the active answer: the UI aborts the stream and calls
+   `POST /stream/{msgId}/cancel`; the answer worker stops when `cancel:{msgId}` exists.
+8. Click a citation chip to open the side panel. It loads `GET /chunks/{chunkId}`, which returns
+   the redacted passage; only the streamed answer is rehydrated.
+9. Rate the answer **Helpful** or **Not helpful**. A negative rating requires `INCORRECT`,
+   `INCOMPLETE`, or `NOT_RELEVANT`; only the asker may rate. Feedback lands in
+   `rag-feedback-local`, and the answer's audit entry is in `rag-audit-local`.
 
 ## Local model prerequisite
 
