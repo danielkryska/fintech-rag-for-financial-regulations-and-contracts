@@ -103,7 +103,7 @@ export function ChatPage() {
   const activeMsgIdRef = useRef<string | null>(null);
   const streamUrlRef = useRef<string | null>(null);
   const controllerRef = useRef<AbortController | null>(null);
-  const seenSeqsRef = useRef<Map<string, Set<number>>>(new Map());
+  const seenEventsRef = useRef<Map<string, Set<string>>>(new Map());
 
   useEffect(() => {
     mountedRef.current = true;
@@ -162,13 +162,15 @@ export function ChatPage() {
   const handleEvent = useCallback(
     (exchangeId: string, event: StreamEvent) => {
       // A reconnect replays from Last-Event-ID and can repeat the boundary
-      // event, so seq is the idempotency key for every event type.
-      const seen = seenSeqsRef.current.get(exchangeId) ?? new Set<number>();
-      if (seen.has(event.seq)) {
+      // event. The edge also injects a synthetic seq-1 status next to the
+      // worker's own seq-1 event, so type plus seq is the idempotency key.
+      const seen = seenEventsRef.current.get(exchangeId) ?? new Set<string>();
+      const eventKey = `${event.type}:${event.seq}`;
+      if (seen.has(eventKey)) {
         return;
       }
-      seen.add(event.seq);
-      seenSeqsRef.current.set(exchangeId, seen);
+      seen.add(eventKey);
+      seenEventsRef.current.set(exchangeId, seen);
 
       if (event.type === "final") {
         finish(exchangeId, {

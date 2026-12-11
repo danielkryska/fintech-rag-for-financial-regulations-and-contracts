@@ -208,6 +208,83 @@ describe("ChatPage", () => {
     expect(screen.queryByText(/Error STREAM_FAILED/)).not.toBeInTheDocument();
   });
 
+  it("reconnects when a clean stream ends without a final", async () => {
+    const user = userEvent.setup();
+    let calls = 0;
+    const lastEventIds: Array<string | null> = [];
+    server.use(
+      http.get(`${EDGE_BASE_URL}/stream/:msgId`, ({ request }) => {
+        calls += 1;
+        lastEventIds.push(request.headers.get("last-event-id"));
+        if (calls === 1) {
+          return sseResponse([
+            streamEvent("stream-test", 1, {
+              type: "status",
+              status: "generating",
+            }),
+            streamEvent("stream-test", 2, {
+              type: "token",
+              text: "Hello ",
+            }),
+          ]);
+        }
+        return sseResponse([
+          streamEvent("stream-test", 3, {
+            type: "token",
+            text: "again",
+          }),
+          streamEvent("stream-test", 4, {
+            type: "final",
+            outcome: "answered",
+          }),
+        ]);
+      }),
+    );
+    renderChat();
+
+    await ask(user, "Idle timeout question");
+
+    expect(
+      await screen.findByText("Hello again", undefined, { timeout: 5000 }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(calls).toBe(2));
+    expect(lastEventIds[1]).toBe("2-0");
+    expect(
+      await screen.findByRole("button", { name: "Helpful" }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a synthetic seq-1 status alongside a seq-1 final", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get(`${EDGE_BASE_URL}/stream/:msgId`, () =>
+        sseResponse([
+          streamEvent("stream-test", 1, {
+            type: "status",
+            status: "budget_exhausted",
+          }),
+          streamEvent("stream-test", 1, {
+            type: "final",
+            outcome: "insufficientContext",
+          }),
+        ]),
+      ),
+    );
+    const { container } = renderChat();
+
+    await ask(user, "Budget question");
+
+    await waitFor(() => {
+      expect(
+        container.querySelector('[data-style="insufficient"]'),
+      ).not.toBeNull();
+    });
+    expect(
+      screen.getByText("Token budget exhausted; the answer may be incomplete."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Not enough context/)).toBeInTheDocument();
+  });
+
   it("styles an insufficient-context answer distinctly", async () => {
     const user = userEvent.setup();
     server.use(

@@ -47,59 +47,138 @@ export function openAnswerStream({
   onError,
 }: OpenAnswerStreamOptions): void {
   let retries = 0;
+  let lastEventId: string | null = null;
+  let terminalSeen = false;
+  let terminalReported = false;
+  let reconnectTimer: number | null = null;
 
-  void fetchEventSource(resolveEdgeUrl(streamUrl), {
-    method: "GET",
-    headers: {
+  const clearReconnect = () => {
+    if (reconnectTimer !== null) {
+      window.clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+  };
+
+  const reportTerminal = (error: Error) => {
+    if (terminalReported) {
+      return;
+    }
+    terminalReported = true;
+    clearReconnect();
+    onError(error);
+  };
+
+  const scheduleReconnect = () => {
+    if (signal.aborted) {
+      return;
+    }
+    if (retries >= RETRY_BACKOFF_MS.length) {
+      reportTerminal(
+        new Error("The answer stream ended before it completed."),
+      );
+      return;
+    }
+    const delay = RETRY_BACKOFF_MS[retries];
+    retries += 1;
+    reconnectTimer = window.setTimeout(() => {
+      reconnectTimer = null;
+      connect();
+    }, delay);
+  };
+
+  const connect = () => {
+    if (signal.aborted) {
+      return;
+    }
+    let closedCleanly = false;
+    const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
       Accept: "text/event-stream",
-    },
-    signal,
-    // The default listener aborts the stream when the tab is hidden; the answer
-    // keeps generating server-side, so keeping the connection open is correct.
-    openWhenHidden: true,
-    async onopen(response) {
-      if (!response.ok) {
-        throw terminalError(
-          `The answer stream failed (${response.status}).`,
-        );
-      }
-      const contentType = response.headers.get("content-type") ?? "";
-      if (!contentType.startsWith("text/event-stream")) {
-        throw terminalError(
-          "The answer stream returned an unexpected response.",
-        );
-      }
-    },
-    onmessage(message) {
-      retries = 0;
-      if (!message.data) {
-        return;
-      }
-      try {
-        onEvent(JSON.parse(message.data) as StreamEvent);
-      } catch {
-        // One malformed frame must not tear down the rest of the answer.
-      }
-    },
-    onclose() {
-      onClose();
-    },
-    onerror(error) {
-      if (isTerminal(error) || retries >= RETRY_BACKOFF_MS.length) {
+    };
+    if (lastEventId) {
+      headers["last-event-id"] = lastEventId;
+    }
+
+    void fetchEventSource(resolveEdgeUrl(streamUrl), {
+      method: "GET",
+      headers,
+      signal,
+      // The default listener aborts the stream when the tab is hidden; the answer
+      // keeps generating server-side, so keeping the connection open is correct.
+      openWhenHidden: true,
+      async onopen(response) {
+        if (!response.ok) {
+          throw terminalError(
+            `The answer stream failed (${response.status}).`,
+          );
+        }
+        const contentType = response.headers.get("content-type") ?? "";
+        if (!contentType.startsWith("text/event-stream")) {
+          throw terminalError(
+            "The answer stream returned an unexpected response.",
+          );
+        }
+      },
+      onmessage(message) {
+        retries = 0;
+        if (message.id) {
+          lastEventId = message.id;
+        }
+        if (!message.data) {
+          return;
+        }
+        try {
+          const event = JSON.parse(message.data) as StreamEvent;
+          if (event.type === "final" || event.type === "error") {
+            terminalSeen = true;
+          }
+          onEvent(event);
+        } catch {
+          // One malformed frame must not tear down the rest of the answer.
+        }
+      },
+      onclose() {
+        closedCleanly = !terminalSeen && !signal.aborted;
+      },
+      onerror(error) {
         // Throwing makes fetch-event-source dispose and reject; the promise
-        // catch below then reports one terminal error to the page.
+        // handlers below decide between a reconnect and a terminal error.
         throw error;
-      }
-      const delay = RETRY_BACKOFF_MS[retries];
-      retries += 1;
-      // Returning a delay keeps the stream alive and lets fetch-event-source
-      // reconnect with the last SSE id it saw in its Last-Event-ID header.
-      return delay;
+      },
+    })
+      .then(() => {
+        if (closedCleanly) {
+          scheduleReconnect();
+        } else if (terminalSeen && !signal.aborted) {
+          onClose();
+        }
+      })
+      .catch((error: unknown) => {
+        if (signal.aborted) {
+          return;
+        }
+        if (terminalSeen) {
+          onClose();
+          return;
+        }
+        if (isTerminal(error)) {
+          reportTerminal(
+            error instanceof Error ? error : new Error(String(error)),
+          );
+          return;
+        }
+        scheduleReconnect();
+      });
+  };
+
+  signal.addEventListener(
+    "abort",
+    () => {
+      clearReconnect();
     },
-  }).catch((error: unknown) => {
-    onError(error instanceof Error ? error : new Error(String(error)));
-  });
+    { once: true },
+  );
+  connect();
 }
 
 export async function cancelAnswerStream(
