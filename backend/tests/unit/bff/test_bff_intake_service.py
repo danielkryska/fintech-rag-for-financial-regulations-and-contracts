@@ -246,3 +246,39 @@ def test_file_selection_is_forwarded_when_present() -> None:
 
     body = harness.queue.messages[0].body
     assert body.fileIds == ["doc-geneva"]
+
+
+def test_a_rejection_writes_a_counts_only_intake_audit() -> None:
+    harness = _harness()
+
+    asyncio.run(
+        harness.service.reject(
+            user_id="u-1017",
+            tenant="acme",
+            reason_code="VALIDATION_FAILED",
+        )
+    )
+
+    entry = harness.audit.entries[-1]
+    assert entry.stage == "intake"
+    assert entry.outcome == "rejected"
+    assert entry.reason_code == "VALIDATION_FAILED"
+    assert entry.tenant == "acme"
+    assert entry.actor_id == "u-1017"
+    assert entry.counts == {"rejected": 1}
+    assert entry.msg_id is None
+    assert harness.questions.records == []
+    assert harness.queue.messages == []
+
+
+def test_a_failed_rejection_audit_does_not_change_the_response_path() -> None:
+    harness = _harness()
+    harness.audit.error = TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "down")
+
+    asyncio.run(
+        harness.service.reject(
+            user_id="u-1017",
+            tenant="acme",
+            reason_code="INTERNAL",
+        )
+    )

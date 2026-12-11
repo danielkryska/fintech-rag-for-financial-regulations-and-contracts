@@ -259,12 +259,20 @@ def test_an_answer_queue_failure_is_transient() -> None:
 
 
 class FakeBlock:
-    def __init__(self, values: dict[str, str]) -> None:
+    def __init__(
+        self,
+        values: dict[str, str],
+        *,
+        error: Exception | None = None,
+    ) -> None:
         self.values = values
+        self.error = error
         self.calls: list[tuple[str, str]] = []
 
     async def decrypt(self, tenant: str, block: str) -> dict[str, str]:
         self.calls.append((tenant, block))
+        if self.error is not None:
+            raise self.error
         return dict(self.values)
 
 
@@ -304,6 +312,7 @@ def test_pii_resolution_combines_temporary_and_corpus_values() -> None:
             "acme",
             ["<Person_t1>", "<Person_17>", "<Unknown_9>"],
             "BLOCK",
+            corpus_keys=["<Person_17>", "<Unknown_9>"],
         )
     )
 
@@ -311,6 +320,76 @@ def test_pii_resolution_combines_temporary_and_corpus_values() -> None:
     assert block.calls == [("acme", "BLOCK")]
     assert registry.placeholder_calls == ["Person_17", "Unknown_9"]
     assert registry.plaintext_calls == ["e-17"]
+
+
+def test_a_question_only_corpus_key_is_not_resolved() -> None:
+    block = FakeBlock({})
+    registry = FakeRegistry({"Person_17": "e-17", "Person_99": "e-99"}, {"e-17": "Anna"})
+    repository = _pii(block, registry)
+
+    values = asyncio.run(
+        repository.resolve(
+            "acme",
+            ["<Person_17>", "<Person_99>"],
+            "",
+            corpus_keys=["<Person_17>"],
+        )
+    )
+
+    assert values == {"<Person_17>": "Anna"}
+    assert registry.placeholder_calls == ["Person_17"]
+
+
+def test_a_temporary_key_resolves_even_when_it_is_not_in_a_passage() -> None:
+    block = FakeBlock({"<Person_t1>": "Jan"})
+    repository = _pii(block, FakeRegistry({}, {}))
+
+    values = asyncio.run(
+        repository.resolve(
+            "acme",
+            ["<Person_t1>"],
+            "BLOCK",
+            corpus_keys=[],
+        )
+    )
+
+    assert values == {"<Person_t1>": "Jan"}
+
+
+def test_a_decryption_failure_degrades_to_the_corpus_only() -> None:
+    block = FakeBlock(
+        {},
+        error=PermanentError(ErrorCode.VALIDATION_FAILED, "the PII block is malformed"),
+    )
+    registry = FakeRegistry({"Person_17": "e-17"}, {"e-17": "Anna"})
+    repository = _pii(block, registry)
+
+    values = asyncio.run(
+        repository.resolve(
+            "acme",
+            ["<Person_t1>", "<Person_17>"],
+            "MALFORMED",
+            corpus_keys=["<Person_17>"],
+        )
+    )
+
+    assert values == {"<Person_17>": "Anna"}
+
+
+def test_a_non_contract_placeholder_is_not_looked_up() -> None:
+    registry = FakeRegistry({"word_word": "e-1"}, {"e-1": "value"})
+
+    values = asyncio.run(
+        _pii(FakeBlock({}), registry).resolve(
+            "acme",
+            ["<word_word>"],
+            "",
+            corpus_keys=["<word_word>"],
+        )
+    )
+
+    assert values == {}
+    assert registry.placeholder_calls == []
 
 
 def test_pii_resolution_with_no_keys_skips_the_block() -> None:
@@ -326,7 +405,9 @@ def test_an_empty_block_still_resolves_corpus_keys() -> None:
     registry = FakeRegistry({"Person_17": "e-17"}, {"e-17": "Anna"})
     repository = _pii(block, registry)
 
-    values = asyncio.run(repository.resolve("acme", ["<Person_17>"], ""))
+    values = asyncio.run(
+        repository.resolve("acme", ["<Person_17>"], "", corpus_keys=["<Person_17>"])
+    )
 
     assert values == {"<Person_17>": "Anna"}
     assert block.calls == []

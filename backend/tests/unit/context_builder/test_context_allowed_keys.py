@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import re
+
 from rag.context_builder.business.allowed_keys import collect_keys
 from rag.contracts.dtos import PromptPassage
+
+_CONTRACT_KEY = re.compile(r"^<[A-Za-z]+_(?:t)?[0-9]+>$")
 
 
 def _passage(text: str, n: int = 1) -> PromptPassage:
@@ -34,3 +38,10 @@ def test_keys_are_deduplicated_and_sorted() -> None:
 
 def test_no_placeholders_means_no_keys() -> None:
     assert collect_keys("What is the notice period?", [_passage("Thirty days.")]) == []
+
+
+def test_shapes_that_the_contract_rejects_are_ignored() -> None:
+    keys = collect_keys("What about <word_word> and <Person_17>?", [_passage("<other_word>.")])
+
+    assert keys == ["<Person_17>"]
+    assert all(_CONTRACT_KEY.match(key) for key in keys)

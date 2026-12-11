@@ -28,7 +28,6 @@ from rag.edge_stream.repositories.stream import EdgeStreamRepository
 logger = logging.getLogger(__name__)
 
 AUDIT_STAGE = "stream"
-MAX_EVENTS = 100
 
 VerifyToken = Callable[[str], Awaitable[Claims]]
 AuditOutcome = Literal["ok", "denied", "skipped", "failed"]
@@ -98,6 +97,8 @@ class EdgeStreamService:
 
     async def frames(self, session: StreamSession) -> AsyncIterator[str]:
         if session.budget_notice:
+            # The contract's seq starts at 1, so this synthetic notice reuses
+            # seq 1; the UI dedupes worker events by (type, seq), not seq alone.
             yield sse_frame(
                 None,
                 StreamEvent(

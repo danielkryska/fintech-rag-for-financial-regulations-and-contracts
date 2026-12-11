@@ -7,7 +7,7 @@ from collections.abc import Sequence
 
 from rag.contracts.dtos import PromptPassage
 
-_PLACEHOLDER = re.compile(r"<[A-Za-z]+_[A-Za-z0-9]+>")
+_PLACEHOLDER = re.compile(r"<[A-Za-z]+_(?:t)?[0-9]+>")
 
 
 def collect_keys(question: str, passages: Sequence[PromptPassage]) -> list[str]:

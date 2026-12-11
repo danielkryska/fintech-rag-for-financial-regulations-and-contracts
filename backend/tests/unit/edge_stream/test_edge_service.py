@@ -122,6 +122,20 @@ def test_quota_exhaustion_marks_the_stream_and_audits() -> None:
     assert kinds[:2] == ["quota_budget_exhausted", "open"]
 
 
+def test_a_budget_notice_and_a_seq_one_final_are_both_relayed() -> None:
+    final = event(1, "final", outcome="insufficientContext").model_dump_json()
+    state = harness(
+        quota=FakeQuota("exhausted"),
+        stream=FakeStream([[("1-0", final)]]),
+    )
+
+    session = _run(state.service.prepare(MSG_ID, "token", None))
+    frames = _frames(state, session)
+
+    assert "budget_exhausted" in frames[0]
+    assert any("event: final" in frame and "insufficientContext" in frame for frame in frames)
+
+
 def test_quota_unavailability_streams_anyway_with_an_audit() -> None:
     state = harness(quota=FakeQuota(error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "down")))
 

@@ -221,13 +221,21 @@ class FakePii:
     ) -> None:
         self.values = dict(values or {})
         self.error = error
-        self.calls: list[tuple[str, list[str], str]] = []
+        self.calls: list[tuple[str, list[str], str, list[str]]] = []
 
-    async def resolve(self, tenant: str, keys: list[str], block: str) -> dict[str, str]:
-        self.calls.append((tenant, list(keys), block))
+    async def resolve(
+        self,
+        tenant: str,
+        keys: list[str],
+        block: str,
+        *,
+        corpus_keys: list[str] | None = None,
+    ) -> dict[str, str]:
+        eligible = list(corpus_keys or [])
+        self.calls.append((tenant, list(keys), block, eligible))
         if self.error is not None:
             raise self.error
-        return {key: self.values[key] for key in keys if key in self.values}
+        return {key: self.values[key] for key in keys if key in self.values and key in eligible}
 
 
 class FakeAudit:

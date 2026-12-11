@@ -7,6 +7,7 @@ as one unit of work, and returns the correlation id and stream path.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
@@ -25,6 +26,8 @@ from rag.contracts.dtos import (
     QuestionRequest,
 )
 from rag.file_service.business.entitlement import EntitlementResolver, require_entitled_groups
+
+logger = logging.getLogger(__name__)
 
 Clock = Callable[[], datetime]
 IdFactory = Callable[[], str]
@@ -130,6 +133,24 @@ class QuestionIntakeService:
             await unit_of_work.rollback()
             raise
         return accepted
+
+    async def reject(self, *, user_id: str, tenant: str, reason_code: str) -> None:
+        unit_of_work = self._unit_of_work_factory()
+        unit_of_work.add_audit(
+            AuditEntry(
+                tenant=tenant,
+                stage="intake",
+                outcome="rejected",
+                actor_id=user_id,
+                reason_code=reason_code,
+                counts={"rejected": 1},
+                occurred_at=self._clock(),
+            )
+        )
+        try:
+            await unit_of_work.commit()
+        except Exception as exc:  # the rejection response must still be returned
+            logger.warning("intake rejection audit failed error=%s", type(exc).__name__)
 
 
 def _contract_entitlements(

@@ -88,8 +88,22 @@ def test_results_build_a_ready_prompt() -> None:
     assert "Synthetic Name" not in result.prompt.model_dump_json()
     assert "<Person_17>" in result.prompt.model_dump_json()
     assert state.pii.calls == [
-        ("acme", ["<Person_17>"], "OPAQUE-BLOCK"),
+        ("acme", ["<Person_17>"], "OPAQUE-BLOCK", ["<Person_17>"]),
     ]
+
+
+def test_a_question_only_placeholder_is_not_resolved_from_the_corpus() -> None:
+    state = harness(
+        chunks=FakeChunks(_items(*make_context().passages)),
+        pii=FakePii({"<Person_17>": "Synthetic Name", "<Person_99>": "Typed Secret"}),
+    )
+
+    _run(state, make_context(standaloneQuestion="What about <Person_99> and <Person_17>?"))
+
+    result = _result(state)
+    assert result.prompt.allowedKeys == ["<Person_17>", "<Person_99>"]
+    assert result.piiBlock == {"<Person_17>": "Synthetic Name"}
+    assert state.pii.calls[0][3] == ["<Person_17>"]
 
 
 def test_denied_passes_through_without_fetching() -> None:

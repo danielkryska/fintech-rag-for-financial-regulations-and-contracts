@@ -52,7 +52,7 @@
           "client"
         ]
       },
-      "description": "Document classes the caller may retrieve."
+      "description": "Document classes the caller may retrieve. v1 treats classes as an all-class view resolved from the directory in C6 (ADR-0022 stage 2)."
     }
   },
   "examples": [

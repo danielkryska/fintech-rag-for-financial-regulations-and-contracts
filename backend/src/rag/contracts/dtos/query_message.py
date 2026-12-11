@@ -11,7 +11,7 @@ from rag.contracts.dtos.entitlements import Entitlements
 
 
 class QueryMessage(BaseModel):
-    """Redacted question published by PII hydration on query.redacted. The question and chat
+    """Redacted question published by PII hydration on rag-query-prep.fifo. The question and chat
     context carry placeholders only; the encrypted PII block is opaque and never logged.
     """
 

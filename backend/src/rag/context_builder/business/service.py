@@ -194,12 +194,18 @@ class ContextBuilderService:
 
         prompt_passages = _prompt_passages(budget.passages)
         keys = collect_keys(job.standaloneQuestion, prompt_passages)
+        corpus_keys = collect_keys("", prompt_passages)
         if len(keys) > MAX_ALLOWED_KEYS:
             raise PermanentError(
                 ErrorCode.VALIDATION_FAILED,
                 "the prompt has too many placeholder keys",
             )
-        values = await self._pii.resolve(job.tenant, keys, job.piiBlock)
+        values = await self._pii.resolve(
+            job.tenant,
+            keys,
+            job.piiBlock,
+            corpus_keys=corpus_keys,
+        )
         result = self._answer(
             job,
             outcome="ready",

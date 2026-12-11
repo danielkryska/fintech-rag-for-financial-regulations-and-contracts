@@ -2,20 +2,27 @@
 
 Temporary keys (``<Type_tN>``) come from the step-3 encrypted PII envelope;
 corpus keys (``<Type_n>``) are read from ``rag-pii-map`` and decrypted with the
-dedicated KMS key. Unknown or unentitled keys are omitted so the answer keeps
-the placeholder. Resolved values never enter the prompt and are never logged.
+dedicated KMS key. A corpus key is resolved only when it occurs in the
+ACL-checked passages, so a caller cannot type another entity's placeholder and
+receive its value. Unknown or unentitled keys are omitted so the answer keeps
+the placeholder. A malformed envelope degrades to an empty temporary map.
+Resolved values never enter the prompt and are never logged.
 """
 
 from __future__ import annotations
 
+import logging
 import re
 from collections.abc import Sequence
 
 from rag.commons.aws import AwsSessionFactory
+from rag.commons.errors import AppError
 from rag.pii_hydration.repositories.pii_block import PiiBlockRepository
 from rag.pii_worker.repositories.registry_store import DynamoEntityRegistryRepository
 
-_PLACEHOLDER = re.compile(r"^<[A-Za-z]+_[A-Za-z0-9]+>$")
+logger = logging.getLogger(__name__)
+
+_PLACEHOLDER = re.compile(r"^<[A-Za-z]+_(?:t)?[0-9]+>$")
 
 
 class PiiRegistryRepository:
@@ -40,14 +47,24 @@ class PiiRegistryRepository:
         tenant: str,
         keys: Sequence[str],
         block: str,
+        *,
+        corpus_keys: Sequence[str] = (),
     ) -> dict[str, str]:
         if not keys:
             return {}
         resolved: dict[str, str] = {}
         if block:
-            resolved.update(await self._block.decrypt(tenant, block))
+            try:
+                resolved.update(await self._block.decrypt(tenant, block))
+            except Exception as exc:  # a broken envelope degrades to placeholders
+                logger.warning(
+                    "pii block decryption failed code=%s error=%s",
+                    _code(exc),
+                    type(exc).__name__,
+                )
+        eligible = set(corpus_keys)
         for key in keys:
-            if key in resolved:
+            if key in resolved or key not in eligible:
                 continue
             value = await self._lookup_corpus_value(tenant, key)
             if value is not None:
@@ -62,3 +79,7 @@ class PiiRegistryRepository:
         if entity_id is None:
             return None
         return await self._registry.get_plaintext(tenant, entity_id)
+
+
+def _code(exc: BaseException) -> str:
+    return str(exc.code) if isinstance(exc, AppError) else "-"

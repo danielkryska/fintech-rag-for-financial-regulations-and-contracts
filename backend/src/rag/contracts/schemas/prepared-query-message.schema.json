@@ -92,7 +92,7 @@
       ]
     },
     "bm25Query": {
-      "description": "Keyword text with glossary terms expanded; null on a denied outcome.",
+      "description": "BM25 query text; null on a denied outcome.",
       "anyOf": [
         {
           "type": "string",
@@ -250,7 +250,7 @@
       "bm25Query": "supplier liable liability exclusion",
       "embeddingText": "When is the supplier not liable for <Person_17>?",
       "entityIds": [
-        "<Person_17>"
+        "7f3c2a9b1d4e5f60718293a4b5c6d7e8"
       ],
       "provisionalTier": {
         "tier": "standard",

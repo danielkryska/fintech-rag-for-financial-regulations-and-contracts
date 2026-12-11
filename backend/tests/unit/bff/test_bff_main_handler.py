@@ -17,10 +17,14 @@ from rag.contracts.dtos import ChunkPassage, QuestionAccepted
 class StubService:
     def __init__(self) -> None:
         self.calls: list[dict[str, Any]] = []
+        self.rejected: list[dict[str, Any]] = []
 
     async def ask(self, request: Any, **kwargs: Any) -> QuestionAccepted:
         self.calls.append({"request": request, **kwargs})
         return QuestionAccepted(msgId=MSG_ID, streamUrl=f"/stream/{MSG_ID}")
+
+    async def reject(self, **kwargs: Any) -> None:
+        self.rejected.append(kwargs)
 
 
 @dataclass

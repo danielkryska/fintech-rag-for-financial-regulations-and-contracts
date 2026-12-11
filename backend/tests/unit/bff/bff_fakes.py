@@ -124,10 +124,13 @@ class FakeChunks:
 
 
 class FakeAudit:
-    def __init__(self) -> None:
+    def __init__(self, *, error: Exception | None = None) -> None:
         self.entries: list[AuditEntry] = []
+        self.error = error
 
     async def write(self, entry: AuditEntry) -> None:
+        if self.error is not None:
+            raise self.error
         self.entries.append(entry)
 
 

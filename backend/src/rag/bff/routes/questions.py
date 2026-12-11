@@ -53,6 +53,7 @@ async def handle_http(
             PermanentError(ErrorCode.INVALID_TOKEN, "the request is not authenticated"),
             allow_origin=allow_origin,
         )
+    tenant = parsed.authorizer_tenant() or "-"
 
     try:
         request = _parse_request(_decode_body(parsed))
@@ -63,6 +64,7 @@ async def handle_http(
             scope=parsed.authorizer_scope(),
         )
     except AppError as exc:
+        await service.reject(user_id=user_id, tenant=tenant, reason_code=str(exc.code))
         logger.info(
             "question request failed method=%s resource=%s code=%s",
             _log_label(parsed.route_method()),
@@ -71,6 +73,7 @@ async def handle_http(
         )
         return error_response(exc, allow_origin=allow_origin)
     except Exception:  # fail closed; never log the question, body, or token
+        await service.reject(user_id=user_id, tenant=tenant, reason_code="INTERNAL")
         logger.error("question request failed unexpectedly code=INTERNAL")
         return error_response(
             TransientError(ErrorCode.INTERNAL, "the request failed"),
