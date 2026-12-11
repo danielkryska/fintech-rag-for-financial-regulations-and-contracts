@@ -28,6 +28,7 @@ class AuditEntry(CamelModel):
     outcome: Literal["ok", "failed", "denied", "skipped", "rejected"] = "ok"
     doc_id: str | None = None
     doc_version: int | None = Field(default=None, ge=1)
+    glossary_version: int | None = Field(default=None, ge=1)
     msg_id: str | None = None
     actor_id: str | None = None
     trace_id: str | None = None

@@ -32,6 +32,7 @@ class PreparedQueryMessage(BaseModel):
     bm25Query: str | None = Field(default=None, min_length=1, max_length=4000)
     embeddingText: str | None = Field(default=None, min_length=1, max_length=4000)
     entityIds: list[str] | None = Field(default=None, max_length=128)
+    glossaryVersion: int | None = Field(default=None, ge=1)
     provisionalTier: ProvisionalTier | None = None
     guard: GuardResult | None = None
     reasonCode: str | None = Field(default=None, max_length=64, pattern="^[A-Z][A-Z0-9_]*$")

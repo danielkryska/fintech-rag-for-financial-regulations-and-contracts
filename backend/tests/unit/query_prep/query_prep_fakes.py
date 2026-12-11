@@ -8,6 +8,7 @@ from rag.commons.auth import Claims
 from rag.commons.messaging import IncomingMessage, OutgoingMessage
 from rag.commons.uow import AuditEntry
 from rag.contracts.dtos import Entitlements, QueryMessage
+from rag.query_prep.business.glossary import GlossarySnapshot
 from rag.query_prep.business.risk_rules import Classifier, heuristic_classifier
 from rag.query_prep.business.service import QueryPreparationService
 from rag.query_prep.uow import QueryPrepUnitOfWork
@@ -134,6 +135,29 @@ class FakeExchange:
         return self.token
 
 
+class FakeGlossary:
+    def __init__(
+        self,
+        entries: dict[str, str] | None = None,
+        *,
+        version: int = 1,
+        error: Exception | None = None,
+    ) -> None:
+        self.entries = entries or {}
+        self.version = version
+        self.error = error
+        self.calls: list[tuple[str, ...]] = []
+
+    async def __call__(self, acronyms: tuple[str, ...]) -> GlossarySnapshot:
+        self.calls.append(tuple(acronyms))
+        if self.error is not None:
+            raise self.error
+        matched = {
+            acronym: self.entries[acronym] for acronym in acronyms if acronym in self.entries
+        }
+        return GlossarySnapshot(version=self.version, entries=matched)
+
+
 class FixedClassifier:
     def __init__(self, tier: str, confidence: float) -> None:
         self.tier = tier
@@ -152,6 +176,7 @@ class Harness:
     queue: FakeQueue
     verify: FakeVerify
     exchange: FakeExchange
+    glossary: FakeGlossary
 
 
 def harness(  # noqa: PLR0913 - one test harness with every collaborator
@@ -160,6 +185,7 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
     queue: FakeQueue | None = None,
     verify: FakeVerify | None = None,
     exchange: FakeExchange | None = None,
+    glossary: FakeGlossary | None = None,
     classifier: Classifier | None = None,
     threshold: float = 0.6,
 ) -> Harness:
@@ -167,6 +193,7 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
     queue = queue or FakeQueue()
     verify = verify or FakeVerify()
     exchange = exchange or FakeExchange()
+    glossary = glossary or FakeGlossary()
 
     def unit_of_work() -> QueryPrepUnitOfWork:
         return QueryPrepUnitOfWork(audit, queue)  # type: ignore[arg-type]
@@ -175,6 +202,7 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
         unit_of_work,
         verify,
         exchange,
+        load_glossary=glossary,
         classifier=classifier or heuristic_classifier,
         threshold=threshold,
     )
@@ -184,4 +212,5 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
         queue=queue,
         verify=verify,
         exchange=exchange,
+        glossary=glossary,
     )

@@ -43,6 +43,9 @@ DEFAULT_QUOTA_RESERVE_TOKENS = 1_000
 DEFAULT_QUERY_PREP_AUDIENCE = "rag-query-prep"
 DEFAULT_RETRIEVE_AUDIENCE = "rag-retrieve"
 DEFAULT_TIER_THRESHOLD = 0.6
+DEFAULT_GLOSSARY_TABLE = "rag-glossary"
+DEFAULT_GLOSSARY_VERSION = 1
+DEFAULT_GLOSSARY_CACHE_SECONDS = 300
 DEFAULT_CONTEXT_BUILDER_AUDIENCE = "rag-context-builder"
 DEFAULT_RETRIEVE_TOP_N = 5
 DEFAULT_ENTITY_BOOST = 0.01
@@ -140,6 +143,9 @@ class Settings(BaseModel):
     retrieve_queue_url: str = ""
     retrieve_audience: str = DEFAULT_RETRIEVE_AUDIENCE
     query_prep_tier_threshold: float = Field(default=DEFAULT_TIER_THRESHOLD, ge=0.0, le=1.0)
+    glossary_table: str = DEFAULT_GLOSSARY_TABLE
+    glossary_version: int = Field(default=DEFAULT_GLOSSARY_VERSION, ge=1)
+    glossary_cache_seconds: int = Field(default=DEFAULT_GLOSSARY_CACHE_SECONDS, ge=1)
     retrieve_top_n: int = Field(default=DEFAULT_RETRIEVE_TOP_N, ge=1, le=20)
     entity_boost: float = Field(default=DEFAULT_ENTITY_BOOST, ge=0.0)
     context_builder_queue_url: str = ""
@@ -374,6 +380,9 @@ class Settings(BaseModel):
         put("retrieve_queue_url", "RETRIEVE_QUEUE_URL")
         put("retrieve_audience", "RETRIEVE_AUDIENCE")
         put("query_prep_tier_threshold", "QUERY_PREP_TIER_THRESHOLD")
+        put("glossary_table", "GLOSSARY_TABLE")
+        put("glossary_version", "GLOSSARY_VERSION")
+        put("glossary_cache_seconds", "GLOSSARY_CACHE_SECONDS")
         put("retrieve_top_n", "RETRIEVE_TOP_N")
         put("entity_boost", "ENTITY_BOOST")
         put("context_builder_queue_url", "CONTEXT_BUILDER_QUEUE_URL")

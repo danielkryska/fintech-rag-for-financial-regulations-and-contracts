@@ -203,6 +203,7 @@ export interface PreparedQueryMessage {
   bm25Query?: string | null;
   embeddingText?: string | null;
   entityIds?: string[] | null;
+  glossaryVersion?: number | null;
   provisionalTier?: ProvisionalTier | null;
   guard?: GuardResult | null;
   reasonCode?: string | null;

@@ -134,6 +134,18 @@
         }
       ]
     },
+    "glossaryVersion": {
+      "description": "Glossary version applied to the search texts; null on a denied outcome.",
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "provisionalTier": {
       "description": "Provisional risk tier; null on a denied outcome.",
       "anyOf": [
@@ -198,6 +210,7 @@
           "bm25Query",
           "embeddingText",
           "entityIds",
+          "glossaryVersion",
           "provisionalTier",
           "guard"
         ]
@@ -252,6 +265,7 @@
       "entityIds": [
         "7f3c2a9b1d4e5f60718293a4b5c6d7e8"
       ],
+      "glossaryVersion": 1,
       "provisionalTier": {
         "tier": "standard",
         "reasons": [
@@ -295,6 +309,7 @@
       "bm25Query": null,
       "embeddingText": null,
       "entityIds": null,
+      "glossaryVersion": null,
       "provisionalTier": null,
       "guard": null,
       "reasonCode": "INJECTION_BLOCKED",

@@ -6,9 +6,11 @@ from rag.commons.auth import AuthService, Claims
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.settings import Settings
+from rag.query_prep.business.glossary import GlossaryLoader, GlossarySnapshot
 from rag.query_prep.business.risk_rules import Classifier, heuristic_classifier
 from rag.query_prep.business.service import QueryPreparationService
 from rag.query_prep.repositories.audit import QueryPrepAuditRepository
+from rag.query_prep.repositories.glossary import GlossaryRepository
 from rag.query_prep.repositories.queue import RetrieveQueueRepository
 from rag.query_prep.uow import QueryPrepUnitOfWork
 
@@ -22,6 +24,7 @@ def build_application(
     settings: Settings,
     *,
     classifier: Classifier | None = None,
+    glossary: GlossaryLoader | None = None,
 ) -> Application:
     if not settings.query_prep_audience or not settings.retrieve_audience:
         raise PermanentError(ErrorCode.CONFIGURATION, "the token audiences are not configured")
@@ -30,6 +33,20 @@ def build_application(
     auth = AuthService(settings)
     audit = QueryPrepAuditRepository(session, settings.audit_bucket)
     queue = RetrieveQueueRepository(session, settings.retrieve_queue_url)
+
+    if glossary is None:
+        repository = GlossaryRepository(
+            session,
+            settings.glossary_table,
+            version=settings.glossary_version,
+            ttl_seconds=settings.glossary_cache_seconds,
+        )
+
+        async def load_glossary(acronyms: tuple[str, ...]) -> GlossarySnapshot:
+            entries = await repository.get_entries(acronyms)
+            return GlossarySnapshot(version=repository.version, entries=entries)
+
+        glossary = load_glossary
 
     async def verify_token(token: str) -> Claims:
         return await auth.verify_async(token, audience=settings.query_prep_audience)
@@ -44,6 +61,7 @@ def build_application(
         unit_of_work,
         verify_token,
         exchange_token,
+        load_glossary=glossary,
         classifier=classifier or heuristic_classifier,
         threshold=settings.query_prep_tier_threshold,
     )

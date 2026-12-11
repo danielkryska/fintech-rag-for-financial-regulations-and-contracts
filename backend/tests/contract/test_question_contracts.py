@@ -250,6 +250,10 @@ def test_prepared_query_message_enforces_the_outcome_fields() -> None:
     del without_query["bm25Query"]
     assert _schema_errors("prepared-query-message", without_query)
 
+    without_glossary = dict(prepared)
+    del without_glossary["glossaryVersion"]
+    assert _schema_errors("prepared-query-message", without_glossary)
+
     denied = _example("prepared-query-message", 1)
     without_reason = dict(denied)
     del without_reason["reasonCode"]
@@ -258,6 +262,10 @@ def test_prepared_query_message_enforces_the_outcome_fields() -> None:
     parsed = dtos.PreparedQueryMessage.model_validate(prepared)
     assert parsed.outcome == "prepared"
     assert parsed.provisionalTier is not None
+    assert parsed.glossaryVersion == 1
+
+    refused = dtos.PreparedQueryMessage.model_validate(denied)
+    assert refused.glossaryVersion is None
 
 
 def test_context_requested_requires_passages_for_results() -> None:

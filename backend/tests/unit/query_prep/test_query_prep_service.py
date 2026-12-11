@@ -6,6 +6,7 @@ import json
 import pytest
 from query_prep_fakes import (
     MSG_ID,
+    FakeGlossary,
     FakeVerify,
     FixedClassifier,
     harness,
@@ -67,6 +68,58 @@ def test_a_lookup_question_is_prepared_with_a_low_tier() -> None:
     assert result.provisionalTier.confidence == 0.82
     assert result.piiBlock == "OPAQUE-PII-BLOCK"
     assert result.fileIds == []
+    assert result.glossaryVersion == 1
+
+
+def test_a_glossary_acronym_expands_both_search_texts_and_records_the_version() -> None:
+    state = harness(glossary=FakeGlossary({"KYC": "Know Your Customer"}))
+    job = make_query_message(question="What is the KYC deadline?")
+
+    _run(state, job)
+
+    result = _result(state)
+    assert result.bm25Query == "kyc deadline know your customer"
+    assert result.embeddingText == "What is the KYC (Know Your Customer) deadline?"
+    assert result.glossaryVersion == 1
+    assert state.glossary.calls == [("KYC",)]
+    entry = state.audit.entries[0]
+    assert entry.glossary_version == 1
+    assert entry.counts["glossaryExpansions"] == 1
+
+
+def test_a_question_without_a_glossary_match_records_the_version_with_no_expansion() -> None:
+    state = harness(glossary=FakeGlossary({"KYC": "Know Your Customer"}, version=3))
+    job = make_query_message(question="What is the leave policy?")
+
+    _run(state, job)
+
+    result = _result(state)
+    assert result.glossaryVersion == 3
+    assert result.embeddingText == job.question
+    entry = state.audit.entries[0]
+    assert entry.glossary_version == 3
+    assert entry.counts["glossaryExpansions"] == 0
+
+
+def test_a_denied_question_skips_the_glossary() -> None:
+    state = harness(glossary=FakeGlossary({"KYC": "Know Your Customer"}))
+    job = make_query_message(entitlements=make_entitlements(groups=[]))
+
+    _run(state, job)
+
+    assert _result(state).glossaryVersion is None
+    assert state.glossary.calls == []
+    assert "glossaryExpansions" not in state.audit.entries[0].counts
+
+
+def test_a_glossary_failure_prevents_the_commit() -> None:
+    state = harness(glossary=FakeGlossary(error=RuntimeError("glossary down")))
+
+    with pytest.raises(RuntimeError):
+        _run(state)
+
+    assert state.audit.entries == []
+    assert state.queue.messages == []
 
 
 def test_an_entity_forces_the_standard_tier_without_the_classifier() -> None:
