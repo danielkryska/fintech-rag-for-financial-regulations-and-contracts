@@ -386,6 +386,29 @@ def test_a_decryption_failure_degrades_to_the_corpus_only() -> None:
     assert values == {"<Person_17>": "Anna"}
 
 
+def test_a_transient_block_decrypt_failure_redrives() -> None:
+    block = FakeBlock(
+        {},
+        error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "the PII key is unavailable"),
+    )
+    repository = _pii(block, FakeRegistry({}, {}))
+
+    with pytest.raises(TransientError):
+        asyncio.run(repository.resolve("acme", ["<Person_t1>"], "BLOCK"))
+
+
+def test_a_permanent_block_decrypt_failure_leaves_temporary_placeholders() -> None:
+    block = FakeBlock(
+        {},
+        error=PermanentError(ErrorCode.VALIDATION_FAILED, "the PII block is malformed"),
+    )
+    repository = _pii(block, FakeRegistry({}, {}))
+
+    values = asyncio.run(repository.resolve("acme", ["<Person_t1>"], "MALFORMED"))
+
+    assert values == {}
+
+
 def test_a_registry_value_decryption_failure_degrades_to_a_placeholder() -> None:
     registry = FakeRegistry(
         {"Person_17": "e-17"},

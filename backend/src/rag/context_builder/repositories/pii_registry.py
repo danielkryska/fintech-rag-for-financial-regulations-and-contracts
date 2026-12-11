@@ -5,8 +5,9 @@ corpus keys (``<Type_n>``) are read from ``rag-pii-map`` and decrypted with the
 dedicated KMS key. A corpus key is resolved only when it occurs in the
 ACL-checked passages, so a caller cannot type another entity's placeholder and
 receive its value. Unknown or unentitled keys are omitted so the answer keeps
-the placeholder. A malformed envelope degrades to an empty temporary map.
-Resolved values never enter the prompt and are never logged.
+the placeholder. A permanent envelope/key failure degrades to an empty
+temporary map; a transient key failure redrives. Resolved values never enter the
+prompt and are never logged.
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ import re
 from collections.abc import Sequence
 
 from rag.commons.aws import AwsSessionFactory
-from rag.commons.errors import AppError, PermanentError
+from rag.commons.errors import AppError, PermanentError, TransientError
 from rag.pii_hydration.repositories.pii_block import PiiBlockRepository
 from rag.pii_worker.repositories.registry_store import DynamoEntityRegistryRepository
 
@@ -56,7 +57,9 @@ class PiiRegistryRepository:
         if block:
             try:
                 resolved.update(await self._block.decrypt(tenant, block))
-            except Exception as exc:  # a broken envelope degrades to placeholders
+            except TransientError:
+                raise
+            except Exception as exc:  # a permanent envelope failure degrades to placeholders
                 logger.warning(
                     "pii block decryption failed code=%s error=%s",
                     _code(exc),
