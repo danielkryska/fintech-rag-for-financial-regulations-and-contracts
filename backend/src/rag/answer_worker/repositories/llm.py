@@ -74,7 +74,12 @@ class DeterministicChatClient(ChatClient):
     ) -> ChatUsage:
         selected = model or self._model_id
         key = prompt.allowedKeys[0] if prompt.allowedKeys else "The supplier"
-        text = f"{key} is not liable for indirect losses [1]."
+        text = json.dumps(
+            {
+                "segments": [f"{key} is not liable for indirect losses [1]."],
+                "citations": [1],
+            }
+        )
         tokens_in = count_tokens(prompt.system) + count_tokens(render_user_message(prompt))
         tokens_out = count_tokens(text)
         for start in range(0, len(text), self._chunk_size):
@@ -133,6 +138,7 @@ class OpenAIChatClient(ChatClient):
             ],
             "stream": True,
             "stream_options": {"include_usage": True},
+            "response_format": {"type": "json_object"},
         }
         headers = {"Content-Type": "application/json"}
         if self._api_key:

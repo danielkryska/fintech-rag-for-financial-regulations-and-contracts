@@ -79,7 +79,6 @@ def test_the_rerank_profile_and_thresholds_are_injected() -> None:
     assert application.worker._rerank_timeout_ms == 1500
     assert application.worker._min_top_score == 0.4
     assert application.worker._min_margin == 0.1
-    assert application.worker._rewrite is None
 
 
 def test_the_rewriter_is_built_for_the_openai_mode() -> None:

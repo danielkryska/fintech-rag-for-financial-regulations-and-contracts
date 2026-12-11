@@ -55,9 +55,9 @@ DEFAULT_RETRIEVE_TOP_N = 5
 DEFAULT_ENTITY_BOOST = 0.01
 DEFAULT_ANSWER_AUDIENCE = "rag-answer"
 DEFAULT_PROMPT_BUDGET_TOKENS = 6_000
-DEFAULT_LLM_MODE: Literal["test_double", "openai"] = "test_double"
+DEFAULT_LLM_MODE: Literal["test_double", "openai"] = "openai"
 DEFAULT_LLM_BASE_URL = "http://localhost:11434/v1"
-DEFAULT_LLM_MODEL = "local-test-double"
+DEFAULT_LLM_MODEL = "llama3.2:3b"
 DEFAULT_LLM_LOW_MODEL = "llama3.2:3b"
 DEFAULT_MIN_TOP_SCORE = 0.30
 DEFAULT_MIN_MARGIN = 0.05
@@ -194,6 +194,9 @@ class Settings(BaseModel):
         min_length=1,
         max_length=64,
     )
+    nli_verify_enabled: bool = False
+    classifier_model_bucket: str = "rag-classifier-models"
+    classifier_model_prefix: str = ""
 
     valkey_url: str = DEFAULT_VALKEY_URL
     answer_stream_maxlen: int = Field(default=DEFAULT_ANSWER_STREAM_MAXLEN, ge=1)
@@ -441,6 +444,9 @@ class Settings(BaseModel):
         put("llm_cost_in_per_1k", "LLM_COST_IN_PER_1K")
         put("llm_cost_out_per_1k", "LLM_COST_OUT_PER_1K")
         put("answer_prompt_version", "ANSWER_PROMPT_VERSION")
+        put("nli_verify_enabled", "NLI_VERIFY_ENABLED")
+        put("classifier_model_bucket", "CLASSIFIER_MODEL_BUCKET")
+        put("classifier_model_prefix", "CLASSIFIER_MODEL_PREFIX")
         put("valkey_url", "VALKEY_URL")
         put("answer_stream_maxlen", "ANSWER_STREAM_MAXLEN")
         put("answer_stream_ttl_seconds", "ANSWER_STREAM_TTL_SECONDS")

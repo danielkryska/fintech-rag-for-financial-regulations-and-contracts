@@ -9,6 +9,7 @@ from rag.answer_worker import app as app_module
 from rag.answer_worker.app import build_application
 from rag.answer_worker.business.service import AnswerService
 from rag.answer_worker.repositories.llm import DeterministicChatClient, OpenAIChatClient
+from rag.answer_worker.repositories.verify import NliVerifyRepository
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.settings import Settings
 
@@ -36,10 +37,26 @@ def test_build_application_wires_the_answer_worker() -> None:
     assert isinstance(application.worker, AnswerService)
 
 
-def test_the_test_double_is_selected_by_default() -> None:
+def test_the_test_double_is_selected_when_configured() -> None:
     application = build_application(_settings(), stream=FakeStream())
 
     assert isinstance(application.worker._llm, DeterministicChatClient)
+
+
+def test_the_low_model_and_verifier_are_injected() -> None:
+    application = build_application(
+        _settings(nli_verify_enabled=True, llm_low_model="low-test-model"),
+        stream=FakeStream(),
+    )
+
+    assert application.worker._low_model == "low-test-model"
+    assert isinstance(application.worker._verifier, NliVerifyRepository)
+
+
+def test_verification_is_optional() -> None:
+    application = build_application(_settings(), stream=FakeStream())
+
+    assert application.worker._verifier is None
 
 
 def test_the_openai_client_is_selected_in_openai_mode() -> None:

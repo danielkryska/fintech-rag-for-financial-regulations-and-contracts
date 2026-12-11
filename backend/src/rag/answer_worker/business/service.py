@@ -1,9 +1,12 @@
-"""Business logic: generate, re-hydrate, and stream one answer.
+"""Business logic: generate a validated answer, re-hydrate it, and stream it.
 
-The model sees placeholders only. The service appends status/token/citation/
-final/error events to the Valkey stream, substitutes known placeholders from
-the resolved PII map at stream time (unknown keys stay placeholders), stops on
-the cancel key, and commits the final audit plus idempotent quota usage.
+The model sees placeholders only and returns one JSON object
+(``{segments[], citations[]}``). The worker parses and validates the schema,
+the placeholders, the citation numbers, and PII-like strings, verifies the
+claims when the NLI repository is configured, regenerates once (a low tier
+escalates to the standard model once), and only then substitutes placeholders
+and streams status/token/citation/final/error events. The final audit and
+idempotent quota usage are committed before the final event.
 """
 
 from __future__ import annotations
@@ -15,11 +18,14 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Literal
 
+from rag.answer_worker.business.answer_schema import AnswerPayload, parse_answer_payload
+from rag.answer_worker.business.model_routing import attempt_models
 from rag.answer_worker.business.models import AnswerAuditRecord, ChatUsage
 from rag.answer_worker.business.rehydration import Rehydrator
-from rag.answer_worker.business.validation import ValidationResult, validate_answer
+from rag.answer_worker.business.validation import ValidationResult, validate_payload
 from rag.answer_worker.repositories.llm import ChatClient
 from rag.answer_worker.repositories.stream import AnswerStreamRepository
+from rag.answer_worker.repositories.verify import VerifyRepository, VerifyStatus
 from rag.answer_worker.uow import AnswerUnitOfWork, UsageRecord
 from rag.commons.auth import Claims
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
@@ -38,9 +44,15 @@ FinalOutcome = Literal["answered", "retrievalOnly", "insufficientContext", "canc
 
 VerifyToken = Callable[[str], Awaitable[Claims]]
 UnitOfWorkFactory = Callable[[], AnswerUnitOfWork]
-AnswerValidator = Callable[[str, Sequence[str], Mapping[str, str]], ValidationResult]
+AnswerValidator = Callable[
+    [AnswerPayload, Sequence[str], Mapping[str, str]],
+    ValidationResult,
+]
 
-VALIDATION_FAILED = "VALIDATION_FAILED"
+INVALID_JSON = "INVALID_JSON"
+NOT_ENTAILED = "NOT_ENTAILED"
+CANCELLED = "CANCELLED"
+STREAM_CHUNK_CHARS = 512
 
 
 @dataclass
@@ -55,8 +67,6 @@ class _Sequence:
 @dataclass
 class _AnswerState:
     seq: _Sequence = field(default_factory=_Sequence)
-    raw_parts: list[str] = field(default_factory=list)
-    rehydrator: Rehydrator | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +85,8 @@ class AnswerService:
         *,
         prompt_version: str,
         low_model: str | None = None,
-        validator: AnswerValidator = validate_answer,
+        verifier: VerifyRepository | None = None,
+        validator: AnswerValidator = validate_payload,
     ) -> None:
         self._llm = llm
         self._stream = stream
@@ -83,6 +94,7 @@ class AnswerService:
         self._verify_token = verify_token
         self._prompt_version = prompt_version
         self._low_model = low_model or llm.model_id
+        self._verifier = verifier
         self._validator = validator
 
     async def handle_message(self, message: IncomingMessage) -> None:
@@ -141,8 +153,6 @@ class AnswerService:
             )
         if job.mode == "retrievalOnly":
             return await self._retrieval_only(job, unit_of_work, now=now)
-        if job.riskTier == "low":
-            return await self._generate_low(job, unit_of_work, now=now)
         return await self._generate(job, unit_of_work, now=now)
 
     def _finish_without_model(  # noqa: PLR0913 - one outcome's explicit fields
@@ -213,141 +223,156 @@ class AnswerService:
         *,
         now: datetime,
     ) -> _Final | None:
-        if job.prompt is None or job.piiBlock is None:
-            raise PermanentError(
-                ErrorCode.VALIDATION_FAILED,
-                "a ready answer has no prompt or PII block",
-            )
-        prompt = job.prompt
-        values = job.piiBlock
-        state = _AnswerState()
-        if await self._is_cancelled(job.msgId):
-            return self._cancelled(job, unit_of_work, state, now=now)
-        await self._publish(job, state.seq, "status", status="generating")
-        rehydrator = Rehydrator(values)
-        state.rehydrator = rehydrator
-
-        async def on_token(text: str) -> None:
-            state.raw_parts.append(text)
-            rehydrated = rehydrator.feed(text)
-            if rehydrated:
-                await self._publish(job, state.seq, "token", text=rehydrated)
-
-        async def is_cancelled() -> bool:
-            return await self._is_cancelled(job.msgId)
-
-        try:
-            usage = await self._llm.stream(
-                prompt,
-                on_token=on_token,
-                should_cancel=is_cancelled,
-            )
-        except PermanentError as exc:
-            await self._publish(
-                job,
-                state.seq,
-                "error",
-                code=str(exc.code),
-                message=_ERROR_MESSAGE,
-            )
-            self._stage(
-                job,
-                unit_of_work,
-                outcome="failed",
-                sources=[],
-                usage=None,
-                rehydrated=0,
-                unknown_keys=0,
-                reason=str(exc.code),
-                now=now,
-            )
-            return None
-        except TransientError as exc:
-            await self._publish(
-                job,
-                state.seq,
-                "error",
-                code=str(exc.code),
-                message=_ERROR_MESSAGE,
-            )
-            await self._expire(job.msgId)
-            raise
-
-        if usage.cancelled:
-            return self._cancelled(job, unit_of_work, state, now=now, usage=usage)
-        tail = rehydrator.flush()
-        if tail:
-            state.raw_parts.append(tail)
-            await self._publish(job, state.seq, "token", text=tail)
-        raw_answer = "".join(state.raw_parts)
-        return await self._answered(job, unit_of_work, state, usage, raw_answer, now=now)
-
-    async def _generate_low(
-        self,
-        job: AnswerRequested,
-        unit_of_work: AnswerUnitOfWork,
-        *,
-        now: datetime,
-    ) -> _Final | None:
         if job.prompt is None or job.piiBlock is None or job.citationMap is None:
             raise PermanentError(
                 ErrorCode.VALIDATION_FAILED,
                 "a ready answer has no prompt, citation map, or PII block",
             )
         prompt = job.prompt
+        citation_map = job.citationMap
+        values = job.piiBlock
         state = _AnswerState()
         if await self._is_cancelled(job.msgId):
             return self._cancelled(job, unit_of_work, state, now=now)
         await self._publish(job, state.seq, "status", status="generating")
 
-        usage, raw_answer = await self._collect(
-            job,
-            prompt,
-            model=self._low_model,
-        )
-        if usage.cancelled:
-            return self._cancelled(job, unit_of_work, state, now=now, usage=usage)
+        usage: ChatUsage | None = None
         escalated = 0
-        if not self._validate(raw_answer, prompt, job.citationMap).ok:
-            escalated = 1
-            retry_usage, raw_answer = await self._collect(job, prompt, model=None)
-            if retry_usage.cancelled:
-                cancelled_usage = _sum_usage(usage, retry_usage)
-                return self._cancelled(job, unit_of_work, state, now=now, usage=cancelled_usage)
-            usage = _sum_usage(usage, retry_usage)
-            if not self._validate(raw_answer, prompt, job.citationMap).ok:
+        last_reason = INVALID_JSON
+        for model, escalation in attempt_models(
+            job.riskTier,
+            standard_model=None,
+            low_model=self._low_model,
+        ):
+            if escalation:
+                escalated = 1
+            try:
+                attempt_usage, raw_answer = await self._collect(job, prompt, model=model)
+            except PermanentError as exc:
+                await self._publish(
+                    job,
+                    state.seq,
+                    "error",
+                    code=str(exc.code),
+                    message=_ERROR_MESSAGE,
+                )
                 self._stage(
                     job,
                     unit_of_work,
-                    outcome="skipped",
+                    outcome="failed",
                     sources=[],
                     usage=usage,
                     rehydrated=0,
                     unknown_keys=0,
-                    reason=VALIDATION_FAILED,
-                    escalated=1,
+                    reason=str(exc.code),
                     now=now,
                 )
-                return _Final(seq=state.seq, fields={"outcome": "insufficientContext"})
+                return None
+            except TransientError as exc:
+                await self._publish(
+                    job,
+                    state.seq,
+                    "error",
+                    code=str(exc.code),
+                    message=_ERROR_MESSAGE,
+                )
+                await self._expire(job.msgId)
+                raise
+            usage = attempt_usage if usage is None else _sum_usage(usage, attempt_usage)
+            if attempt_usage.cancelled:
+                return self._cancelled(job, unit_of_work, state, now=now, usage=usage)
 
-        rehydrator = Rehydrator(job.piiBlock)
-        text = rehydrator.feed(raw_answer)
+            payload = parse_answer_payload(raw_answer)
+            if payload is None:
+                last_reason = INVALID_JSON
+                continue
+            validation = self._validator(payload, prompt.allowedKeys, citation_map)
+            if not validation.ok:
+                last_reason = validation.reason or INVALID_JSON
+                continue
+            verdict = await self._verify(payload, prompt, citation_map)
+            if verdict == "not_ready":
+                await self._publish(
+                    job,
+                    state.seq,
+                    "error",
+                    code=str(ErrorCode.NOT_READY),
+                    message=_ERROR_MESSAGE,
+                )
+                await self._expire(job.msgId)
+                raise TransientError(
+                    ErrorCode.NOT_READY,
+                    "the claim-verification model is not loaded; the answer is held",
+                )
+            if verdict == "not_entailed":
+                last_reason = NOT_ENTAILED
+                continue
+            return await self._publish_answer(
+                job,
+                unit_of_work,
+                state,
+                usage,
+                payload,
+                citation_map,
+                values,
+                escalated=escalated,
+                now=now,
+            )
+
+        self._stage(
+            job,
+            unit_of_work,
+            outcome="skipped",
+            sources=[],
+            usage=usage,
+            rehydrated=0,
+            unknown_keys=0,
+            reason=last_reason,
+            escalated=escalated,
+            now=now,
+        )
+        return _Final(seq=state.seq, fields={"outcome": "insufficientContext"})
+
+    async def _publish_answer(  # noqa: PLR0913, PLR0917 - one accepted answer's explicit fields
+        self,
+        job: AnswerRequested,
+        unit_of_work: AnswerUnitOfWork,
+        state: _AnswerState,
+        usage: ChatUsage,
+        payload: AnswerPayload,
+        citation_map: Mapping[str, str],
+        values: Mapping[str, str],
+        *,
+        escalated: int,
+        now: datetime,
+    ) -> _Final:
+        rehydrator = Rehydrator(values)
+        answer = payload.text
+        for start in range(0, len(answer), STREAM_CHUNK_CHARS):
+            text = rehydrator.feed(answer[start : start + STREAM_CHUNK_CHARS])
+            if text:
+                await self._publish(job, state.seq, "token", text=text)
         tail = rehydrator.flush()
         if tail:
-            text += tail
-        if text:
-            await self._publish(job, state.seq, "token", text=text)
-        sources = await self._publish_citations(job, state.seq, raw_answer)
+            await self._publish(job, state.seq, "token", text=tail)
+
+        numbers = _citation_numbers(payload)
+        sources: list[str] = []
+        for number in sorted(numbers):
+            chunk_id = citation_map[str(number)]
+            sources.append(chunk_id)
+            await self._publish(job, state.seq, "citation", n=number, chunkId=chunk_id)
         self._stage(
             job,
             unit_of_work,
             outcome="ok",
-            sources=sources,
+            sources=sorted(set(sources)),
             usage=usage,
             rehydrated=rehydrator.substitutions,
             unknown_keys=rehydrator.unknown,
             reason=None,
             escalated=escalated,
+            model=usage.model,
             now=now,
         )
         return _Final(
@@ -386,72 +411,19 @@ class AnswerService:
         )
         return usage, "".join(parts)
 
-    def _validate(
+    async def _verify(
         self,
-        raw_answer: str,
+        payload: AnswerPayload,
         prompt: AnswerPrompt,
         citation_map: Mapping[str, str],
-    ) -> ValidationResult:
-        return self._validator(raw_answer, prompt.allowedKeys, citation_map)
-
-    async def _publish_citations(
-        self,
-        job: AnswerRequested,
-        seq: _Sequence,
-        raw_answer: str,
-    ) -> list[str]:
-        citation_map = job.citationMap or {}
-        sources: list[str] = []
-        for number in sorted({int(value) for value in _CITATION.findall(raw_answer)}):
-            chunk_id = citation_map.get(str(number))
-            if chunk_id is None:
-                continue
-            sources.append(chunk_id)
-            await self._publish(job, seq, "citation", n=number, chunkId=chunk_id)
-        return sorted(set(sources))
-
-    async def _answered(  # noqa: PLR0913 - one outcome's explicit fields
-        self,
-        job: AnswerRequested,
-        unit_of_work: AnswerUnitOfWork,
-        state: _AnswerState,
-        usage: ChatUsage,
-        raw_answer: str,
-        *,
-        now: datetime,
-    ) -> _Final:
-        citation_map = job.citationMap or {}
-        cited = sorted({int(value) for value in _CITATION.findall(raw_answer)})
-        sources: list[str] = []
-        for n in cited:
-            chunk_id = citation_map.get(str(n))
-            if chunk_id is None:
-                continue
-            sources.append(chunk_id)
-            await self._publish(job, state.seq, "citation", n=n, chunkId=chunk_id)
-        self._stage(
-            job,
-            unit_of_work,
-            outcome="ok",
-            sources=sorted(set(sources)),
-            usage=usage,
-            rehydrated=state.rehydrator.substitutions if state.rehydrator is not None else 0,
-            unknown_keys=state.rehydrator.unknown if state.rehydrator is not None else 0,
-            reason=None,
-            now=now,
-        )
-        return _Final(
-            seq=state.seq,
-            fields={
-                "outcome": "answered",
-                "usage": StreamUsage(
-                    tokensIn=usage.tokens_in,
-                    tokensOut=usage.tokens_out,
-                    model=usage.model,
-                    costUsd=usage.cost_usd,
-                ),
-            },
-        )
+    ) -> VerifyStatus:
+        if self._verifier is None:
+            return "entailed"
+        numbers = _citation_numbers(payload)
+        passages = [passage.text for passage in prompt.passages if passage.n in numbers]
+        if not passages:
+            return "not_entailed"
+        return await self._verifier.verify(payload.segments, passages)
 
     def _cancelled(
         self,
@@ -468,9 +440,10 @@ class AnswerService:
             outcome="skipped",
             sources=[],
             usage=usage,
-            rehydrated=state.rehydrator.substitutions if state.rehydrator is not None else 0,
-            unknown_keys=state.rehydrator.unknown if state.rehydrator is not None else 0,
-            reason="CANCELLED",
+            rehydrated=0,
+            unknown_keys=0,
+            reason=CANCELLED,
+            model=usage.model if usage is not None else None,
             now=now,
         )
         fields: dict[str, object] = {"outcome": "cancelled"}
@@ -496,6 +469,7 @@ class AnswerService:
         reason: str | None,
         now: datetime,
         escalated: int = 0,
+        model: str | None = None,
     ) -> None:
         tokens_in = usage.tokens_in if usage is not None else 0
         tokens_out = usage.tokens_out if usage is not None else 0
@@ -506,7 +480,7 @@ class AnswerService:
                 outcome=outcome,
                 msg_id=job.msgId,
                 actor_id=job.userId,
-                model=self._llm.model_id,
+                model=model or self._llm.model_id,
                 prompt_version=self._prompt_version,
                 sources=sources,
                 tokens_in=tokens_in,
@@ -562,6 +536,10 @@ class AnswerService:
             await self._stream.expire(msg_id)
         except Exception as exc:  # the final is already published; expiry is best effort
             logger.warning("answer stream expiry failed error=%s", type(exc).__name__)
+
+
+def _citation_numbers(payload: AnswerPayload) -> set[int]:
+    return set(payload.citations) | {int(value) for value in _CITATION.findall(payload.text)}
 
 
 def _sum_usage(first: ChatUsage, second: ChatUsage) -> ChatUsage:

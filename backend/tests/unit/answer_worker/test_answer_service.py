@@ -1,11 +1,14 @@
 from __future__ import annotations
 
 import asyncio
+import json
 
 import pytest
 from answer_fakes import (
     CHUNK1,
+    DEFAULT_ANSWER,
     MSG_ID,
+    FakeClaimVerifier,
     FakeLLM,
     FakeStream,
     FakeVerify,
@@ -18,6 +21,7 @@ from answer_fakes import (
     message,
 )
 
+from rag.answer_worker.business import service as service_module
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
 
 
@@ -34,13 +38,13 @@ def _texts(events) -> str:
 
 
 def test_a_low_tier_answer_is_buffered_validated_and_then_streamed() -> None:
-    state = harness(llm=FakeLLM("<Person_17> is not liable [1].", chunk_size=5))
+    state = harness(llm=FakeLLM(chunk_size=5))
 
     _run(state, make_ready(riskTier="low"))
 
     events = _events(state)
     assert [event.type for event in events] == ["status", "token", "citation", "final"]
-    assert _texts(events) == "Synthetic Name is not liable [1]."
+    assert _texts(events) == "Synthetic Name is not liable for indirect losses [1]."
     assert state.llm.models == ["low-model"]
     record = state.audit.records[0]
     assert record.risk_tier == "low"
@@ -58,7 +62,7 @@ def test_a_low_tier_answer_that_fails_validation_escalates_once() -> None:
     _run(state, make_ready(riskTier="low"))
 
     assert llm.models == ["low-model", None]
-    assert _texts(_events(state)) == "Synthetic Name is not liable [1]."
+    assert _texts(_events(state)) == "Synthetic Name is not liable for indirect losses [1]."
     record = state.audit.records[0]
     assert record.escalated == 1
     assert record.outcome == "ok"
@@ -80,13 +84,138 @@ def test_an_escalated_answer_that_also_fails_returns_insufficient_context() -> N
     assert events[-1].outcome == "insufficientContext"
     record = state.audit.records[0]
     assert record.outcome == "skipped"
-    assert record.reason_code == "VALIDATION_FAILED"
+    assert record.reason_code == "INVALID_JSON"
     assert record.escalated == 1
     assert state.usage.calls[0]["tokens_in"] == 20
 
 
+def _payload(segments: list[str], citations: list[int]) -> str:
+    return json.dumps({"segments": segments, "citations": citations})
+
+
+def test_structured_segments_are_rehydrated_and_cited_in_order() -> None:
+    second = "0000000000000002"
+    job = make_ready(citationMap={"1": CHUNK1, "2": second})
+    llm = FakeLLM(
+        _payload(
+            ["<Person_17> is liable [1].", "Indirect losses are excluded [2]."],
+            [1, 2],
+        ),
+        chunk_size=7,
+    )
+    state = harness(llm=llm)
+
+    _run(state, job)
+
+    events = _events(state)
+    assert [event.type for event in events] == [
+        "status",
+        "token",
+        "citation",
+        "citation",
+        "final",
+    ]
+    assert _texts(events) == ("Synthetic Name is liable [1]. Indirect losses are excluded [2].")
+    citations = [event for event in events if event.type == "citation"]
+    assert [(event.n, event.chunkId) for event in citations] == [(1, CHUNK1), (2, second)]
+    assert events[-1].outcome == "answered"
+
+
+def test_a_placeholder_split_across_token_events_is_rehydrated_once(monkeypatch) -> None:
+    monkeypatch.setattr(service_module, "STREAM_CHUNK_CHARS", 3)
+    llm = FakeLLM(_payload(["<Person_17> is liable [1]."], [1]), chunk_size=100)
+    state = harness(llm=llm)
+
+    _run(state)
+
+    events = _events(state)
+    assert len([event for event in events if event.type == "token"]) > 1
+    assert _texts(events) == "Synthetic Name is liable [1]."
+    assert state.audit.records[0].rehydrated == 1
+
+
+def test_invalid_json_regenerates_once_then_answers() -> None:
+    llm = FakeLLM(texts=["not json", DEFAULT_ANSWER])
+    state = harness(llm=llm)
+
+    _run(state)
+
+    assert llm.calls == 2
+    assert _events(state)[-1].outcome == "answered"
+    record = state.audit.records[0]
+    assert record.outcome == "ok"
+    assert record.escalated == 0
+
+
+def test_pii_like_output_is_rejected_after_the_retry() -> None:
+    pii = _payload(["Contact analyst@bank.ch [1]."], [1])
+    llm = FakeLLM(texts=[pii, pii])
+    state = harness(llm=llm)
+
+    _run(state)
+
+    assert llm.calls == 2
+    assert _events(state)[-1].outcome == "insufficientContext"
+    assert state.audit.records[0].reason_code == "PII_EMAIL"
+
+
+def test_verification_not_entailed_regenerates_once_then_insufficient() -> None:
+    verifier = FakeClaimVerifier("not_entailed")
+    state = harness(claim_verifier=verifier)
+
+    _run(state)
+
+    assert state.llm.calls == 2
+    assert len(verifier.calls) == 2
+    assert _events(state)[-1].outcome == "insufficientContext"
+    assert state.audit.records[0].reason_code == "NOT_ENTAILED"
+
+
+def test_verification_not_ready_holds_the_answer() -> None:
+    verifier = FakeClaimVerifier("not_ready")
+    state = harness(claim_verifier=verifier)
+
+    with pytest.raises(TransientError) as raised:
+        _run(state)
+
+    assert raised.value.code is ErrorCode.NOT_READY
+    events = _events(state)
+    assert [event.type for event in events] == ["status", "error"]
+    assert events[-1].code == "NOT_READY"
+    assert state.audit.records == []
+    assert state.usage.calls == []
+
+
+def test_verification_entailed_allows_the_answer() -> None:
+    verifier = FakeClaimVerifier("entailed")
+    state = harness(claim_verifier=verifier)
+
+    _run(state)
+
+    assert _events(state)[-1].outcome == "answered"
+    assert verifier.calls == [
+        (
+            ["<Person_17> is not liable for indirect losses [1]."],
+            ["<Person_17> is liable for direct losses."],
+        )
+    ]
+
+
+def test_rehydration_uses_only_the_entitled_values() -> None:
+    state = harness()
+
+    _run(state, make_ready(piiBlock={}))
+
+    events = _events(state)
+    assert "<Person_17>" in _texts(events)
+    assert "Synthetic Name" not in _texts(events)
+    record = state.audit.records[0]
+    assert record.rehydrated == 0
+    assert record.unknown_keys == 1
+
+
 def test_a_standard_tier_answer_uses_the_client_default_model() -> None:
-    state = harness(llm=FakeLLM("<Person_17> is not liable [1].", chunk_size=5))
+    state = harness(llm=FakeLLM(chunk_size=5))
 
     _run(state, make_ready())
 
@@ -95,7 +224,7 @@ def test_a_standard_tier_answer_uses_the_client_default_model() -> None:
 
 
 def test_a_normal_answer_streams_tokens_citations_and_final() -> None:
-    state = harness(llm=FakeLLM("<Person_17> is not liable [1].", chunk_size=5))
+    state = harness(llm=FakeLLM(chunk_size=5))
 
     _run(state)
 
@@ -106,7 +235,7 @@ def test_a_normal_answer_streams_tokens_citations_and_final() -> None:
     assert events[-2].type == "citation"
     assert events[-1].type == "final"
     assert [event.seq for event in events] == list(range(1, len(events) + 1))
-    assert _texts(events) == "Synthetic Name is not liable [1]."
+    assert _texts(events) == "Synthetic Name is not liable for indirect losses [1]."
     citation = next(event for event in events if event.type == "citation")
     assert citation.n == 1
     assert citation.chunkId == CHUNK1
@@ -222,23 +351,24 @@ def test_a_transient_llm_error_emits_an_error_and_propagates() -> None:
     assert state.stream.expired == 1
 
 
-def test_an_unknown_placeholder_stays_and_is_counted() -> None:
+def test_an_unlisted_placeholder_is_rejected() -> None:
     state = harness(
-        llm=FakeLLM("<Person_99> is not liable [1].", chunk_size=5),
+        llm=FakeLLM(_payload(["<Person_99> is not liable [1]."], [1]), chunk_size=5),
     )
 
     _run(state)
 
-    assert "<Person_99>" in _texts(_events(state))
-    assert state.audit.records[0].rehydrated == 0
-    assert state.audit.records[0].unknown_keys == 1
+    assert _events(state)[-1].outcome == "insufficientContext"
+    assert state.audit.records[0].reason_code == "UNKNOWN_PLACEHOLDER"
+    assert _texts(_events(state)) == ""
 
 
-def test_an_answer_without_brackets_emits_no_citation() -> None:
-    state = harness(llm=FakeLLM("No citation here."))
+def test_an_answer_without_a_citation_is_rejected() -> None:
+    state = harness(llm=FakeLLM(_payload(["No citation here."], [])))
 
     _run(state)
 
+    assert _events(state)[-1].outcome == "insufficientContext"
     assert not [event for event in _events(state) if event.type == "citation"]
     assert state.audit.records[0].sources == []
 
@@ -273,7 +403,7 @@ def test_a_token_for_another_user_is_forbidden() -> None:
 
 
 def test_the_audit_record_has_no_prompt_or_answer_text() -> None:
-    state = harness(llm=FakeLLM("<Person_17> is not liable [1]."))
+    state = harness(llm=FakeLLM())
 
     _run(state)
 
@@ -303,7 +433,7 @@ class BrokenExpiryStream(FakeStream):
 
 
 def test_a_cancel_probe_failure_does_not_stop_the_answer() -> None:
-    state = harness(stream=BrokenCancelStream(), llm=FakeLLM("<Person_17> is not liable [1]."))
+    state = harness(stream=BrokenCancelStream(), llm=FakeLLM())
 
     _run(state)
 
@@ -315,7 +445,7 @@ def test_a_cancel_probe_failure_does_not_stop_the_answer() -> None:
 
 
 def test_a_stream_expiry_failure_after_the_final_does_not_fail_the_message() -> None:
-    state = harness(stream=BrokenExpiryStream(), llm=FakeLLM("<Person_17> is not liable [1]."))
+    state = harness(stream=BrokenExpiryStream(), llm=FakeLLM())
 
     _run(state)
 

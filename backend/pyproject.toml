@@ -61,7 +61,17 @@ mypy_path = "src"
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["aioboto3", "aioboto3.*", "boto3", "boto3.*", "botocore", "botocore.*"]
+module = [
+    "aioboto3",
+    "aioboto3.*",
+    "boto3",
+    "boto3.*",
+    "botocore",
+    "botocore.*",
+    "numpy",
+    "onnxruntime",
+    "tokenizers",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

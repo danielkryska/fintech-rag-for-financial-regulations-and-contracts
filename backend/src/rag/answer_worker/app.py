@@ -11,6 +11,7 @@ from rag.answer_worker.repositories.llm import (
 )
 from rag.answer_worker.repositories.quota import AnswerUsageRepository
 from rag.answer_worker.repositories.stream import AnswerStreamRepository
+from rag.answer_worker.repositories.verify import VerifyRepository, build_verify_repository
 from rag.answer_worker.uow import AnswerUnitOfWork
 from rag.commons.auth import AuthService, Claims
 from rag.commons.aws import AwsSessionFactory
@@ -28,6 +29,7 @@ def build_application(
     *,
     llm: ChatClient | None = None,
     stream: AnswerStreamRepository | None = None,
+    verifier: VerifyRepository | None = None,
 ) -> Application:
     if not settings.valkey_url:
         raise PermanentError(ErrorCode.CONFIGURATION, "the Valkey URL is not configured")
@@ -59,6 +61,7 @@ def build_application(
         verify_token,
         prompt_version=settings.answer_prompt_version,
         low_model=settings.llm_low_model,
+        verifier=verifier if verifier is not None else build_verify_repository(settings),
     )
     return Application(worker=worker)
 

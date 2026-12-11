@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 
 import httpx
 import pytest
@@ -37,13 +38,15 @@ def _collect(client, prompt=None, *, cancel_after: int | None = None):
     return chunks, usage
 
 
-def test_the_deterministic_double_streams_a_cited_answer(monkeypatch) -> None:
+def test_the_deterministic_double_streams_a_structured_cited_answer(monkeypatch) -> None:
     monkeypatch.setattr(llm_module, "count_tokens", lambda text: len(text.split()))
     client = DeterministicChatClient(model_id="local-test-double")
 
     chunks, usage = _collect(client)
 
-    assert "".join(chunks).endswith("[1].")
+    payload = json.loads("".join(chunks))
+    assert payload["segments"] == ["<Person_17> is not liable for indirect losses [1]."]
+    assert payload["citations"] == [1]
     assert usage.model == "local-test-double"
     assert usage.tokens_in > 0
     assert usage.cancelled is False
@@ -90,6 +93,35 @@ def test_the_openai_client_streams_and_captures_usage() -> None:
     assert usage.tokens_in == 7
     assert usage.tokens_out == 2
     assert usage.model == "local-model"
+
+
+def test_the_openai_client_requests_json_and_sends_the_schema_instruction() -> None:
+    requests: list[dict[str, object]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        requests.append(json.loads(request.content))
+        return httpx.Response(
+            200,
+            text='data: {"choices":[{"delta":{"content":"{}"}}]}\n\ndata: [DONE]\n\n',
+            headers={"content-type": "text/event-stream"},
+        )
+
+    client = OpenAIChatClient(
+        base_url="http://llm.test/v1",
+        api_key=None,
+        model="local-model",
+        timeout_seconds=5,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+
+    _collect(client)
+
+    body = requests[0]
+    assert body["response_format"] == {"type": "json_object"}
+    messages = body["messages"]
+    assert isinstance(messages, list)
+    assert '"segments"' in str(messages[1]["content"])
+    assert "citations" in str(messages[1]["content"])
 
 
 def test_the_openai_client_returns_transient_on_server_error() -> None:

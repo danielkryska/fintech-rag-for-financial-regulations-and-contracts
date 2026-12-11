@@ -69,6 +69,28 @@ def test_retrieval_tuning_reads_the_environment() -> None:
     assert settings.opensearch_query_timeout_ms == 750
 
 
+def test_answer_verification_reads_the_environment() -> None:
+    settings = Settings.from_env(
+        {
+            "NLI_VERIFY_ENABLED": "true",
+            "CLASSIFIER_MODEL_BUCKET": "rag-classifier-models-test",
+            "CLASSIFIER_MODEL_PREFIX": "classifiers",
+        }
+    )
+
+    assert settings.nli_verify_enabled is True
+    assert settings.classifier_model_bucket == "rag-classifier-models-test"
+    assert settings.classifier_model_prefix == "classifiers"
+
+
+def test_the_default_answer_mode_is_the_openai_client() -> None:
+    settings = Settings.from_env({})
+
+    assert settings.llm_mode == "openai"
+    assert settings.llm_model == "llama3.2:3b"
+    assert settings.llm_base_url == "http://localhost:11434/v1"
+
+
 def test_rerank_tuning_reads_the_environment() -> None:
     settings = Settings.from_env(
         {
@@ -301,9 +323,9 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa
     assert defaults.answer_audience == "rag-answer"
     assert defaults.prompt_budget_tokens == 6_000
     assert defaults.private_tenant is False
-    assert defaults.llm_mode == "test_double"
+    assert defaults.llm_mode == "openai"
     assert defaults.llm_base_url == "http://localhost:11434/v1"
-    assert defaults.llm_model == "local-test-double"
+    assert defaults.llm_model == "llama3.2:3b"
     assert defaults.llm_timeout_seconds == 30.0
     assert defaults.llm_cost_in_per_1k == 0.0
     assert defaults.llm_cost_out_per_1k == 0.0
