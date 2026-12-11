@@ -28,7 +28,7 @@ from rag.contracts.dtos import (
 )
 from rag.embedding_worker.repositories.model_adapter import ModelAdapter
 from rag.retrieve_rerank.business.filters import allowed_classes, build_filters
-from rag.retrieve_rerank.business.fusion import fuse
+from rag.retrieve_rerank.business.fusion import dense_only, fuse
 from rag.retrieve_rerank.business.models import FusedHit, SearchHit
 from rag.retrieve_rerank.business.selection import CANDIDATE_LIMIT, select
 from rag.retrieve_rerank.repositories.queue import CONTEXT_BUILDER_QUEUE
@@ -69,6 +69,7 @@ class RetrievalService:
         *,
         top_n: int = DEFAULT_TOP_N,
         entity_boost: float = DEFAULT_ENTITY_BOOST,
+        dense_only: bool = False,
     ) -> None:
         self._search = search
         self._embedder = embedder
@@ -77,6 +78,7 @@ class RetrievalService:
         self._exchange_token = exchange_token
         self._top_n = top_n
         self._entity_boost = entity_boost
+        self._dense_only = dense_only
 
     async def handle_message(self, message: IncomingMessage) -> None:
         job = message.parse_body(PreparedQueryMessage)
@@ -89,11 +91,12 @@ class RetrievalService:
             outcome = await self._retrieve(job)
             next_token = await self._exchange_token(token)
             logger.info(
-                "retrieve msg_id=%s outcome=%s reason=%s passages=%d",
+                "retrieve msg_id=%s outcome=%s reason=%s passages=%d mode=%s",
                 job.msgId,
                 outcome.result.outcome,
                 outcome.reason or "-",
                 outcome.counts.get("passages", 0),
+                "denseOnly" if self._dense_only else "hybrid",
             )
             unit_of_work.add_audit(_audit_entry(job, outcome))
             unit_of_work.add_message(
@@ -146,30 +149,42 @@ class RetrievalService:
 
         filters = build_filters(job)
         vector = await self._embed(job.embeddingText)
-        bm25_result, dense_result = await asyncio.gather(
-            self._search.bm25(
-                query=job.bm25Query,
-                filters=filters,
-                size=CANDIDATE_LIMIT,
-            ),
-            self._search.dense(
+        if self._dense_only:
+            bm25_hits: list[SearchHit] = []
+            dense_hits = await self._search.dense(
                 vector=vector,
                 filters=filters,
                 size=CANDIDATE_LIMIT,
-            ),
-            return_exceptions=True,
-        )
-        bm25_hits, dense_hits, degraded = _collect_hits(bm25_result, dense_result)
+            )
+            degraded: list[str] = []
+        else:
+            bm25_result, dense_result = await asyncio.gather(
+                self._search.bm25(
+                    query=job.bm25Query,
+                    filters=filters,
+                    size=CANDIDATE_LIMIT,
+                ),
+                self._search.dense(
+                    vector=vector,
+                    filters=filters,
+                    size=CANDIDATE_LIMIT,
+                ),
+                return_exceptions=True,
+            )
+            bm25_hits, dense_hits, degraded = _collect_hits(bm25_result, dense_result)
 
         allowed = allowed_classes(job)
         bm25_hits = [hit for hit in bm25_hits if hit.doc_class in allowed]
         dense_hits = [hit for hit in dense_hits if hit.doc_class in allowed]
-        fused = fuse(
-            bm25_hits,
-            dense_hits,
-            query_entity_ids=job.entityIds or [],
-            entity_boost=self._entity_boost,
-        )
+        if self._dense_only:
+            fused = dense_only(dense_hits)
+        else:
+            fused = fuse(
+                bm25_hits,
+                dense_hits,
+                query_entity_ids=job.entityIds or [],
+                entity_boost=self._entity_boost,
+            )
         selected = select(fused, top_n=self._top_n)
         counts = {
             "bm25Hits": len(bm25_hits),

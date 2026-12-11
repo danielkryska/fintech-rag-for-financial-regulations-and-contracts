@@ -246,6 +246,7 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
     exchange: FakeExchange | None = None,
     top_n: int = 5,
     entity_boost: float = 0.01,
+    dense_only: bool = False,
 ) -> Harness:
     search = search or FakeSearch()
     embedder = embedder or FakeEmbedder()
@@ -265,6 +266,7 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
         exchange,
         top_n=top_n,
         entity_boost=entity_boost,
+        dense_only=dense_only,
     )
     return Harness(
         service=service,

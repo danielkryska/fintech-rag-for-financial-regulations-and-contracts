@@ -250,6 +250,11 @@ class OpenSearchRepository:
         actions: Sequence[IndexAction],
     ) -> RebuildResult:
         self._require_configured()
+        if new_version <= self._version:
+            raise PermanentError(
+                ErrorCode.CONFIGURATION,
+                "the rebuild version must be newer than the current version",
+            )
         old_index = self.physical_index
         new_index = self.physical_index_for(new_version)
         body = build_create_body(self._template, replicas=0, refresh_interval="-1")
@@ -270,6 +275,9 @@ class OpenSearchRepository:
         if restored.status_code >= _HTTP_BAD_REQUEST:
             _raise_index_error(restored)
         await self._swap_aliases(old_index=old_index, new_index=new_index)
+        await self._verify_aliases(new_index)
+        self._version = new_version
+        self._ensured = True
         return RebuildResult(
             old_index=old_index,
             new_index=new_index,
@@ -286,6 +294,23 @@ class OpenSearchRepository:
         response = await self._request("POST", "/_aliases", json_body={"actions": actions})
         if response.status_code >= _HTTP_BAD_REQUEST:
             _raise_index_error(response)
+
+    async def _verify_aliases(self, index: str) -> None:
+        for alias in (self._read_alias, self._write_alias):
+            response = await self._request("GET", f"/_alias/{alias}")
+            if response.status_code == _HTTP_NOT_FOUND:
+                raise TransientError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "an index alias is missing after the rebuild",
+                )
+            if response.status_code >= _HTTP_BAD_REQUEST:
+                _raise_index_error(response)
+            payload = _json_object(response, "the alias response is malformed")
+            if set(payload) != {index}:
+                raise TransientError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "an index alias did not point at the rebuilt index",
+                )
 
     async def _request(
         self,

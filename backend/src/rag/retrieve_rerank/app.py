@@ -52,5 +52,6 @@ def build_application(
         exchange_token,
         top_n=settings.retrieve_top_n,
         entity_boost=settings.entity_boost,
+        dense_only=settings.retrieval_dense_only,
     )
     return Application(worker=worker)

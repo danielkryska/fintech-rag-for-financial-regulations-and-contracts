@@ -32,6 +32,10 @@ MAX_EMBEDDING_TIMEOUT_SECONDS = 120.0
 DEFAULT_EMBEDDING_BASE_URL = "http://localhost:11434/v1"
 DEFAULT_OPENSEARCH_TIMEOUT_SECONDS = 10.0
 MAX_OPENSEARCH_TIMEOUT_SECONDS = 120.0
+DEFAULT_KNN_EF_SEARCH = 100
+MAX_KNN_EF_SEARCH = 10_000
+DEFAULT_OPENSEARCH_QUERY_TIMEOUT_MS = 500
+MAX_OPENSEARCH_QUERY_TIMEOUT_MS = 60_000
 DEFAULT_QUESTION_RECORD_TTL_SECONDS = 86_400
 DEFAULT_QUESTION_STREAM_PATH = "/stream"
 DEFAULT_PII_HYDRATION_AUDIENCE = "rag-pii-hydration"
@@ -216,6 +220,17 @@ class Settings(BaseModel):
     index_number_of_replicas: int | None = Field(default=None, ge=0)
     index_old_version_retention_days: int = Field(default=7, ge=1)
     opensearch_timeout_seconds: float = DEFAULT_OPENSEARCH_TIMEOUT_SECONDS
+    opensearch_knn_ef_search: int = Field(
+        default=DEFAULT_KNN_EF_SEARCH,
+        ge=1,
+        le=MAX_KNN_EF_SEARCH,
+    )
+    opensearch_query_timeout_ms: int = Field(
+        default=DEFAULT_OPENSEARCH_QUERY_TIMEOUT_MS,
+        ge=1,
+        le=MAX_OPENSEARCH_QUERY_TIMEOUT_MS,
+    )
+    retrieval_dense_only: bool = False
 
     otlp_endpoint: str | None = None
     otlp_protocol: Literal["grpc", "http"] = "grpc"
@@ -436,6 +451,9 @@ class Settings(BaseModel):
         put("index_number_of_replicas", "INDEX_NUMBER_OF_REPLICAS")
         put("index_old_version_retention_days", "INDEX_OLD_VERSION_RETENTION_DAYS")
         put("opensearch_timeout_seconds", "OPENSEARCH_TIMEOUT_SECONDS")
+        put("opensearch_knn_ef_search", "OPENSEARCH_KNN_EF_SEARCH")
+        put("opensearch_query_timeout_ms", "OPENSEARCH_QUERY_TIMEOUT_MS")
+        put("retrieval_dense_only", "RETRIEVAL_DENSE_ONLY")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
         put("otlp_insecure", "OTEL_EXPORTER_OTLP_INSECURE")

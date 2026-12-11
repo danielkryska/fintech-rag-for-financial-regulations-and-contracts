@@ -55,6 +55,20 @@ def test_reads_local_stack_environment() -> None:
     assert settings.keycloak_url == "http://localhost:8080"
 
 
+def test_retrieval_tuning_reads_the_environment() -> None:
+    settings = Settings.from_env(
+        {
+            "RETRIEVAL_DENSE_ONLY": "true",
+            "OPENSEARCH_KNN_EF_SEARCH": "64",
+            "OPENSEARCH_QUERY_TIMEOUT_MS": "750",
+        }
+    )
+
+    assert settings.retrieval_dense_only is True
+    assert settings.opensearch_knn_ef_search == 64
+    assert settings.opensearch_query_timeout_ms == 750
+
+
 def test_region_falls_back_to_default_region() -> None:
     settings = Settings.from_env({"AWS_DEFAULT_REGION": "eu-west-1"})
 

@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from retrieve_fakes import hit
 
-from rag.retrieve_rerank.business.fusion import fuse
+from rag.retrieve_rerank.business.fusion import dense_only, fuse
 
 
 def test_rrf_sums_the_rank_contributions_of_both_retrievers() -> None:
@@ -50,3 +50,18 @@ def test_ties_break_on_the_chunk_id() -> None:
     )
 
     assert [item.chunk_id for item in fused] == ["c1", "c2"]
+
+
+def test_dense_only_keeps_the_raw_scores_and_dense_order() -> None:
+    dense = [
+        hit("c1", "p1", score=0.4),
+        hit("c2", "p2", score=0.9),
+        hit("c3", "p1", score=0.7),
+    ]
+
+    ranked = dense_only(dense)
+
+    assert [item.chunk_id for item in ranked] == ["c2", "c3", "c1"]
+    assert ranked[0].score == 0.9
+    assert ranked[0].found_by == ("dense",)
+    assert ranked[0].parent_id == "p2"

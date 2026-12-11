@@ -121,6 +121,47 @@ def test_selected_files_filter_is_identical_for_both_queries() -> None:
     assert bm25_filters.docIds == ["doc-a", "doc-b"]
 
 
+def test_dense_only_skips_bm25_and_keeps_the_raw_dense_order() -> None:
+    state = harness(
+        search=FakeSearch(
+            bm25_hits=[hit(C1, P1)],
+            dense_hits=[
+                hit(C2, P2, score=0.4),
+                hit(C1, P1, score=0.9),
+            ],
+        ),
+        dense_only=True,
+    )
+
+    _run(state)
+
+    result = _result(state)
+    assert state.search.bm25_calls == []
+    assert len(state.search.dense_calls) == 1
+    assert [passage.chunkId for passage in result.passages] == [C1, C2]
+    assert result.passages[0].score == 0.9
+    assert result.passages[0].foundBy == ["dense"]
+    assert result.search.top1 == 0.9
+    assert result.search.degraded == []
+    entry = state.audit.entries[0]
+    assert entry.counts["bm25Hits"] == 0
+    assert entry.counts["denseHits"] == 2
+
+
+def test_dense_only_failure_is_raised_and_not_degraded() -> None:
+    state = harness(
+        search=FakeSearch(
+            dense_error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "dense down"),
+        ),
+        dense_only=True,
+    )
+
+    with pytest.raises(TransientError):
+        _run(state)
+
+    assert state.queue.messages == []
+
+
 def test_a_single_entitled_class_sets_the_class_filter() -> None:
     state = harness()
     job = make_prepared(entitlements=make_entitlements(classes=["general"]))

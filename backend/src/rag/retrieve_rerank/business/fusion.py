@@ -48,3 +48,18 @@ def fuse(
         )
     fused.sort(key=lambda item: (-item.score, item.chunk_id))
     return fused
+
+
+def dense_only(dense_hits: Sequence[SearchHit]) -> list[FusedHit]:
+    ordered = sorted(dense_hits, key=lambda hit: (-hit.score, hit.chunk_id))
+    return [
+        FusedHit(
+            chunk_id=hit.chunk_id,
+            parent_id=hit.parent_id,
+            doc_class=hit.doc_class,
+            entity_ids=hit.entity_ids,
+            score=hit.score,
+            found_by=("dense",),
+        )
+        for hit in ordered
+    ]

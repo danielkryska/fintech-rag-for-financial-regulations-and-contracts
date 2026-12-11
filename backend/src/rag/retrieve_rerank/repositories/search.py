@@ -34,6 +34,8 @@ class ChunkSearchRepository:
         self._base_url = (settings.opensearch_url or "").rstrip("/")
         self._index = settings.chunks_index_alias
         self._timeout_seconds = settings.opensearch_timeout_seconds
+        self._ef_search = settings.opensearch_knn_ef_search
+        self._query_timeout_ms = settings.opensearch_query_timeout_ms
         self._http_client = http_client
 
     async def bm25(
@@ -43,7 +45,7 @@ class ChunkSearchRepository:
         filters: SearchFilters,
         size: int,
     ) -> list[SearchHit]:
-        body = _bm25_body(query, filters, size)
+        body = _bm25_body(query, filters, size, self._query_timeout_ms)
         return await self._search(body)
 
     async def dense(
@@ -53,7 +55,7 @@ class ChunkSearchRepository:
         filters: SearchFilters,
         size: int,
     ) -> list[SearchHit]:
-        body = _dense_body(vector, filters, size)
+        body = _dense_body(vector, filters, size, self._ef_search, self._query_timeout_ms)
         return await self._search(body)
 
     async def _search(self, body: dict[str, Any]) -> list[SearchHit]:
@@ -103,9 +105,15 @@ def _filter_clauses(filters: SearchFilters) -> list[dict[str, Any]]:
     return clauses
 
 
-def _bm25_body(query: str, filters: SearchFilters, size: int) -> dict[str, Any]:
+def _bm25_body(
+    query: str,
+    filters: SearchFilters,
+    size: int,
+    query_timeout_ms: int,
+) -> dict[str, Any]:
     return {
         "size": size,
+        "timeout": f"{query_timeout_ms}ms",
         "_source": list(_SOURCE_FIELDS),
         "query": {
             "bool": {
@@ -124,15 +132,23 @@ def _bm25_body(query: str, filters: SearchFilters, size: int) -> dict[str, Any]:
     }
 
 
-def _dense_body(vector: Sequence[float], filters: SearchFilters, size: int) -> dict[str, Any]:
+def _dense_body(
+    vector: Sequence[float],
+    filters: SearchFilters,
+    size: int,
+    ef_search: int,
+    query_timeout_ms: int,
+) -> dict[str, Any]:
     return {
         "size": size,
+        "timeout": f"{query_timeout_ms}ms",
         "_source": list(_SOURCE_FIELDS),
         "query": {
             "knn": {
                 "embedding": {
                     "vector": [float(value) for value in vector],
                     "k": size,
+                    "method_parameters": {"ef_search": max(ef_search, size)},
                     "filter": {"bool": {"filter": _filter_clauses(filters)}},
                 }
             }

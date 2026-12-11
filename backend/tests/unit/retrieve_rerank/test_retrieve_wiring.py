@@ -50,6 +50,16 @@ def test_the_top_n_and_entity_boost_are_injected() -> None:
     assert application.worker._entity_boost == 0.02
 
 
+def test_the_dense_only_debug_flag_is_injected() -> None:
+    application = build_application(
+        _settings(retrieval_dense_only=True),
+        search=FakeSearch(),  # type: ignore[arg-type]
+        embedder=FakeEmbedder(),  # type: ignore[arg-type]
+    )
+
+    assert application.worker._dense_only is True
+
+
 def test_a_missing_opensearch_url_fails_closed() -> None:
     with pytest.raises(PermanentError) as raised:
         build_application(_settings(opensearch_url=""))
