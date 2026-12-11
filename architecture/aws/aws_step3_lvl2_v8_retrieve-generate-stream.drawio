@@ -1,5 +1,5 @@
 <mxfile host="app.diagrams.net">
-  <diagram id="aws-step3-v7" name="aws_step3_lvl2_v7_retrieve-generate-stream">
+  <diagram id="aws-step3-v8" name="aws_step3_lvl2_v8_retrieve-generate-stream">
     <mxGraphModel grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="2470" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -22,7 +22,7 @@
         <mxCell id="g-ner" value="&lt;b&gt;NER model provider&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="cloud">
           <mxGeometry x="160" y="680" width="200" height="170" as="geometry" />
         </mxCell>
-        <mxCell id="g-models" value="&lt;b&gt;Model hosting (Amazon Bedrock · SageMaker)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="cloud">
+        <mxCell id="g-models" value="&lt;b&gt;Model access (Amazon Bedrock · SageMaker · LLM egress)&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;dashPattern=8 4;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;spacingTop=2;container=1;collapsible=0;fontSize=12;fontStyle=1;" vertex="1" parent="cloud">
           <mxGeometry x="160" y="1130" width="200" height="790" as="geometry" />
         </mxCell>
         <mxCell id="user" value="Employee&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;[User]&lt;/span&gt;" style="sketch=0;outlineConnect=0;fontColor=#232F3E;gradientColor=none;fillColor=#5A6C86;strokeColor=none;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.user;" vertex="1" parent="1">
@@ -136,10 +136,10 @@
         <mxCell id="rerank" value="amazon.rerank-v1&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;[Amazon Bedrock]&lt;/span&gt;" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;fillColor=#01A88D;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.bedrock;" vertex="1" parent="g-models">
           <mxGeometry x="70" y="210" width="60" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="llm" value="Claude · standard tier&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;[Amazon Bedrock · inference profile]&lt;/span&gt;" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;fillColor=#01A88D;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.bedrock;" vertex="1" parent="g-models">
+        <mxCell id="llm" value="LLM egress proxy → approved DeepSeek endpoint&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;[OpenAI-standard chat completions · https]&lt;/span&gt;" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;fillColor=#8C4FFF;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.nat_gateway;" vertex="1" parent="g-models">
           <mxGeometry x="70" y="480" width="60" height="60" as="geometry" />
         </mxCell>
-        <mxCell id="title" value="&lt;b style=&quot;font-size:14px&quot;&gt;Enterprise RAG knowledge assistant — Step 3: retrieve, generate, cite, stream and authorize&lt;/b&gt;&lt;br&gt;AWS realisation of the C4 level-2 flow (step 3 v9) · v7 · 2026-12-03 · Draft&lt;br&gt;Requirements: FR-04, NFR-01, NFR-04&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;pinned region eu-central-1 · passive copy in eu-central-2 (ADR-0020, ADR-0021) · private ingress only (ADR-0008)&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;solid arrow = synchronous call (incl. queue polling) · dashed = event / message delivery · arrow above a queue = redrive to its dead-letter queue after 3 failed receives (maxReceiveCount = 3) · the answer stream goes browser ⇄ load balancer ⇄ edge service, not through the API gateway · grey box = shared infrastructure block (keys, backup, ECS), not drawn per store · audit and processed stores are WORM (object lock) · retrieve: RRF k = 60; reranker 300 ms then retrieval order (ADR-0010, ADR-0014)&lt;/span&gt;" style="text;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacing=0;overflow=hidden;fontSize=11;" vertex="1" parent="1">
+        <mxCell id="title" value="&lt;b style=&quot;font-size:14px&quot;&gt;Enterprise RAG knowledge assistant — Step 3: retrieve, generate, cite, stream and authorize&lt;/b&gt;&lt;br&gt;AWS realisation of the C4 level-2 flow (step 3 v10) · v8 · 2026-12-11 · Draft&lt;br&gt;Requirements: FR-04, NFR-01, NFR-04&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;pinned region eu-central-1 · passive copy in eu-central-2 (ADR-0020, ADR-0021) · private ingress only (ADR-0008)&lt;/span&gt;&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;solid arrow = synchronous call (incl. queue polling) · dashed = event / message delivery · arrow above a queue = redrive to its dead-letter queue after 3 failed receives (maxReceiveCount = 3) · the answer stream goes browser ⇄ load balancer ⇄ edge service, not through the API gateway · grey box = shared infrastructure block (keys, backup, ECS), not drawn per store · audit and processed stores are WORM (object lock) · retrieve: RRF k = 60; reranker 300 ms then retrieval order (ADR-0010, ADR-0014)&lt;/span&gt;" style="text;html=1;whiteSpace=wrap;verticalAlign=top;align=left;spacing=0;overflow=hidden;fontSize=11;" vertex="1" parent="1">
           <mxGeometry x="400" y="0" width="1400" height="100" as="geometry" />
         </mxCell>
                 <mxCell id="e-edge-questions" value="read question record (msgId)&lt;br&gt;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.5;exitY=1.0;exitPerimeter=0;entryX=0.5;entryY=0.0;entryPerimeter=0;" edge="1" parent="1" source="edge" target="questions">
@@ -376,7 +376,7 @@
             </Array>
           </mxGeometry>
         </mxCell>
-        <mxCell id="e-ans-llm" value="standard&lt;br&gt;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0000;exitY=0.5000;exitPerimeter=0;entryX=1.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="ans" target="llm">
+        <mxCell id="e-ans-llm" value="standard or low tier&lt;br&gt;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0.0000;exitY=0.5000;exitPerimeter=0;entryX=1.0;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="ans" target="llm">
           <mxGeometry x="0.8" relative="1" as="geometry">
             <Array as="points">
               <mxPoint x="640" y="1940" />
@@ -484,19 +484,8 @@
           <mxGeometry x="0.0000" relative="1" as="geometry">
           </mxGeometry>
         </mxCell>
-        <mxCell id="llm_small" value="Claude · low-risk tier&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;[Amazon Bedrock · small model]&lt;/span&gt;" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;fillColor=#01A88D;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.bedrock;" vertex="1" parent="g-models">
-          <mxGeometry x="70" y="350" width="60" height="60" as="geometry" />
-        </mxCell>
         <mxCell id="llm_priv" value="Open-weight · private tenants&lt;br&gt;&lt;span style=&quot;color:#5A6C86&quot;&gt;[Amazon SageMaker · in-VPC endpoint]&lt;/span&gt;" style="sketch=0;points=[[0,0,0],[0.25,0,0],[0.5,0,0],[0.75,0,0],[1,0,0],[0,1,0],[0.25,1,0],[0.5,1,0],[0.75,1,0],[1,1,0],[0,0.25,0],[0,0.5,0],[0,0.75,0],[1,0.25,0],[1,0.5,0],[1,0.75,0]];outlineConnect=0;fontColor=#232F3E;fillColor=#01A88D;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=11;fontStyle=0;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.sagemaker;" vertex="1" parent="g-models">
           <mxGeometry x="70" y="610" width="60" height="60" as="geometry" />
-        </mxCell>
-        <mxCell id="e-ans-llm-s" value="low risk&lt;br&gt;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0;exitY=0.5;exitPerimeter=0;entryX=1;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="ans" target="llm_small">
-          <mxGeometry x="0.85" relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="640" y="1940" />
-              <mxPoint x="640" y="1610" />
-            </Array>
-          </mxGeometry>
         </mxCell>
         <mxCell id="e-ans-llm-p" value="private tenants&lt;br&gt;[https]" style="rounded=0;html=1;endArrow=block;endFill=1;strokeWidth=1.5;jumpStyle=arc;jumpSize=8;labelBackgroundColor=#ffffff;fontSize=11;exitX=0;exitY=0.5;exitPerimeter=0;entryX=1;entryY=0.5;entryPerimeter=0;" edge="1" parent="1" source="ans" target="llm_priv">
           <mxGeometry x="0.7" relative="1" as="geometry">
