@@ -25,7 +25,7 @@ class AuditEntry(CamelModel):
 
     tenant: str = Field(min_length=1)
     stage: str = Field(min_length=1)
-    outcome: Literal["ok", "failed", "denied", "skipped"] = "ok"
+    outcome: Literal["ok", "failed", "denied", "skipped", "rejected"] = "ok"
     doc_id: str | None = None
     doc_version: int | None = Field(default=None, ge=1)
     msg_id: str | None = None

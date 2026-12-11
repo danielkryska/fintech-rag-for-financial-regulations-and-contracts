@@ -5,6 +5,7 @@ import { AuthProvider } from "./auth/AuthProvider";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { userManager } from "./auth/userManager";
 import { AppLayout } from "./components/AppLayout";
+import { ChatPage } from "./pages/ChatPage";
 import { FilesPage } from "./pages/FilesPage";
 import { UploadPage } from "./pages/UploadPage";
 
@@ -56,7 +57,8 @@ export function AppRoutes() {
           </ProtectedRoute>
         }
       >
-        <Route index element={<Navigate to="/files" replace />} />
+        <Route index element={<Navigate to="/chat" replace />} />
+        <Route path="chat" element={<ChatPage />} />
         <Route path="files" element={<FilesPage />} />
         <Route
           path="upload"
@@ -66,7 +68,7 @@ export function AppRoutes() {
             </AdminRoute>
           }
         />
-        <Route path="*" element={<Navigate to="/files" replace />} />
+        <Route path="*" element={<Navigate to="/chat" replace />} />
       </Route>
     </Routes>
   );

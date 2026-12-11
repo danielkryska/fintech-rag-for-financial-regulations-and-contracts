@@ -1,6 +1,35 @@
 locals {
-  file_service_function_name = "${var.name_prefix}-file-service-${var.env}"
-  authorizer_function_name   = "${var.name_prefix}-authorizer-${var.env}"
+  file_service_function_name    = "${var.name_prefix}-file-service-${var.env}"
+  authorizer_function_name      = "${var.name_prefix}-authorizer-${var.env}"
+  bff_function_name             = "${var.name_prefix}-bff-${var.env}"
+  pii_hydration_function_name   = "${var.name_prefix}-pii-hydration-${var.env}"
+  query_prep_function_name      = "${var.name_prefix}-query-prep-${var.env}"
+  retrieve_function_name        = "${var.name_prefix}-retrieve-${var.env}"
+  context_builder_function_name = "${var.name_prefix}-context-builder-${var.env}"
+
+  pipeline_common_env = {
+    LOG_LEVEL                   = "INFO"
+    ENV                         = var.env
+    APP_ENV                     = var.env
+    AWS_ENDPOINT_URL            = var.aws_endpoint_url
+    AWS_ACCESS_KEY_ID           = "test"
+    AWS_SECRET_ACCESS_KEY       = "test"
+    AWS_S3_ADDRESSING_STYLE     = "path"
+    AWS_REGION                  = data.aws_region.current.region
+    AWS_DEFAULT_REGION          = data.aws_region.current.region
+    OTEL_EXPORTER_OTLP_ENDPOINT = var.otel_endpoint
+    OTEL_EXPORTER_OTLP_PROTOCOL = "grpc"
+    OTEL_EXPORTER_OTLP_INSECURE = "true"
+    OTEL_TRACES_ENABLED         = "true"
+    OTEL_METRICS_ENABLED        = "true"
+    OIDC_REALM                  = "rag"
+    OIDC_ISSUER                 = var.oidc_issuer
+    OIDC_JWKS_URL               = var.oidc_jwks_url
+    OIDC_TOKEN_URL              = "${var.keycloak_internal_url}/realms/rag/protocol/openid-connect/token"
+    OIDC_JWKS_CACHE_SECONDS     = "600"
+    KEYCLOAK_URL                = var.keycloak_internal_url
+    AUDIT_BUCKET                = var.audit_bucket
+  }
 }
 
 # Tracing follows ADR-0017 (OpenTelemetry): both handlers receive OTEL_* settings
@@ -206,4 +235,320 @@ resource "aws_lambda_event_source_mapping" "file_reg" {
   function_response_types = ["ReportBatchItemFailures"]
 
   depends_on = [aws_iam_role_policy_attachment.file_service]
+}
+
+resource "aws_cloudwatch_log_group" "bff" {
+  name              = "/aws/lambda/${local.bff_function_name}"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = var.kms_key_arn
+
+  tags = merge(local.tags, {
+    Name = "/aws/lambda/${local.bff_function_name}"
+  })
+}
+
+resource "aws_cloudwatch_log_group" "pii_hydration" {
+  name              = "/aws/lambda/${local.pii_hydration_function_name}"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = var.kms_key_arn
+
+  tags = merge(local.tags, {
+    Name = "/aws/lambda/${local.pii_hydration_function_name}"
+  })
+}
+
+resource "aws_cloudwatch_log_group" "query_prep" {
+  name              = "/aws/lambda/${local.query_prep_function_name}"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = var.kms_key_arn
+
+  tags = merge(local.tags, {
+    Name = "/aws/lambda/${local.query_prep_function_name}"
+  })
+}
+
+resource "aws_cloudwatch_log_group" "retrieve" {
+  name              = "/aws/lambda/${local.retrieve_function_name}"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = var.kms_key_arn
+
+  tags = merge(local.tags, {
+    Name = "/aws/lambda/${local.retrieve_function_name}"
+  })
+}
+
+resource "aws_cloudwatch_log_group" "context_builder" {
+  name              = "/aws/lambda/${local.context_builder_function_name}"
+  retention_in_days = var.log_retention_days
+  kms_key_id        = var.kms_key_arn
+
+  tags = merge(local.tags, {
+    Name = "/aws/lambda/${local.context_builder_function_name}"
+  })
+}
+
+resource "aws_lambda_function" "bff" {
+  function_name = local.bff_function_name
+  description   = "Question, feedback and citation routes (${var.env})"
+  role          = aws_iam_role.bff.arn
+  handler       = "rag.bff.main.lambda_handler"
+  runtime       = "python3.12"
+  timeout       = 30
+  memory_size   = 512
+  publish       = false
+
+  filename         = var.lambda_package_path
+  source_code_hash = try(filebase64sha256(var.lambda_package_path), null)
+  layers           = [aws_lambda_layer_version.runtime.arn]
+
+  environment {
+    variables = merge(local.pipeline_common_env, {
+      QUESTIONS_TABLE                = var.questions_table_name
+      QUOTA_TABLE                    = var.quota_table_name
+      FEEDBACK_TABLE                 = var.feedback_table_name
+      CHUNKS_TABLE                   = var.chunks_table_name
+      PII_HYDRATION_QUEUE_URL        = var.pii_hydration_queue_url
+      PII_HYDRATION_AUDIENCE         = "rag-pii-hydration"
+      QUESTION_STREAM_PATH           = "/stream"
+      QUESTION_RECORD_TTL_SECONDS    = tostring(var.question_record_ttl_seconds)
+      QUOTA_USER_CAPACITY            = tostring(var.quota_user_capacity)
+      QUOTA_USER_REFILL_PER_SECOND   = tostring(var.quota_user_refill_per_second)
+      QUOTA_TENANT_CAPACITY          = tostring(var.quota_tenant_capacity)
+      QUOTA_TENANT_REFILL_PER_SECOND = tostring(var.quota_tenant_refill_per_second)
+      QUOTA_RESERVE_TOKENS           = tostring(var.quota_reserve_tokens)
+      OIDC_CLIENT_ID                 = "rag-bff"
+      OIDC_CLIENT_SECRET             = var.bff_client_secret
+      KEYCLOAK_ADMIN                 = var.keycloak_admin
+      KEYCLOAK_ADMIN_PASSWORD        = var.keycloak_admin_password
+      ENTITLEMENT_CACHE_SECONDS      = "60"
+      CORS_ALLOW_ORIGIN              = var.cors_allow_origin
+      OTEL_SERVICE_NAME              = "rag-bff"
+    })
+  }
+
+  dynamic "vpc_config" {
+    for_each = var.env == "prod" && length(var.lambda_subnet_ids) > 0 ? [1] : []
+
+    content {
+      subnet_ids         = var.lambda_subnet_ids
+      security_group_ids = [aws_security_group.bff.id]
+    }
+  }
+
+  depends_on = [
+    aws_cloudwatch_log_group.bff,
+    aws_iam_role_policy_attachment.bff,
+  ]
+
+  tags = merge(local.tags, {
+    Name = local.bff_function_name
+  })
+}
+
+resource "aws_lambda_function" "pii_hydration" {
+  function_name = local.pii_hydration_function_name
+  description   = "Detects and tokenises PII before query preparation (${var.env})"
+  role          = aws_iam_role.pii_hydration.arn
+  handler       = "rag.pii_hydration.main.lambda_handler"
+  runtime       = "python3.12"
+  timeout       = 60
+  memory_size   = 512
+  publish       = false
+
+  filename         = var.lambda_package_path
+  source_code_hash = try(filebase64sha256(var.lambda_package_path), null)
+  layers           = [aws_lambda_layer_version.runtime.arn]
+
+  environment {
+    variables = merge(local.pipeline_common_env, {
+      QUERY_PREP_QUEUE_URL   = var.query_prep_queue_url
+      PII_HYDRATION_AUDIENCE = "rag-pii-hydration"
+      QUERY_PREP_AUDIENCE    = "rag-query-prep"
+      NER_URL                = var.ner_url
+      NER_TIMEOUT_SECONDS    = tostring(var.ner_timeout_seconds)
+      PII_MAP_TABLE          = var.pii_map_table_name
+      PII_KEY_ALIAS          = var.pii_key_alias
+      OIDC_CLIENT_ID         = "rag-pii-hydration"
+      OIDC_CLIENT_SECRET     = var.pii_hydration_client_secret
+      OIDC_AZP_ALLOWLIST     = "rag-bff"
+      OTEL_SERVICE_NAME      = "rag-pii-hydration"
+    })
+  }
+
+  dynamic "vpc_config" {
+    for_each = var.env == "prod" && length(var.lambda_subnet_ids) > 0 ? [1] : []
+
+    content {
+      subnet_ids         = var.lambda_subnet_ids
+      security_group_ids = [aws_security_group.pii_hydration.id]
+    }
+  }
+
+  depends_on = [
+    aws_cloudwatch_log_group.pii_hydration,
+    aws_iam_role_policy_attachment.pii_hydration,
+  ]
+
+  tags = merge(local.tags, {
+    Name = local.pii_hydration_function_name
+  })
+}
+
+resource "aws_lambda_function" "query_prep" {
+  function_name = local.query_prep_function_name
+  description   = "Guards, expands and classifies the redacted query (${var.env})"
+  role          = aws_iam_role.query_prep.arn
+  handler       = "rag.query_prep.main.lambda_handler"
+  runtime       = "python3.12"
+  timeout       = 30
+  memory_size   = 512
+  publish       = false
+
+  filename         = var.lambda_package_path
+  source_code_hash = try(filebase64sha256(var.lambda_package_path), null)
+  layers           = [aws_lambda_layer_version.runtime.arn]
+
+  environment {
+    variables = merge(local.pipeline_common_env, {
+      RETRIEVE_QUEUE_URL        = var.retrieve_queue_url
+      QUERY_PREP_AUDIENCE       = "rag-query-prep"
+      RETRIEVE_AUDIENCE         = "rag-retrieve"
+      QUERY_PREP_TIER_THRESHOLD = "0.6"
+      OIDC_CLIENT_ID            = "rag-query-prep"
+      OIDC_CLIENT_SECRET        = var.query_prep_client_secret
+      OIDC_AZP_ALLOWLIST        = "rag-pii-hydration"
+      OTEL_SERVICE_NAME         = "rag-query-prep"
+    })
+  }
+
+  dynamic "vpc_config" {
+    for_each = var.env == "prod" && length(var.lambda_subnet_ids) > 0 ? [1] : []
+
+    content {
+      subnet_ids         = var.lambda_subnet_ids
+      security_group_ids = [aws_security_group.query_prep.id]
+    }
+  }
+
+  depends_on = [
+    aws_cloudwatch_log_group.query_prep,
+    aws_iam_role_policy_attachment.query_prep,
+  ]
+
+  tags = merge(local.tags, {
+    Name = local.query_prep_function_name
+  })
+}
+
+resource "aws_lambda_function" "retrieve" {
+  function_name = local.retrieve_function_name
+  description   = "Hybrid BM25 and dense retrieval with identical filters (${var.env})"
+  role          = aws_iam_role.retrieve.arn
+  handler       = "rag.retrieve_rerank.main.lambda_handler"
+  runtime       = "python3.12"
+  timeout       = 60
+  memory_size   = 1024
+  publish       = false
+
+  filename         = var.lambda_package_path
+  source_code_hash = try(filebase64sha256(var.lambda_package_path), null)
+  layers           = [aws_lambda_layer_version.runtime.arn]
+
+  environment {
+    variables = merge(local.pipeline_common_env, {
+      CONTEXT_BUILDER_QUEUE_URL    = var.context_builder_queue_url
+      RETRIEVE_AUDIENCE            = "rag-retrieve"
+      CONTEXT_BUILDER_AUDIENCE     = "rag-context-builder"
+      RETRIEVE_TOP_N               = "5"
+      ENTITY_BOOST                 = "0.01"
+      OPENSEARCH_URL               = var.opensearch_url
+      CHUNKS_INDEX_ALIAS           = "rag-chunks"
+      OPENSEARCH_TIMEOUT_SECONDS   = "10"
+      EMBEDDING_MODEL              = var.embedding_model
+      EMBEDDING_BASE_URL           = var.embedding_base_url
+      EMBEDDING_API_KEY            = var.embedding_api_key
+      EMBEDDING_TIMEOUT_SECONDS    = tostring(var.embedding_timeout_seconds)
+      EMBEDDING_COST_PER_1K_TOKENS = tostring(var.embedding_cost_per_1k_tokens)
+      OIDC_CLIENT_ID               = "rag-retrieve"
+      OIDC_CLIENT_SECRET           = var.retrieve_client_secret
+      OIDC_AZP_ALLOWLIST           = "rag-query-prep"
+      OTEL_SERVICE_NAME            = "rag-retrieve"
+    })
+  }
+
+  dynamic "vpc_config" {
+    for_each = var.env == "prod" && length(var.lambda_subnet_ids) > 0 ? [1] : []
+
+    content {
+      subnet_ids         = var.lambda_subnet_ids
+      security_group_ids = [aws_security_group.retrieve.id]
+    }
+  }
+
+  depends_on = [
+    aws_cloudwatch_log_group.retrieve,
+    aws_iam_role_policy_attachment.retrieve,
+  ]
+
+  tags = merge(local.tags, {
+    Name = local.retrieve_function_name
+  })
+}
+
+resource "aws_lambda_function" "context_builder" {
+  function_name = local.context_builder_function_name
+  description   = "Builds the budgeted, numbered passage prompt (${var.env})"
+  role          = aws_iam_role.context_builder.arn
+  handler       = "rag.context_builder.main.lambda_handler"
+  runtime       = "python3.12"
+  timeout       = 60
+  memory_size   = 1024
+  publish       = false
+
+  filename         = var.lambda_package_path
+  source_code_hash = try(filebase64sha256(var.lambda_package_path), null)
+  layers           = [aws_lambda_layer_version.runtime.arn]
+
+  environment {
+    variables = merge(local.pipeline_common_env, {
+      ANSWER_QUEUE_URL         = var.answer_queue_url
+      CONTEXT_BUILDER_AUDIENCE = "rag-context-builder"
+      ANSWER_AUDIENCE          = "rag-answer"
+      PROMPT_BUDGET_TOKENS     = tostring(var.prompt_budget_tokens)
+      PRIVATE_TENANT           = tostring(var.private_tenant)
+      CHUNKS_TABLE             = var.chunks_table_name
+      PII_MAP_TABLE            = var.pii_map_table_name
+      PII_KEY_ALIAS            = var.pii_key_alias
+      OIDC_CLIENT_ID           = "rag-context-builder"
+      OIDC_CLIENT_SECRET       = var.context_builder_client_secret
+      OIDC_AZP_ALLOWLIST       = "rag-retrieve"
+      OTEL_SERVICE_NAME        = "rag-context-builder"
+    })
+  }
+
+  dynamic "vpc_config" {
+    for_each = var.env == "prod" && length(var.lambda_subnet_ids) > 0 ? [1] : []
+
+    content {
+      subnet_ids         = var.lambda_subnet_ids
+      security_group_ids = [aws_security_group.context_builder.id]
+    }
+  }
+
+  depends_on = [
+    aws_cloudwatch_log_group.context_builder,
+    aws_iam_role_policy_attachment.context_builder,
+  ]
+
+  tags = merge(local.tags, {
+    Name = local.context_builder_function_name
+  })
+}
+
+resource "aws_lambda_permission" "bff_api" {
+  statement_id  = "AllowApiGatewayInvokeBff"
+  action        = "lambda:InvokeFunction"
+  function_name = aws_lambda_function.bff.function_name
+  principal     = "apigateway.amazonaws.com"
+  source_arn    = "${aws_api_gateway_rest_api.this.execution_arn}/*"
 }

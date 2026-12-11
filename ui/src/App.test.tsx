@@ -49,12 +49,14 @@ describe("navigation and role gates", () => {
     ).toBeInTheDocument();
   });
 
-  it("redirects the root route to Files", async () => {
+  it("redirects the root route to the chat page", async () => {
     renderWithAuth(<AppRoutes />, {
       auth: authFor(RITA_CLAIMS),
       route: "/",
     });
 
-    expect(await screen.findByText("policy-2026-01.pdf")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Chat" }),
+    ).toBeInTheDocument();
   });
 });

@@ -99,7 +99,7 @@ A low-risk question — *"What is the deadline for submitting KYC documents?"* �
 
 ## Diagram
 
-Source drawing: [step3_lvl2_v9_retrieve-generate-stream.drawio](../architecture/c4/step3_lvl2_v9_retrieve-generate-stream.drawio) (Draft — to be confirmed via `/create-c4`). The mermaid below shows only the generation segment this decision covers:
+Source drawing: [step3_lvl2_v10_retrieve-generate-stream.drawio](../architecture/c4/step3_lvl2_v10_retrieve-generate-stream.drawio) (Draft — to be confirmed via `/create-c4`). The mermaid below shows only the generation segment this decision covers:
 
 ```mermaid
 flowchart TD

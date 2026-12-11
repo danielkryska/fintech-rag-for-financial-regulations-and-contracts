@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/guard-result.schema.json",
+  "title": "GuardResult",
+  "description": "Outcome of the input guardrail in query preparation. A blocked question is returned as a denied result instead of a prepared query.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "label"
+  ],
+  "properties": {
+    "label": {
+      "type": "string",
+      "enum": [
+        "clean",
+        "stripped",
+        "blocked"
+      ],
+      "description": "Guardrail label; stripped means a flagged fragment was removed, blocked means the question is refused."
+    },
+    "reasonCode": {
+      "description": "Machine-readable guard reason; null when the question is clean.",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9_]*$",
+          "maxLength": 64
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "label": "clean",
+      "reasonCode": null
+    }
+  ]
+}

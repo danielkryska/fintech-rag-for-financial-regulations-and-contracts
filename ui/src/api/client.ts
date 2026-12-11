@@ -42,7 +42,8 @@ async function readErrorMessage(response: Response): Promise<string> {
   return response.statusText || `Request failed with status ${response.status}`;
 }
 
-export async function apiRequest<T>(
+export async function requestAt<T>(
+  baseUrl: string,
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
@@ -60,7 +61,7 @@ export async function apiRequest<T>(
     init.body = JSON.stringify(options.body);
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, init);
+  const response = await fetch(`${baseUrl}${path}`, init);
   if (!response.ok) {
     throw new ApiError(response.status, await readErrorMessage(response));
   }
@@ -68,6 +69,13 @@ export async function apiRequest<T>(
     return undefined as T;
   }
   return (await response.json()) as T;
+}
+
+export function apiRequest<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  return requestAt<T>(API_BASE_URL, path, options);
 }
 
 function readArrayBuffer(blob: Blob): Promise<ArrayBuffer> {

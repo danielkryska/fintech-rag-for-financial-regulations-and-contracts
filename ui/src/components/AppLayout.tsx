@@ -9,8 +9,14 @@ export function AppLayout() {
   return (
     <div className="app-shell">
       <aside className="sidebar" aria-label="Primary">
-        <div className="brand">RAG Files</div>
+        <div className="brand">RAG</div>
         <nav className="nav">
+          <NavLink
+            to="/chat"
+            className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}
+          >
+            New chat
+          </NavLink>
           <NavLink
             to="/files"
             className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}

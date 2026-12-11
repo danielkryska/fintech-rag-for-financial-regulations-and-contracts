@@ -34,16 +34,34 @@ def narrow(
     keys: frozenset[str],
     candidates: Sequence[RegistryEntity],
 ) -> tuple[MatchDecision, RegistryEntity | None]:
+    top = _top_candidates(keys, candidates)
+    if not top:
+        return MatchDecision.NEW, None
+    if len(top) == 1:
+        return MatchDecision.MATCHED, top[0]
+    return MatchDecision.AMBIGUOUS, None
+
+
+def ambiguous_candidates(
+    keys: frozenset[str],
+    candidates: Sequence[RegistryEntity],
+) -> list[RegistryEntity]:
+    """All candidates tied at the best overlap score; none is chosen."""
+    top = _top_candidates(keys, candidates)
+    return top if len(top) > 1 else []
+
+
+def _top_candidates(
+    keys: frozenset[str],
+    candidates: Sequence[RegistryEntity],
+) -> list[RegistryEntity]:
     scored = [
         (len(candidate.keys & keys), candidate) for candidate in candidates if candidate.keys & keys
     ]
     if not scored:
-        return MatchDecision.NEW, None
+        return []
     best = max(score for score, _ in scored)
-    top = [candidate for score, candidate in scored if score == best]
-    if len(top) == 1:
-        return MatchDecision.MATCHED, top[0]
-    return MatchDecision.AMBIGUOUS, None
+    return [candidate for score, candidate in scored if score == best]
 
 
 def _typed_key(entity_type: EntityType, value: str) -> str:

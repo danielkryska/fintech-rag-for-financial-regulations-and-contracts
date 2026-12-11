@@ -212,7 +212,7 @@ def test_upload_list_search_rename_archive_flow(stack: Stack) -> None:
         assert listed.status_code == 200
         assert doc_id in {item["docId"] for item in listed.json()["items"]}
         stack.wait_for_search("rita", marker, doc_id)
-        stack.wait_for_document_in(doc_id, "rita", frozenset({"PROCESSED", "INDEXED"}))
+        stack.wait_for_document_in(doc_id, "rita", frozenset({"INDEXED"}))
 
         patched = stack.request(
             "PATCH",

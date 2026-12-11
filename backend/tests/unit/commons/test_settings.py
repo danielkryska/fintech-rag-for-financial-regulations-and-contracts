@@ -242,6 +242,141 @@ def test_pii_registry_settings_are_read() -> None:
     assert settings.pii_key_alias == "alias/rag-pii-map-local"
 
 
+def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa: PLR0915
+    defaults = Settings.from_env({})
+    assert defaults.questions_table == "rag-questions"
+    assert defaults.quota_table == "rag-quota"
+    assert defaults.feedback_table == "rag-feedback"
+    assert defaults.pii_hydration_audience == "rag-pii-hydration"
+    assert defaults.question_stream_path == "/stream"
+    assert defaults.question_record_ttl_seconds == 86_400
+    assert defaults.quota_user_capacity == 50_000
+    assert defaults.quota_user_refill_per_second == 2.3
+    assert defaults.quota_tenant_capacity == 2_000_000
+    assert defaults.quota_tenant_refill_per_second == 60.0
+    assert defaults.quota_reserve_tokens == 1_000
+    assert defaults.query_prep_queue_url == ""
+    assert defaults.query_prep_audience == "rag-query-prep"
+    assert defaults.retrieve_queue_url == ""
+    assert defaults.retrieve_audience == "rag-retrieve"
+    assert defaults.query_prep_tier_threshold == 0.6
+    assert defaults.retrieve_top_n == 5
+    assert defaults.entity_boost == 0.01
+    assert defaults.context_builder_queue_url == ""
+    assert defaults.context_builder_audience == "rag-context-builder"
+    assert defaults.answer_queue_url == ""
+    assert defaults.answer_audience == "rag-answer"
+    assert defaults.prompt_budget_tokens == 6_000
+    assert defaults.private_tenant is False
+    assert defaults.llm_mode == "test_double"
+    assert defaults.llm_base_url == "http://localhost:11434/v1"
+    assert defaults.llm_model == "local-test-double"
+    assert defaults.llm_timeout_seconds == 30.0
+    assert defaults.llm_cost_in_per_1k == 0.0
+    assert defaults.llm_cost_out_per_1k == 0.0
+    assert defaults.answer_prompt_version == "answer-v1"
+    assert defaults.valkey_url == "redis://localhost:6379/0"
+    assert defaults.answer_stream_maxlen == 2_000
+    assert defaults.answer_stream_ttl_seconds == 3_600
+    assert defaults.cancel_ttl_seconds == 3_600
+    assert defaults.edge_audience == "rag-edge"
+    assert defaults.edge_idle_timeout_seconds == 30
+    assert defaults.edge_keepalive_seconds == 10
+    assert defaults.stream_read_block_ms == 15_000
+
+    settings = Settings.from_env(
+        {
+            "QUESTIONS_TABLE": "rag-questions-local",
+            "QUOTA_TABLE": "rag-quota-local",
+            "FEEDBACK_TABLE": "rag-feedback-local",
+            "PII_HYDRATION_QUEUE_URL": (
+                "http://localhost:4566/000000000000/rag-pii-hydration.fifo"
+            ),
+            "PII_HYDRATION_AUDIENCE": "rag-pii-hydration-local",
+            "QUESTION_STREAM_PATH": "/answers",
+            "QUESTION_RECORD_TTL_SECONDS": "3600",
+            "QUOTA_USER_CAPACITY": "10000",
+            "QUOTA_USER_REFILL_PER_SECOND": "1.5",
+            "QUOTA_TENANT_CAPACITY": "100000",
+            "QUOTA_TENANT_REFILL_PER_SECOND": "30",
+            "QUOTA_RESERVE_TOKENS": "500",
+            "QUERY_PREP_QUEUE_URL": ("http://localhost:4566/000000000000/rag-query-prep.fifo"),
+            "QUERY_PREP_AUDIENCE": "rag-query-prep-local",
+            "RETRIEVE_QUEUE_URL": ("http://localhost:4566/000000000000/rag-retrieve.fifo"),
+            "RETRIEVE_AUDIENCE": "rag-retrieve-local",
+            "QUERY_PREP_TIER_THRESHOLD": "0.8",
+            "RETRIEVE_TOP_N": "7",
+            "ENTITY_BOOST": "0.05",
+            "CONTEXT_BUILDER_QUEUE_URL": (
+                "http://localhost:4566/000000000000/rag-context-builder.fifo"
+            ),
+            "CONTEXT_BUILDER_AUDIENCE": "rag-context-builder-local",
+            "ANSWER_QUEUE_URL": ("http://localhost:4566/000000000000/rag-answer.fifo"),
+            "ANSWER_AUDIENCE": "rag-answer-local",
+            "PROMPT_BUDGET_TOKENS": "5000",
+            "PRIVATE_TENANT": "true",
+            "LLM_MODE": "openai",
+            "LLM_BASE_URL": "http://ollama:11434/v1",
+            "LLM_API_KEY": "llm-secret",
+            "LLM_MODEL": "qwen2.5:7b-instruct",
+            "LLM_TIMEOUT_SECONDS": "45",
+            "LLM_COST_IN_PER_1K": "0.001",
+            "LLM_COST_OUT_PER_1K": "0.002",
+            "ANSWER_PROMPT_VERSION": "answer-v2",
+            "VALKEY_URL": "redis://valkey:6379/1",
+            "ANSWER_STREAM_MAXLEN": "1000",
+            "ANSWER_STREAM_TTL_SECONDS": "1800",
+            "CANCEL_TTL_SECONDS": "900",
+            "EDGE_AUDIENCE": "rag-edge-local",
+            "EDGE_IDLE_TIMEOUT_SECONDS": "20",
+            "EDGE_KEEPALIVE_SECONDS": "5",
+            "STREAM_READ_BLOCK_MS": "8000",
+        }
+    )
+
+    assert settings.questions_table == "rag-questions-local"
+    assert settings.quota_table == "rag-quota-local"
+    assert settings.feedback_table == "rag-feedback-local"
+    assert settings.pii_hydration_queue_url.endswith("rag-pii-hydration.fifo")
+    assert settings.pii_hydration_audience == "rag-pii-hydration-local"
+    assert settings.question_stream_path == "/answers"
+    assert settings.question_record_ttl_seconds == 3600
+    assert settings.quota_user_capacity == 10_000
+    assert settings.quota_user_refill_per_second == 1.5
+    assert settings.quota_tenant_capacity == 100_000
+    assert settings.quota_tenant_refill_per_second == 30.0
+    assert settings.quota_reserve_tokens == 500
+    assert settings.query_prep_queue_url.endswith("rag-query-prep.fifo")
+    assert settings.query_prep_audience == "rag-query-prep-local"
+    assert settings.retrieve_queue_url.endswith("rag-retrieve.fifo")
+    assert settings.retrieve_audience == "rag-retrieve-local"
+    assert settings.query_prep_tier_threshold == 0.8
+    assert settings.retrieve_top_n == 7
+    assert settings.entity_boost == 0.05
+    assert settings.context_builder_queue_url.endswith("rag-context-builder.fifo")
+    assert settings.context_builder_audience == "rag-context-builder-local"
+    assert settings.answer_queue_url.endswith("rag-answer.fifo")
+    assert settings.answer_audience == "rag-answer-local"
+    assert settings.prompt_budget_tokens == 5_000
+    assert settings.private_tenant is True
+    assert settings.llm_mode == "openai"
+    assert settings.llm_base_url == "http://ollama:11434/v1"
+    assert settings.llm_api_key == SecretStr("llm-secret")
+    assert settings.llm_model == "qwen2.5:7b-instruct"
+    assert settings.llm_timeout_seconds == 45.0
+    assert settings.llm_cost_in_per_1k == 0.001
+    assert settings.llm_cost_out_per_1k == 0.002
+    assert settings.answer_prompt_version == "answer-v2"
+    assert settings.valkey_url == "redis://valkey:6379/1"
+    assert settings.answer_stream_maxlen == 1_000
+    assert settings.answer_stream_ttl_seconds == 1_800
+    assert settings.cancel_ttl_seconds == 900
+    assert settings.edge_audience == "rag-edge-local"
+    assert settings.edge_idle_timeout_seconds == 20
+    assert settings.edge_keepalive_seconds == 5
+    assert settings.stream_read_block_ms == 8_000
+
+
 def test_get_settings_is_cached(monkeypatch: pytest.MonkeyPatch) -> None:
     reset_settings_cache()
     monkeypatch.setenv("OTEL_SERVICE_NAME", "worker-a")

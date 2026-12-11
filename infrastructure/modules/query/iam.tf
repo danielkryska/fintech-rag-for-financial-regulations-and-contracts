@@ -15,6 +15,29 @@ locals {
     var.pii_queue_arn,
     var.temp_reg_queue_arn,
   ]
+
+  chunks_table_arn      = "arn:${data.aws_partition.current.partition}:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.chunks_table_name}"
+  pii_map_index_arn     = "${var.pii_map_table_arn}/index/GSI1"
+  opensearch_domain_arn = "arn:${data.aws_partition.current.partition}:es:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:domain/${var.name_prefix}-opensearch-${var.env}"
+}
+
+# AWS requires these ENI actions for a VPC Lambda; they are the documented
+# exception to the no-wildcard-resource rule.
+data "aws_iam_policy_document" "eni" {
+  statement {
+    sid    = "VpcNetworkInterfaces"
+    effect = "Allow"
+
+    actions = [
+      "ec2:AssignPrivateIpAddresses",
+      "ec2:CreateNetworkInterface",
+      "ec2:DeleteNetworkInterface",
+      "ec2:DescribeNetworkInterfaces",
+      "ec2:UnassignPrivateIpAddresses",
+    ]
+
+    resources = ["*"]
+  }
 }
 
 # API Gateway needs an account-level CloudWatch Logs role before a stage may write
@@ -271,4 +294,459 @@ resource "aws_iam_policy" "authorizer" {
 resource "aws_iam_role_policy_attachment" "authorizer" {
   role       = aws_iam_role.authorizer.name
   policy_arn = aws_iam_policy.authorizer.arn
+}
+
+resource "aws_iam_role" "bff" {
+  name                 = "${var.name_prefix}-bff-${var.env}"
+  description          = "Query BFF Lambda execution role (${var.env})"
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume_role.json
+  permissions_boundary = var.permission_boundary_arn
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-bff-${var.env}"
+  })
+}
+
+resource "aws_iam_role" "pii_hydration" {
+  name                 = "${var.name_prefix}-pii-hydration-${var.env}"
+  description          = "PII hydration worker Lambda execution role (${var.env})"
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume_role.json
+  permissions_boundary = var.permission_boundary_arn
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-pii-hydration-${var.env}"
+  })
+}
+
+resource "aws_iam_role" "query_prep" {
+  name                 = "${var.name_prefix}-query-prep-${var.env}"
+  description          = "Query preparation worker Lambda execution role (${var.env})"
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume_role.json
+  permissions_boundary = var.permission_boundary_arn
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-query-prep-${var.env}"
+  })
+}
+
+resource "aws_iam_role" "retrieve" {
+  name                 = "${var.name_prefix}-retrieve-${var.env}"
+  description          = "Retrieval worker Lambda execution role (${var.env})"
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume_role.json
+  permissions_boundary = var.permission_boundary_arn
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-retrieve-${var.env}"
+  })
+}
+
+resource "aws_iam_role" "context_builder" {
+  name                 = "${var.name_prefix}-context-builder-${var.env}"
+  description          = "Context builder Lambda execution role (${var.env})"
+  assume_role_policy   = data.aws_iam_policy_document.lambda_assume_role.json
+  permissions_boundary = var.permission_boundary_arn
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-context-builder-${var.env}"
+  })
+}
+
+data "aws_iam_policy_document" "bff" {
+  statement {
+    sid       = "WriteOwnLogs"
+    effect    = "Allow"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.bff.arn}:*"]
+  }
+
+  statement {
+    sid       = "QuestionRecords"
+    effect    = "Allow"
+    actions   = ["dynamodb:GetItem", "dynamodb:PutItem"]
+    resources = [aws_dynamodb_table.questions.arn]
+  }
+
+  statement {
+    sid       = "ReserveQuota"
+    effect    = "Allow"
+    actions   = ["dynamodb:UpdateItem"]
+    resources = [aws_dynamodb_table.quota.arn]
+  }
+
+  statement {
+    sid       = "FeedbackRecords"
+    effect    = "Allow"
+    actions   = ["dynamodb:PutItem"]
+    resources = [aws_dynamodb_table.feedback.arn]
+  }
+
+  statement {
+    sid       = "ReadCitedChunks"
+    effect    = "Allow"
+    actions   = ["dynamodb:GetItem"]
+    resources = [local.chunks_table_arn]
+  }
+
+  statement {
+    sid       = "SendHydrationJob"
+    effect    = "Allow"
+    actions   = ["sqs:SendMessage"]
+    resources = [var.pii_hydration_queue_arn]
+  }
+
+  statement {
+    sid       = "WormAuditAppend"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${var.audit_bucket_arn}/audit/*"]
+  }
+
+  statement {
+    sid    = "SharedKey"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:GenerateDataKey*",
+    ]
+    resources = [var.kms_key_arn]
+  }
+
+  statement {
+    sid       = "ReadClientSecret"
+    effect    = "Allow"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [var.secret_arns["oidc/rag-bff"]]
+  }
+
+  source_policy_documents = [data.aws_iam_policy_document.eni.json]
+}
+
+data "aws_iam_policy_document" "pii_hydration" {
+  statement {
+    sid       = "WriteOwnLogs"
+    effect    = "Allow"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.pii_hydration.arn}:*"]
+  }
+
+  statement {
+    sid    = "PiiEntityRegistry"
+    effect = "Allow"
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:PutItem",
+      "dynamodb:Query",
+      "dynamodb:UpdateItem",
+    ]
+    resources = [var.pii_map_table_arn, local.pii_map_index_arn]
+  }
+
+  statement {
+    sid       = "PiiKeyEnvelope"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
+    resources = [var.pii_kms_key_arn]
+  }
+
+  # DynamoDB SSE with a customer managed key authorizes the caller, not a
+  # service principal, and needs the wider DynamoDB encryption action set.
+  statement {
+    sid    = "PiiKeyDynamoDb"
+    effect = "Allow"
+    actions = [
+      "kms:CreateGrant",
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:Encrypt",
+      "kms:GenerateDataKey*",
+      "kms:ReEncrypt*",
+    ]
+    resources = [var.pii_kms_key_arn]
+  }
+
+  statement {
+    sid       = "SendQueryPrepJob"
+    effect    = "Allow"
+    actions   = ["sqs:SendMessage"]
+    resources = [var.query_prep_queue_arn]
+  }
+
+  statement {
+    sid       = "WormAuditAppend"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${var.audit_bucket_arn}/audit/*"]
+  }
+
+  statement {
+    sid    = "SharedKey"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:GenerateDataKey*",
+    ]
+    resources = [var.kms_key_arn]
+  }
+
+  statement {
+    sid       = "ReadClientSecret"
+    effect    = "Allow"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [var.secret_arns["oidc/rag-pii-hydration"]]
+  }
+
+  source_policy_documents = [data.aws_iam_policy_document.eni.json]
+}
+
+data "aws_iam_policy_document" "query_prep" {
+  statement {
+    sid       = "WriteOwnLogs"
+    effect    = "Allow"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.query_prep.arn}:*"]
+  }
+
+  statement {
+    sid       = "SendRetrieveJob"
+    effect    = "Allow"
+    actions   = ["sqs:SendMessage"]
+    resources = [var.retrieve_queue_arn]
+  }
+
+  statement {
+    sid       = "WormAuditAppend"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${var.audit_bucket_arn}/audit/*"]
+  }
+
+  statement {
+    sid    = "SharedKey"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:GenerateDataKey*",
+    ]
+    resources = [var.kms_key_arn]
+  }
+
+  statement {
+    sid       = "ReadClientSecret"
+    effect    = "Allow"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [var.secret_arns["oidc/rag-query-prep"]]
+  }
+
+  source_policy_documents = [data.aws_iam_policy_document.eni.json]
+}
+
+data "aws_iam_policy_document" "retrieve" {
+  statement {
+    sid       = "WriteOwnLogs"
+    effect    = "Allow"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.retrieve.arn}:*"]
+  }
+
+  statement {
+    sid       = "SendContextJob"
+    effect    = "Allow"
+    actions   = ["sqs:SendMessage"]
+    resources = [var.context_builder_queue_arn]
+  }
+
+  statement {
+    sid       = "ReadChunksIndex"
+    effect    = "Allow"
+    actions   = ["es:ESHttpGet", "es:ESHttpHead", "es:ESHttpPost"]
+    resources = ["${local.opensearch_domain_arn}/rag-chunks*"]
+  }
+
+  statement {
+    sid       = "WormAuditAppend"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${var.audit_bucket_arn}/audit/*"]
+  }
+
+  statement {
+    sid    = "SharedKey"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:GenerateDataKey*",
+    ]
+    resources = [var.kms_key_arn]
+  }
+
+  statement {
+    sid       = "ReadClientSecret"
+    effect    = "Allow"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [var.secret_arns["oidc/rag-retrieve"]]
+  }
+
+  source_policy_documents = [data.aws_iam_policy_document.eni.json]
+}
+
+data "aws_iam_policy_document" "context_builder" {
+  statement {
+    sid       = "WriteOwnLogs"
+    effect    = "Allow"
+    actions   = ["logs:CreateLogStream", "logs:PutLogEvents"]
+    resources = ["${aws_cloudwatch_log_group.context_builder.arn}:*"]
+  }
+
+  statement {
+    sid       = "ReadChunkItems"
+    effect    = "Allow"
+    actions   = ["dynamodb:BatchGetItem"]
+    resources = [local.chunks_table_arn]
+  }
+
+  statement {
+    sid    = "PiiEntityRegistry"
+    effect = "Allow"
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:Query",
+    ]
+    resources = [var.pii_map_table_arn, local.pii_map_index_arn]
+  }
+
+  statement {
+    sid       = "PiiKeyDecrypt"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt"]
+    resources = [var.pii_kms_key_arn]
+  }
+
+  # DynamoDB SSE with a customer managed key authorizes the caller, not a
+  # service principal, and needs the wider DynamoDB encryption action set.
+  statement {
+    sid    = "PiiKeyDynamoDb"
+    effect = "Allow"
+    actions = [
+      "kms:CreateGrant",
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:Encrypt",
+      "kms:GenerateDataKey*",
+      "kms:ReEncrypt*",
+    ]
+    resources = [var.pii_kms_key_arn]
+  }
+
+  statement {
+    sid       = "SendAnswerJob"
+    effect    = "Allow"
+    actions   = ["sqs:SendMessage"]
+    resources = [var.answer_queue_arn]
+  }
+
+  statement {
+    sid       = "WormAuditAppend"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${var.audit_bucket_arn}/audit/*"]
+  }
+
+  statement {
+    sid    = "SharedKey"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:GenerateDataKey*",
+    ]
+    resources = [var.kms_key_arn]
+  }
+
+  statement {
+    sid       = "ReadClientSecret"
+    effect    = "Allow"
+    actions   = ["secretsmanager:GetSecretValue"]
+    resources = [var.secret_arns["oidc/rag-context-builder"]]
+  }
+
+  source_policy_documents = [data.aws_iam_policy_document.eni.json]
+}
+
+resource "aws_iam_policy" "bff" {
+  name        = "${var.name_prefix}-bff-${var.env}"
+  description = "Least-privilege query BFF access (${var.env})"
+  policy      = data.aws_iam_policy_document.bff.json
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-bff-${var.env}"
+  })
+}
+
+resource "aws_iam_policy" "pii_hydration" {
+  name        = "${var.name_prefix}-pii-hydration-${var.env}"
+  description = "Least-privilege PII hydration access (${var.env})"
+  policy      = data.aws_iam_policy_document.pii_hydration.json
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-pii-hydration-${var.env}"
+  })
+}
+
+resource "aws_iam_policy" "query_prep" {
+  name        = "${var.name_prefix}-query-prep-${var.env}"
+  description = "Least-privilege query preparation access (${var.env})"
+  policy      = data.aws_iam_policy_document.query_prep.json
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-query-prep-${var.env}"
+  })
+}
+
+resource "aws_iam_policy" "retrieve" {
+  name        = "${var.name_prefix}-retrieve-${var.env}"
+  description = "Least-privilege retrieval access (${var.env})"
+  policy      = data.aws_iam_policy_document.retrieve.json
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-retrieve-${var.env}"
+  })
+}
+
+resource "aws_iam_policy" "context_builder" {
+  name        = "${var.name_prefix}-context-builder-${var.env}"
+  description = "Least-privilege context builder access (${var.env})"
+  policy      = data.aws_iam_policy_document.context_builder.json
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-context-builder-${var.env}"
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "bff" {
+  role       = aws_iam_role.bff.name
+  policy_arn = aws_iam_policy.bff.arn
+}
+
+resource "aws_iam_role_policy_attachment" "pii_hydration" {
+  role       = aws_iam_role.pii_hydration.name
+  policy_arn = aws_iam_policy.pii_hydration.arn
+}
+
+resource "aws_iam_role_policy_attachment" "query_prep" {
+  role       = aws_iam_role.query_prep.name
+  policy_arn = aws_iam_policy.query_prep.arn
+}
+
+resource "aws_iam_role_policy_attachment" "retrieve" {
+  role       = aws_iam_role.retrieve.name
+  policy_arn = aws_iam_policy.retrieve.arn
+}
+
+resource "aws_iam_role_policy_attachment" "context_builder" {
+  role       = aws_iam_role.context_builder.name
+  policy_arn = aws_iam_policy.context_builder.arn
 }

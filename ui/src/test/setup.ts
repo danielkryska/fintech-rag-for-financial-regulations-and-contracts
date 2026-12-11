@@ -3,6 +3,7 @@ import { cleanup } from "@testing-library/react";
 import { webcrypto } from "node:crypto";
 import { afterAll, afterEach, beforeAll } from "vitest";
 import { server } from "../mocks/server";
+import { resetChatMockState } from "../mocks/chat";
 import { resetMockState } from "../mocks/state";
 
 if (!globalThis.crypto?.subtle) {
@@ -20,6 +21,7 @@ afterEach(() => {
   cleanup();
   server.resetHandlers();
   resetMockState();
+  resetChatMockState();
 });
 
 afterAll(() => {

@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/search-info.schema.json",
+  "title": "SearchInfo",
+  "description": "Search metadata attached to the ranked passages so the context builder and the audit trail can see the filters used and any degradation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "filters",
+    "rerank",
+    "rewritten",
+    "top1",
+    "margin"
+  ],
+  "properties": {
+    "filters": {
+      "$ref": "search-filters.schema.json",
+      "description": "Filters applied to both queries."
+    },
+    "rerank": {
+      "type": "string",
+      "enum": [
+        "applied",
+        "fallback",
+        "none"
+      ],
+      "description": "Reranker state: applied, fallback to the fused order after a reranker failure, or none when the profile has no reranker (rollout step before the reranker is wired)."
+    },
+    "rewritten": {
+      "type": "boolean",
+      "description": "Whether the query was rewritten once before giving up."
+    },
+    "top1": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Score of the best candidate."
+    },
+    "margin": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Lead of the best candidate over the fifth."
+    },
+    "degraded": {
+      "description": "Non-fatal degradation flags, for example ONE_RETRIEVER; empty when nothing degraded.",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "RERANK_FALLBACK",
+              "RERANK_DOWN",
+              "ONE_RETRIEVER"
+            ]
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "filters": {
+        "tenant": "acme",
+        "aclGroups": [
+          "/acme/geneva"
+        ],
+        "docClass": "general",
+        "docIds": [
+          "0192f3a4-5b6c-7d8e-9f00-112233445566"
+        ]
+      },
+      "rerank": "applied",
+      "rewritten": false,
+      "top1": 0.032786,
+      "margin": 0.0031,
+      "degraded": []
+    }
+  ]
+}

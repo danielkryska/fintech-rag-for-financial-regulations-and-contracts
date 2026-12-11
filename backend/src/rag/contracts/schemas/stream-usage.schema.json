@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/stream-usage.schema.json",
+  "title": "StreamUsage",
+  "description": "Token and cost usage reported on the final stream event so the edge can account for the answer.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tokensIn",
+    "tokensOut",
+    "model"
+  ],
+  "properties": {
+    "tokensIn": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Prompt tokens consumed."
+    },
+    "tokensOut": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Completion tokens produced."
+    },
+    "model": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Model identifier recorded in the audit trail."
+    },
+    "costUsd": {
+      "description": "Cost of the answer in US dollars; null when the profile does not price it.",
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "tokensIn": 3120,
+      "tokensOut": 214,
+      "model": "local-test-double",
+      "costUsd": 0.0
+    }
+  ]
+}

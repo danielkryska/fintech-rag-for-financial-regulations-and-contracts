@@ -70,6 +70,12 @@ variable "retrieve_role_arn" {
   default     = ""
 }
 
+variable "retrieve_access_enabled" {
+  description = "Add the retrieve worker's OpenSearch access policy statement and security-group rules. Plan-known so the count does not depend on the retrieve module's apply-time output."
+  type        = bool
+  default     = true
+}
+
 variable "retrieve_security_group_id" {
   description = "Retrieve worker security group id allowed to reach OpenSearch when C5 lands; empty disables the rule."
   type        = string

@@ -24,6 +24,22 @@ locals {
       path_part = "retry"
       parent    = "document"
     }
+    questions = {
+      path_part = "questions"
+      parent    = null
+    }
+    feedback = {
+      path_part = "feedback"
+      parent    = null
+    }
+    chunks = {
+      path_part = "chunks"
+      parent    = null
+    }
+    chunk = {
+      path_part = "{chunkId}"
+      parent    = "chunks"
+    }
   }
 
   nested_parent = "document"
@@ -33,36 +49,61 @@ locals {
       resource = "health"
       method   = "GET"
       auth     = false
+      target   = "file"
     }
     "documents/GET" = {
       resource = "documents"
       method   = "GET"
       auth     = true
+      target   = "file"
     }
     "documents/POST" = {
       resource = "documents"
       method   = "POST"
       auth     = true
+      target   = "file"
     }
     "document/GET" = {
       resource = "document"
       method   = "GET"
       auth     = true
+      target   = "file"
     }
     "document/PATCH" = {
       resource = "document"
       method   = "PATCH"
       auth     = true
+      target   = "file"
     }
     "document/DELETE" = {
       resource = "document"
       method   = "DELETE"
       auth     = true
+      target   = "file"
     }
     "retry/POST" = {
       resource = "retry"
       method   = "POST"
       auth     = true
+      target   = "file"
+    }
+    "questions/POST" = {
+      resource = "questions"
+      method   = "POST"
+      auth     = true
+      target   = "bff"
+    }
+    "feedback/POST" = {
+      resource = "feedback"
+      method   = "POST"
+      auth     = true
+      target   = "bff"
+    }
+    "chunk/GET" = {
+      resource = "chunk"
+      method   = "GET"
+      auth     = true
+      target   = "bff"
     }
   }
 
@@ -82,8 +123,9 @@ locals {
     }
   }
 
-  methods       = merge(local.route_methods, local.options_methods)
-  proxy_methods = { for key, value in local.route_methods : key => value if value.auth }
+  methods            = merge(local.route_methods, local.options_methods)
+  proxy_file_methods = { for key, value in local.route_methods : key => value if value.auth && value.target == "file" }
+  proxy_bff_methods  = { for key, value in local.route_methods : key => value if value.auth && value.target == "bff" }
   mock_methods = merge(
     { for key, value in local.route_methods : key => value if !value.auth },
     local.options_methods,
@@ -206,8 +248,8 @@ resource "aws_api_gateway_method" "this" {
   api_key_required = false
 }
 
-resource "aws_api_gateway_integration" "proxy" {
-  for_each = local.proxy_methods
+resource "aws_api_gateway_integration" "proxy_file" {
+  for_each = local.proxy_file_methods
 
   rest_api_id             = aws_api_gateway_rest_api.this.id
   resource_id             = local.resource_ids[each.value.resource]
@@ -218,6 +260,20 @@ resource "aws_api_gateway_integration" "proxy" {
   passthrough_behavior    = "WHEN_NO_MATCH"
 
   depends_on = [aws_lambda_permission.file_service_api]
+}
+
+resource "aws_api_gateway_integration" "proxy_bff" {
+  for_each = local.proxy_bff_methods
+
+  rest_api_id             = aws_api_gateway_rest_api.this.id
+  resource_id             = local.resource_ids[each.value.resource]
+  http_method             = aws_api_gateway_method.this[each.key].http_method
+  type                    = "AWS_PROXY"
+  integration_http_method = "POST"
+  uri                     = aws_lambda_function.bff.invoke_arn
+  passthrough_behavior    = "WHEN_NO_MATCH"
+
+  depends_on = [aws_lambda_permission.bff_api]
 }
 
 resource "aws_api_gateway_integration" "mock" {
@@ -335,7 +391,8 @@ resource "aws_api_gateway_deployment" "this" {
   triggers = {
     redeployment = sha1(jsonencode({
       routes              = [for key, value in local.methods : "${key}:${value.auth}"]
-      proxy_function      = aws_lambda_function.file_service.invoke_arn
+      proxy_file_function = aws_lambda_function.file_service.invoke_arn
+      proxy_bff_function  = aws_lambda_function.bff.invoke_arn
       authorizer          = aws_api_gateway_authorizer.this.id
       lambda_package_hash = try(filebase64sha256(var.lambda_package_path), "")
       cors_origin         = var.cors_allow_origin
@@ -349,7 +406,8 @@ resource "aws_api_gateway_deployment" "this" {
 
   depends_on = [
     aws_api_gateway_authorizer.this,
-    aws_api_gateway_integration.proxy,
+    aws_api_gateway_integration.proxy_file,
+    aws_api_gateway_integration.proxy_bff,
     aws_api_gateway_integration.mock,
     aws_api_gateway_integration_response.mock,
     aws_api_gateway_gateway_response.default_4xx,

@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/query-message.schema.json",
+  "title": "QueryMessage",
+  "description": "Redacted question published by PII hydration on rag-query-prep.fifo. The question and chat context carry placeholders only; the encrypted PII block is opaque and never logged.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "msgId",
+    "userId",
+    "tenant",
+    "entitlements",
+    "mode",
+    "evaluation",
+    "question",
+    "chatContext",
+    "entityIds",
+    "redactionCounts",
+    "piiBlock"
+  ],
+  "properties": {
+    "msgId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Message id and correlation id, reused as the queue dedup id."
+    },
+    "userId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "description": "Caller identifier."
+    },
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Tenant that owns the query."
+    },
+    "entitlements": {
+      "$ref": "entitlements.schema.json",
+      "description": "Entitlements resolved at intake and passed through every hop."
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "retrievalOnly"
+      ],
+      "description": "Normal answers with a model call; retrievalOnly returns cited passages with the budget notice."
+    },
+    "evaluation": {
+      "type": "boolean",
+      "description": "Whether the question comes from the evaluation runner."
+    },
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000,
+      "description": "Question after PII replacement."
+    },
+    "chatContext": {
+      "type": "array",
+      "maxItems": 6,
+      "items": {
+        "$ref": "chat-turn.schema.json"
+      },
+      "description": "Chat turns after PII replacement."
+    },
+    "entityIds": {
+      "type": "array",
+      "maxItems": 128,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "description": "Resolved entity ids for entries known to the corpus registry."
+    },
+    "redactionCounts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "Replaced mentions per PII type; counts only, never values."
+    },
+    "piiBlock": {
+      "type": "string",
+      "maxLength": 65536,
+      "description": "Encrypted PII block for temporary keys. Opaque to every hop; never read, logged, or put in a prompt."
+    },
+    "fileIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64
+      },
+      "description": "Selected files passed through; absent or empty means every entitled file."
+    }
+  },
+  "examples": [
+    {
+      "msgId": "0192f3a4-5b6c-7d8e-9f00-112233445566",
+      "userId": "u-1042",
+      "tenant": "acme",
+      "entitlements": {
+        "roles": [
+          "user"
+        ],
+        "scopes": [
+          "chat"
+        ],
+        "groups": [
+          "/acme/geneva"
+        ],
+        "classes": [
+          "general",
+          "regulated",
+          "client"
+        ]
+      },
+      "mode": "normal",
+      "evaluation": false,
+      "question": "When is the supplier not liable for <Person_17>?",
+      "chatContext": [
+        {
+          "role": "user",
+          "text": "I am reviewing the supplier agreement."
+        }
+      ],
+      "entityIds": [
+        "7f3c2a9b1d4e5f60718293a4b5c6d7e8"
+      ],
+      "redactionCounts": {
+        "Person": 1
+      },
+      "piiBlock": "<opaque ciphertext>",
+      "fileIds": [
+        "0192f3a4-5b6c-7d8e-9f00-112233445566"
+      ]
+    }
+  ]
+}

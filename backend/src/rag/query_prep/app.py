@@ -1,0 +1,50 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from rag.commons.auth import AuthService, Claims
+from rag.commons.aws import AwsSessionFactory
+from rag.commons.errors import ErrorCode, PermanentError
+from rag.commons.settings import Settings
+from rag.query_prep.business.risk_rules import Classifier, heuristic_classifier
+from rag.query_prep.business.service import QueryPreparationService
+from rag.query_prep.repositories.audit import QueryPrepAuditRepository
+from rag.query_prep.repositories.queue import RetrieveQueueRepository
+from rag.query_prep.uow import QueryPrepUnitOfWork
+
+
+@dataclass(frozen=True, slots=True)
+class Application:
+    worker: QueryPreparationService
+
+
+def build_application(
+    settings: Settings,
+    *,
+    classifier: Classifier | None = None,
+) -> Application:
+    if not settings.query_prep_audience or not settings.retrieve_audience:
+        raise PermanentError(ErrorCode.CONFIGURATION, "the token audiences are not configured")
+
+    session = AwsSessionFactory(settings)
+    auth = AuthService(settings)
+    audit = QueryPrepAuditRepository(session, settings.audit_bucket)
+    queue = RetrieveQueueRepository(session, settings.retrieve_queue_url)
+
+    async def verify_token(token: str) -> Claims:
+        return await auth.verify_async(token, audience=settings.query_prep_audience)
+
+    async def exchange_token(token: str) -> str:
+        return await auth.exchange_token(token, audience=settings.retrieve_audience)
+
+    def unit_of_work() -> QueryPrepUnitOfWork:
+        return QueryPrepUnitOfWork(audit, queue)
+
+    worker = QueryPreparationService(
+        unit_of_work,
+        verify_token,
+        exchange_token,
+        classifier=classifier or heuristic_classifier,
+        threshold=settings.query_prep_tier_threshold,
+    )
+    return Application(worker=worker)

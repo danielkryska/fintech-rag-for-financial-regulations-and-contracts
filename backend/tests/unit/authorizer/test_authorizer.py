@@ -417,6 +417,20 @@ def test_retry_route_is_allowed() -> None:
     assert from_arn.allowed is True
 
 
+def test_chat_routes_are_allowed() -> None:
+    service, _, _ = _authorizer()
+    routes = (
+        ("POST", "/questions"),
+        ("POST", "/feedback"),
+        ("GET", "/chunks/{chunkId}"),
+    )
+
+    for method, resource in routes:
+        decision = service.authorize(_event(_token(), method=method, resource=resource))
+        assert decision.allowed is True, f"{method} {resource}"
+        assert decision.caller is not None
+
+
 def test_lowercase_authorization_header_is_accepted() -> None:
     service, _, _ = _authorizer()
 

@@ -252,6 +252,38 @@ OpenSearch request signing
 SECURITY.md records fine-grained access control with IAM role mapping on the managed domain
 The local profile runs the OpenSearch container with the security plugin disabled (A16) and the clients send unsigned HTTP; the target clients add SigV4 signing at the first AWS deployment
 ADR-0023 local profile; the deferred item is recorded in `docs/v1-scope.md`
+Edge token usage accounting
+Level 2 v9 gave the token counter to the edge; Level 2 v10 moves it to the answer worker
+The answer worker commits usage idempotently by msgId; the edge only checks the quota bucket and never writes usage
+One owner for accounting; the chunk assigns the final usage commit to the answer worker, and the edge check is read-only
+Edge quota-store outage
+ADR-0012 fails closed to retrieval-only when the quota service is unavailable
+The edge streams the already-generated, quota-reserved answer and writes an audit entry; the second check is check-only and never a hard failure
+The answer was generated and its quota reserved at intake; refusing it would waste the call and break the never-a-hard-failure rule
+Budget-exhausted notice on the stream
+The drawings leave the notice representation open
+A `status` StreamEvent with code `budget_exhausted` accompanies the retrieval-only answer; no new event type is added
+The stream event contract has one status code field, and the notice must not look like an error
+Document classes (docClass)
+The `Entitlements.classes` field is described as the document classes the caller may retrieve
+v1 grants the all-class view (general, regulated, client) to every authenticated caller; the per-caller class restriction is the ADR-0022 stage-2 risk-tier work and arrives in C6 from the directory
+The v1 directory has no per-caller class attribute and the happy path uses one tenant; recording the all-class view keeps the contract honest without a fail-open implication
+Answer stream audit keys
+ADR-0016 and the Level 3 edge drawing use one key template for every audit writer
+The edge writes deterministic kind-based keys `audit/<tenant>/<yyyy>/<mm>/<dd>/<msgId>/stream/{open,close,cancel,quota_budget_exhausted,quota_unavailable}.json` with `If-None-Match: *`
+Same one-shot append-only semantics as ADR-0016; the deterministic per-kind key stops a retried stream event from duplicating the record while each kind stays distinct
+BFF intake, rejection and feedback audit keys
+ADR-0016 records one key template for every audit writer: `audit/{tenant}/{yyyy}/{mm}/{dd}/{msgId or docId}/{stage}/{seq}.json`
+The BFF writes intake, rejection and feedback entries through the shared audit repository at the deterministic keys `audit/<tenant>/intake/<timestamp>-<msgId|none>.json`, `audit/<tenant>/feedback/<timestamp>-<msgId>.json` (a rejection has no msg id)
+Same one-shot append-only, counts-only semantics as ADR-0016; the timestamped key keeps successive actions distinct where no message id exists yet
+Pre-parse rejection audit
+The Level 2 drawing says the BFF writes the intake audit also for rejected requests
+Business-path rejections are audited; a malformed proxy event or a missing bearer that fails before identity resolution is returned without an audit entry
+Those paths have no reliable tenant or actor, and writing an unattributed record adds no provenance; the business-path rejections carry the reason code and actor
+Edge keepalive cadence
+The drawings say a keepalive every 10 s while `XREAD` blocks
+The edge emits a keepalive after each `XREAD BLOCK 15000` returns, so the cadence is up to about 15 s
+One blocking read loop; the ALB idle timeout is above 30 s, so there is no functional impact
 
 ## Open alignment (A1)
 
@@ -263,7 +295,7 @@ One revision is still open, owned by the C6 chunk. Until it lands, ADR-0001 and 
 system-context and answer-worker drawings keep the invented model names.
 
 A1
-ADR-0001, step3_lvl2_v9, lvl1_v5, answer worker level 3 (C6)
+ADR-0001, step3_lvl2_v10, lvl1_v5, answer worker level 3 (C6)
 Invented models (Atlas-70B, Atlas-8B, Meridian-72B) with invented scores and prices
 Replace with one OpenAI-standard chat-completions client against the approved DeepSeek endpoint
 (LLM_BASE_URL, LLM_API_KEY, LLM_MODEL); the judge is a different model family. Turn the benchmark

@@ -50,7 +50,7 @@ S3, DynamoDB, SQS, logs, OpenSearch, Secrets Manager
 Rotation on; multi-Region in prod (ADR-0021)
 alias/rag-pii-map-<env>
 rag-pii-map table and the PII block in messages
-Dedicated, tightly scoped: only the PII redaction, PII hydration and answer roles may use it
+Dedicated, tightly scoped: only the PII redaction, PII hydration and context-builder roles may use it (ADR-0025)
 alias/rag-models-<env> (asymmetric, SIGN_VERIFY, RSA 2048)
 Signs active.json in the model store
 Fallback if the emulator lacks KMS Sign: SHA-256 check only, recorded in docs/v1-scope.md

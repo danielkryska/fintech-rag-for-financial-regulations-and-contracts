@@ -28,7 +28,7 @@ DEFAULT_RESULT_CACHE_SECONDS = 60.0
 
 #: Routes the authorizer may allow. ``/health`` stays open and is not here, and
 #: CORS preflight (OPTIONS) is answered by API Gateway itself.
-DOCUMENT_ROUTES: frozenset[tuple[str, str]] = frozenset(
+ALLOWED_ROUTES: frozenset[tuple[str, str]] = frozenset(
     {
         ("POST", "/documents"),
         ("GET", "/documents"),
@@ -36,6 +36,9 @@ DOCUMENT_ROUTES: frozenset[tuple[str, str]] = frozenset(
         ("PATCH", "/documents/{docId}"),
         ("DELETE", "/documents/{docId}"),
         ("POST", "/documents/{docId}/retry"),
+        ("POST", "/questions"),
+        ("POST", "/feedback"),
+        ("GET", "/chunks/{chunkId}"),
     }
 )
 
@@ -44,7 +47,7 @@ DOCUMENT_ROUTES: frozenset[tuple[str, str]] = frozenset(
 class AuthorizerConfig:
     audience: str = DEFAULT_AUDIENCE
     azp_allowlist: frozenset[str] = DEFAULT_AZP_ALLOWLIST
-    allowed_routes: frozenset[tuple[str, str]] = DOCUMENT_ROUTES
+    allowed_routes: frozenset[tuple[str, str]] = ALLOWED_ROUTES
     cache_ttl_seconds: float = DEFAULT_RESULT_CACHE_SECONDS
 
 

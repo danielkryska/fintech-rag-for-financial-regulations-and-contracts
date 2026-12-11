@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rag.local/contracts/search-filters.schema.json",
+  "title": "SearchFilters",
+  "description": "Mandatory filters applied identically to the BM25 and dense queries. An empty ACL group list is invalid; the worker fails closed before searching.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "tenant",
+    "aclGroups"
+  ],
+  "properties": {
+    "tenant": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$",
+      "description": "Tenant that owns the searchable chunks."
+    },
+    "aclGroups": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "pattern": "^/[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+      },
+      "description": "ACL groups the caller may retrieve; never empty."
+    },
+    "docClass": {
+      "description": "Restrict retrieval to one document class; null retrieves every class the caller may see.",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "general",
+            "regulated",
+            "client"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "docIds": {
+      "description": "Restrict retrieval to the files the user selected; null or empty means every entitled file.",
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "tenant": "acme",
+      "aclGroups": [
+        "/acme/geneva"
+      ],
+      "docClass": "general",
+      "docIds": [
+        "0192f3a4-5b6c-7d8e-9f00-112233445566"
+      ]
+    }
+  ]
+}

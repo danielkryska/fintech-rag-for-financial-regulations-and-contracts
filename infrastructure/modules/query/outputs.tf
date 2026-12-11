@@ -127,3 +127,98 @@ output "authorizer_log_group_name" {
   description = "Authorizer CloudWatch log group."
   value       = aws_cloudwatch_log_group.authorizer.name
 }
+
+output "questions_table_name" {
+  description = "Question-record table name."
+  value       = aws_dynamodb_table.questions.name
+}
+
+output "questions_table_arn" {
+  description = "Question-record table ARN."
+  value       = aws_dynamodb_table.questions.arn
+}
+
+output "quota_table_name" {
+  description = "Quota table name."
+  value       = aws_dynamodb_table.quota.name
+}
+
+output "quota_table_arn" {
+  description = "Quota table ARN."
+  value       = aws_dynamodb_table.quota.arn
+}
+
+output "feedback_table_name" {
+  description = "Feedback table name."
+  value       = aws_dynamodb_table.feedback.name
+}
+
+output "feedback_table_arn" {
+  description = "Feedback table ARN."
+  value       = aws_dynamodb_table.feedback.arn
+}
+
+output "bff_function_name" {
+  description = "Query BFF Lambda function name."
+  value       = aws_lambda_function.bff.function_name
+}
+
+output "bff_function_arn" {
+  description = "Query BFF Lambda function ARN."
+  value       = aws_lambda_function.bff.arn
+}
+
+output "bff_log_group_name" {
+  description = "Query BFF CloudWatch log group."
+  value       = aws_cloudwatch_log_group.bff.name
+}
+
+output "pii_hydration_function_name" {
+  description = "PII hydration Lambda function name."
+  value       = aws_lambda_function.pii_hydration.function_name
+}
+
+output "pii_hydration_function_arn" {
+  description = "PII hydration Lambda function ARN."
+  value       = aws_lambda_function.pii_hydration.arn
+}
+
+output "query_prep_function_name" {
+  description = "Query preparation Lambda function name."
+  value       = aws_lambda_function.query_prep.function_name
+}
+
+output "query_prep_function_arn" {
+  description = "Query preparation Lambda function ARN."
+  value       = aws_lambda_function.query_prep.arn
+}
+
+output "retrieve_function_name" {
+  description = "Retrieval Lambda function name."
+  value       = aws_lambda_function.retrieve.function_name
+}
+
+output "retrieve_function_arn" {
+  description = "Retrieval Lambda function ARN."
+  value       = aws_lambda_function.retrieve.arn
+}
+
+output "context_builder_function_name" {
+  description = "Context builder Lambda function name."
+  value       = aws_lambda_function.context_builder.function_name
+}
+
+output "context_builder_function_arn" {
+  description = "Context builder Lambda function ARN."
+  value       = aws_lambda_function.context_builder.arn
+}
+
+output "retrieve_role_arn" {
+  description = "Retrieval worker role ARN for the OpenSearch access policy."
+  value       = aws_iam_role.retrieve.arn
+}
+
+output "retrieve_security_group_id" {
+  description = "Retrieval worker security group id for the OpenSearch egress and ingress."
+  value       = aws_security_group.retrieve.id
+}

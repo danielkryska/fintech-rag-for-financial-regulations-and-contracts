@@ -35,6 +35,11 @@ TS_PATH = REPO_ROOT / "ui" / "src" / "api" / "types.ts"
 
 CONTRACT_SCHEMA_KEYS = frozenset(
     {
+        "answer-prompt",
+        "answer-requested",
+        "chat-turn",
+        "chunk-passage",
+        "context-requested",
         "document-archive-request",
         "document-create-request",
         "document-create-response",
@@ -44,15 +49,30 @@ CONTRACT_SCHEMA_KEYS = frozenset(
         "document-status",
         "document-update-request",
         "embed-job",
+        "entitlements",
+        "feedback",
         "file-processed-event",
         "file-status",
+        "guard-result",
         "index-write-job",
         "manifest",
+        "prepared-query-message",
         "processing-job",
         "processing-step",
+        "prompt-passage",
+        "provisional-tier",
+        "query-message",
+        "question-accepted",
+        "question-request",
+        "ranked-passage",
         "retry-request",
         "retry-response",
+        "search-filters",
+        "search-info",
         "step-done",
+        "stream-event",
+        "stream-outcome",
+        "stream-usage",
     }
 )
 
@@ -111,7 +131,7 @@ def _optional_non_null(key: str) -> list[str]:
     return [
         name
         for name, prop in schema["properties"].items()
-        if name not in required and not _allows_null(prop)
+        if name not in required and not _allows_null(prop) and "default" not in prop
     ]
 
 
