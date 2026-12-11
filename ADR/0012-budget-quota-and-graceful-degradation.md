@@ -7,6 +7,8 @@
 - **Scope:** Cross-cutting
 - **Related:** ADR-0001, ADR-0015, NFR-02, NFR-07
 
+> Revised 2026-12 (v1 plan, cross-reference fix required by item A1): the exemplar names the configured standard-tier model from ADR-0001 instead of the removed invented model; no decision here changes.
+
 ## Context
 
 Model calls are the dominant cost, and demand can spike. The system must throttle fairly, account for every token, and — when the budget is exhausted — keep serving answers instead of failing. The decision is **how budgets and quotas are enforced and what degradation looks like**.
@@ -58,7 +60,7 @@ We will adopt **Option A — quota service with retrieval-only degradation**: to
 
 ### Exemplar flow (synthetic data)
 
-A tenant's monthly token budget is 90% consumed. A Zürich adviser submits a question: the BFF check passes (bucket not empty), the answer worker calls Atlas-70B, the edge service checks again before streaming — bucket empty mid-answer? No: the check happens before the first token, and the answer is already committed. The next question finds the bucket exhausted: the path switches to retrieval-only, the answer shows the top passages with the note "budget exhausted — showing retrieved sources only", and the audit store records `quota.degraded{tenant, user, tokens-saved}`.
+A tenant's monthly token budget is 90% consumed. A Zürich adviser submits a question: the BFF check passes (bucket not empty), the answer worker calls the configured standard-tier model (ADR-0001), the edge service checks again before streaming — bucket empty mid-answer? No: the check happens before the first token, and the answer is already committed. The next question finds the bucket exhausted: the path switches to retrieval-only, the answer shows the top passages with the note "budget exhausted — showing retrieved sources only", and the audit store records `quota.degraded{tenant, user, tokens-saved}`.
 
 ## Diagram
 
