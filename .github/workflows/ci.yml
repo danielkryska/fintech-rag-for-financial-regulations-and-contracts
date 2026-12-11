@@ -27,6 +27,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
       - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd
       - uses: terraform-linters/setup-tflint@90f302c255ef959cbfb4bd10581afecdb7ece3e6
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
       - name: terraform fmt
         run: terraform fmt -check -recursive network infrastructure
       - name: terraform validate
@@ -36,9 +38,29 @@ jobs:
             terraform -chdir="$d" init -backend=false -input=false
             terraform -chdir="$d" validate
           done
+      - name: Cache TFLint plugins
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/.tflint.d/plugins
+          key: tflint-plugins-${{ runner.os }}-${{ hashFiles('infrastructure/.tflint.hcl') }}
+          restore-keys: |
+            tflint-plugins-${{ runner.os }}-
       - name: tflint init
-        run: tflint --init --config "$GITHUB_WORKSPACE/infrastructure/.tflint.hcl"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for attempt in 1 2 3; do
+            if tflint --init --config "$GITHUB_WORKSPACE/infrastructure/.tflint.hcl"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              exit 1
+            fi
+            sleep $((attempt * 10))
+          done
       - name: tflint
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: tflint --recursive --config "$GITHUB_WORKSPACE/infrastructure/.tflint.hcl"
 
   backend:
