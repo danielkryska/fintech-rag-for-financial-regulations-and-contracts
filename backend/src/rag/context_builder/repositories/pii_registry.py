@@ -16,7 +16,7 @@ import re
 from collections.abc import Sequence
 
 from rag.commons.aws import AwsSessionFactory
-from rag.commons.errors import AppError
+from rag.commons.errors import AppError, PermanentError
 from rag.pii_hydration.repositories.pii_block import PiiBlockRepository
 from rag.pii_worker.repositories.registry_store import DynamoEntityRegistryRepository
 
@@ -78,7 +78,11 @@ class PiiRegistryRepository:
         entity_id = await self._registry.get_entity_id_for_placeholder(tenant, placeholder)
         if entity_id is None:
             return None
-        return await self._registry.get_plaintext(tenant, entity_id)
+        try:
+            return await self._registry.get_plaintext(tenant, entity_id)
+        except PermanentError as exc:  # a key/decryption failure leaves the placeholder
+            logger.warning("pii registry value decryption failed code=%s", exc.code)
+            return None
 
 
 def _code(exc: BaseException) -> str:

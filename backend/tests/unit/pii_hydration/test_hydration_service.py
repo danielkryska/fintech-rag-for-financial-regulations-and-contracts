@@ -85,7 +85,7 @@ def test_unknown_name_gets_a_temporary_placeholder_and_encrypted_value() -> None
     assert state.pii_block.calls == [(TENANT, {"<Person_t1>": "Jan Kowalski"})]
 
 
-def test_ambiguous_corpus_match_is_not_guessed() -> None:
+def test_ambiguous_corpus_match_keeps_all_candidate_ids_without_guessing() -> None:
     job = make_query_message()
     mention = Mention(
         start=job.question.index("Jan Kowalski"),
@@ -111,7 +111,9 @@ def test_ambiguous_corpus_match_is_not_guessed() -> None:
 
     output = state.queue.messages[0].body
     assert "<Person_t1>" in output.question
-    assert output.entityIds == []
+    assert "<Person_1>" not in output.question
+    assert "<Person_2>" not in output.question
+    assert output.entityIds == ["e-1", "e-2"]
     assert state.pii_block.calls == [(TENANT, {"<Person_t1>": "Jan Kowalski"})]
 
 

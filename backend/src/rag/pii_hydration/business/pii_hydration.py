@@ -22,7 +22,12 @@ from rag.pii_hydration.business.limits import validate_limits
 from rag.pii_hydration.repositories.pii_block import PiiBlockRepository
 from rag.pii_hydration.repositories.queue import QUERY_PREP_QUEUE
 from rag.pii_hydration.uow import PiiHydrationUnitOfWork
-from rag.pii_worker.business.entity_matching import MatchDecision, mention_keys, narrow
+from rag.pii_worker.business.entity_matching import (
+    MatchDecision,
+    ambiguous_candidates,
+    mention_keys,
+    narrow,
+)
 from rag.pii_worker.business.models import EntityType, Mention
 from rag.pii_worker.business.placeholders import render_placeholder, replace_mentions
 from rag.pii_worker.business.rule_detectors import detect_rules
@@ -146,11 +151,15 @@ class PiiHydrationService:
             replacements: list[tuple[int, int, str]] = []
             for mention in group:
                 keys = mention_keys(mention)
-                decision, candidate = narrow(keys, candidates)
-                if decision is MatchDecision.MATCHED and candidate is not None:
-                    placeholder = render_placeholder(candidate.placeholder)
-                    entity_ids.add(candidate.entity_id)
+                decision, matched = narrow(keys, candidates)
+                if decision is MatchDecision.MATCHED and matched is not None:
+                    placeholder = render_placeholder(matched.placeholder)
+                    entity_ids.add(matched.entity_id)
                 else:
+                    if decision is MatchDecision.AMBIGUOUS:
+                        entity_ids.update(
+                            entity.entity_id for entity in ambiguous_candidates(keys, candidates)
+                        )
                     placeholder = _temporary_placeholder(
                         mention,
                         keys,

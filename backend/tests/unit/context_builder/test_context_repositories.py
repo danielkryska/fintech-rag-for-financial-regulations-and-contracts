@@ -277,9 +277,16 @@ class FakeBlock:
 
 
 class FakeRegistry:
-    def __init__(self, entities: dict[str, str], values: dict[str, str]) -> None:
+    def __init__(
+        self,
+        entities: dict[str, str],
+        values: dict[str, str],
+        *,
+        plaintext_errors: dict[str, Exception] | None = None,
+    ) -> None:
         self.entities = entities
         self.values = values
+        self.plaintext_errors = dict(plaintext_errors or {})
         self.placeholder_calls: list[str] = []
         self.plaintext_calls: list[str] = []
 
@@ -289,6 +296,9 @@ class FakeRegistry:
 
     async def get_plaintext(self, tenant: str, entity_id: str) -> str | None:
         self.plaintext_calls.append(entity_id)
+        error = self.plaintext_errors.get(entity_id)
+        if error is not None:
+            raise error
         return self.values.get(entity_id)
 
 
@@ -374,6 +384,37 @@ def test_a_decryption_failure_degrades_to_the_corpus_only() -> None:
     )
 
     assert values == {"<Person_17>": "Anna"}
+
+
+def test_a_registry_value_decryption_failure_degrades_to_a_placeholder() -> None:
+    registry = FakeRegistry(
+        {"Person_17": "e-17"},
+        {"e-17": "Anna"},
+        plaintext_errors={
+            "e-17": PermanentError(ErrorCode.VALIDATION_FAILED, "the PII key cannot be used")
+        },
+    )
+    repository = _pii(FakeBlock({}), registry)
+
+    values = asyncio.run(
+        repository.resolve("acme", ["<Person_17>"], "", corpus_keys=["<Person_17>"])
+    )
+
+    assert values == {}
+
+
+def test_a_registry_store_outage_stays_transient() -> None:
+    registry = FakeRegistry(
+        {"Person_17": "e-17"},
+        {"e-17": "Anna"},
+        plaintext_errors={
+            "e-17": TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "the registry is unavailable")
+        },
+    )
+    repository = _pii(FakeBlock({}), registry)
+
+    with pytest.raises(TransientError):
+        asyncio.run(repository.resolve("acme", ["<Person_17>"], "", corpus_keys=["<Person_17>"]))
 
 
 def test_a_non_contract_placeholder_is_not_looked_up() -> None:
