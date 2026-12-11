@@ -1,0 +1,133 @@
+"""One query rewrite through the same OpenAI-standard chat-completions protocol.
+
+The reranker calls this once when the rerank scores stay below the thresholds.
+It returns only the rewritten question; a provider failure is reported as an
+error so the service can stop at the insufficient-context fallback.
+"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import Any
+
+import httpx
+
+from rag.commons.errors import ErrorCode, PermanentError, TransientError
+from rag.commons.settings import Settings
+
+_HTTP_BAD_REQUEST = 400
+_HTTP_TOO_MANY_REQUESTS = 429
+_HTTP_SERVER_ERROR = 500
+_MAX_REWRITE_CHARS = 2_000
+_SYSTEM = (
+    "Rewrite the user's question into a short search query for a regulatory corpus. "
+    "Keep every typed placeholder exactly as written. Return only the rewritten question."
+)
+
+
+class QueryRewriter(ABC):
+    @abstractmethod
+    async def rewrite(self, question: str) -> str: ...
+
+
+class OpenAiQueryRewriter(QueryRewriter):
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str | None,
+        model: str,
+        timeout_seconds: float,
+        http_client: httpx.AsyncClient | None = None,
+    ) -> None:
+        self._base_url = base_url.rstrip("/")
+        self._api_key = api_key
+        self._model = model
+        self._timeout_seconds = timeout_seconds
+        self._http_client = http_client
+
+    async def rewrite(self, question: str) -> str:
+        if not self._base_url:
+            raise PermanentError(ErrorCode.CONFIGURATION, "the LLM base URL is not configured")
+        headers = {"Content-Type": "application/json"}
+        if self._api_key:
+            headers["Authorization"] = f"Bearer {self._api_key}"
+        body = {
+            "model": self._model,
+            "messages": [
+                {"role": "system", "content": _SYSTEM},
+                {"role": "user", "content": question},
+            ],
+            "temperature": 0,
+            "stream": False,
+        }
+        try:
+            if self._http_client is not None:
+                response = await self._http_client.post(
+                    f"{self._base_url}/chat/completions",
+                    json=body,
+                    headers=headers,
+                )
+            else:
+                async with httpx.AsyncClient(timeout=self._timeout_seconds) as client:
+                    response = await client.post(
+                        f"{self._base_url}/chat/completions",
+                        json=body,
+                        headers=headers,
+                    )
+        except httpx.HTTPError as exc:
+            raise _rewrite_unavailable(exc) from exc
+        if response.status_code == _HTTP_TOO_MANY_REQUESTS or (
+            response.status_code >= _HTTP_SERVER_ERROR
+        ):
+            raise _rewrite_unavailable()
+        if response.status_code >= _HTTP_BAD_REQUEST:
+            raise PermanentError(ErrorCode.CONFIGURATION, "the rewrite request was rejected")
+        text = _content(response)
+        return text.strip()[:_MAX_REWRITE_CHARS]
+
+
+def build_query_rewriter(
+    settings: Settings,
+    *,
+    http_client: httpx.AsyncClient | None = None,
+) -> QueryRewriter | None:
+    if settings.rerank_provider == "none" or settings.llm_mode != "openai":
+        return None
+    if not settings.llm_base_url:
+        return None
+    api_key = settings.llm_api_key.get_secret_value() if settings.llm_api_key is not None else None
+    return OpenAiQueryRewriter(
+        base_url=settings.llm_base_url,
+        api_key=api_key,
+        model=settings.llm_model,
+        timeout_seconds=settings.llm_timeout_seconds,
+        http_client=http_client,
+    )
+
+
+def _content(response: httpx.Response) -> str:
+    try:
+        payload: Any = response.json()
+    except ValueError as exc:
+        raise _rewrite_unavailable(exc) from exc
+    choices = payload.get("choices") if isinstance(payload, dict) else None
+    if not isinstance(choices, list) or not choices:
+        raise _rewrite_unavailable()
+    first = choices[0]
+    message = first.get("message") if isinstance(first, dict) else None
+    content = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(content, str):
+        raise _rewrite_unavailable()
+    return content
+
+
+def _rewrite_unavailable(cause: BaseException | None = None) -> TransientError:
+    return TransientError(
+        ErrorCode.DEPENDENCY_UNAVAILABLE,
+        "the query rewriter is unavailable",
+        cause=cause,
+    )
+
+
+__all__ = ["OpenAiQueryRewriter", "QueryRewriter", "build_query_rewriter"]

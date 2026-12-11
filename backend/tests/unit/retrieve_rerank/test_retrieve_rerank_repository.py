@@ -1,0 +1,170 @@
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import httpx
+import pytest
+
+from rag.commons.errors import ErrorCode, PermanentError, TransientError
+from rag.commons.settings import Settings
+from rag.retrieve_rerank.repositories.llm import (
+    OpenAiQueryRewriter,
+    build_query_rewriter,
+)
+from rag.retrieve_rerank.repositories.rerank import (
+    BedrockRerankRepository,
+    TeiRerankRepository,
+    build_rerank_repository,
+)
+
+
+class FakeHttpClient:
+    def __init__(self, response: httpx.Response) -> None:
+        self.response = response
+        self.calls: list[tuple[str, dict[str, Any], dict[str, str] | None]] = []
+
+    async def post(
+        self,
+        url: str,
+        *,
+        json: dict[str, Any],
+        headers: dict[str, str] | None = None,
+    ) -> httpx.Response:
+        self.calls.append((url, json, headers))
+        return self.response
+
+
+def _settings(**overrides: object) -> Settings:
+    values: dict[str, object] = {
+        "rerank_provider": "tei",
+        "rerank_url": "http://tei:8080",
+        "rerank_model": "BAAI/bge-reranker-v2-m3",
+        "rerank_timeout_ms": 2_000,
+        "aws_region": "eu-central-1",
+    }
+    values.update(overrides)
+    return Settings(**values)  # type: ignore[arg-type]
+
+
+def _tei(client: FakeHttpClient) -> TeiRerankRepository:
+    return TeiRerankRepository(
+        "http://tei:8080",
+        model="BAAI/bge-reranker-v2-m3",
+        timeout_seconds=2.0,
+        http_client=client,  # type: ignore[arg-type]
+    )
+
+
+def test_tei_sends_the_query_and_texts_and_aligns_the_scores() -> None:
+    client = FakeHttpClient(
+        httpx.Response(
+            200,
+            json=[{"index": 1, "score": 0.2}, {"index": 0, "score": 0.9}],
+        )
+    )
+
+    scores = asyncio.run(_tei(client).score("question", ["first", "second"]))
+
+    assert scores == [0.9, 0.2]
+    url, body, _ = client.calls[0]
+    assert url == "http://tei:8080/rerank"
+    assert body == {
+        "query": "question",
+        "texts": ["first", "second"],
+        "model": "BAAI/bge-reranker-v2-m3",
+        "truncate": True,
+    }
+
+
+def test_tei_accepts_a_results_wrapper() -> None:
+    client = FakeHttpClient(httpx.Response(200, json={"results": [{"index": 0, "score": 0.4}]}))
+
+    assert asyncio.run(_tei(client).score("q", ["only"])) == [0.4]
+
+
+def test_tei_server_error_is_transient() -> None:
+    client = FakeHttpClient(httpx.Response(503))
+
+    with pytest.raises(TransientError):
+        asyncio.run(_tei(client).score("q", ["p"]))
+
+
+def test_tei_client_error_is_permanent() -> None:
+    client = FakeHttpClient(httpx.Response(400))
+
+    with pytest.raises(PermanentError) as raised:
+        asyncio.run(_tei(client).score("q", ["p"]))
+
+    assert raised.value.code is ErrorCode.CONFIGURATION
+
+
+def test_tei_malformed_response_is_transient() -> None:
+    client = FakeHttpClient(httpx.Response(200, json={"unexpected": True}))
+
+    with pytest.raises(TransientError):
+        asyncio.run(_tei(client).score("q", ["p"]))
+
+
+def test_build_rerank_repository_selects_the_profile_adapter() -> None:
+    assert build_rerank_repository(_settings(rerank_provider="none")) is None
+    assert isinstance(build_rerank_repository(_settings()), TeiRerankRepository)
+    bedrock = build_rerank_repository(_settings(rerank_provider="bedrock"))
+    assert isinstance(bedrock, BedrockRerankRepository)
+
+
+def test_build_rerank_repository_requires_a_tei_url() -> None:
+    with pytest.raises(PermanentError) as raised:
+        build_rerank_repository(_settings(rerank_url=""))
+
+    assert raised.value.code is ErrorCode.CONFIGURATION
+
+
+def _rewriter(client: FakeHttpClient) -> OpenAiQueryRewriter:
+    return OpenAiQueryRewriter(
+        base_url="http://llm:11434/v1",
+        api_key=None,
+        model="model",
+        timeout_seconds=5.0,
+        http_client=client,  # type: ignore[arg-type]
+    )
+
+
+def test_the_rewriter_posts_a_non_streaming_chat_completion() -> None:
+    client = FakeHttpClient(
+        httpx.Response(200, json={"choices": [{"message": {"content": "rewritten"}}]})
+    )
+
+    rewritten = asyncio.run(_rewriter(client).rewrite("show me the deadline"))
+
+    assert rewritten == "rewritten"
+    url, body, headers = client.calls[0]
+    assert url == "http://llm:11434/v1/chat/completions"
+    assert body["stream"] is False
+    assert body["model"] == "model"
+    assert headers == {"Content-Type": "application/json"}
+
+
+def test_the_rewriter_server_error_is_transient() -> None:
+    client = FakeHttpClient(httpx.Response(503))
+
+    with pytest.raises(TransientError):
+        asyncio.run(_rewriter(client).rewrite("q"))
+
+
+def test_the_rewriter_malformed_response_is_transient() -> None:
+    client = FakeHttpClient(httpx.Response(200, json={"choices": []}))
+
+    with pytest.raises(TransientError):
+        asyncio.run(_rewriter(client).rewrite("q"))
+
+
+def test_build_query_rewriter_is_off_for_the_test_double() -> None:
+    settings = _settings(llm_mode="test_double", llm_base_url="http://llm/v1")
+
+    assert build_query_rewriter(settings) is None
+    assert build_query_rewriter(_settings(llm_mode="openai", llm_base_url="")) is None
+    assert isinstance(
+        build_query_rewriter(_settings(llm_mode="openai", llm_base_url="http://llm/v1")),
+        OpenAiQueryRewriter,
+    )

@@ -44,6 +44,7 @@ def fuse(
                 entity_ids=hit.entity_ids,
                 score=score + shared * entity_boost,
                 found_by=tuple(sorted(found_by[chunk_id])),
+                text=hit.text,
             )
         )
     fused.sort(key=lambda item: (-item.score, item.chunk_id))
@@ -60,6 +61,7 @@ def dense_only(dense_hits: Sequence[SearchHit]) -> list[FusedHit]:
             entity_ids=hit.entity_ids,
             score=hit.score,
             found_by=("dense",),
+            text=hit.text,
         )
         for hit in ordered
     ]

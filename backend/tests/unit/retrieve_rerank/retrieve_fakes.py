@@ -116,13 +116,14 @@ def raw_message(payload: dict[str, Any], *, bearer: str = "obo-token") -> Incomi
     )
 
 
-def hit(
+def hit(  # noqa: PLR0913 - one fake hit with every search field
     chunk_id: str,
     parent_id: str,
     *,
     doc_class: str = "general",
     entity_ids: tuple[str, ...] = (),
     score: float = 1.0,
+    text: str = "The supplier is not liable for indirect losses.",
 ) -> SearchHit:
     return SearchHit(
         chunk_id=chunk_id,
@@ -130,6 +131,7 @@ def hit(
         doc_class=doc_class,
         entity_ids=entity_ids,
         score=score,
+        text=text,
     )
 
 
@@ -160,6 +162,48 @@ class FakeSearch:
         if self.dense_error is not None:
             raise self.dense_error
         return list(self.dense_hits)
+
+
+class FakeRerank:
+    def __init__(
+        self,
+        scores: list[float] | None = None,
+        *,
+        scores_by_call: list[list[float]] | None = None,
+        error: Exception | None = None,
+    ) -> None:
+        self.scores = scores
+        self.scores_by_call = list(scores_by_call or [])
+        self.error = error
+        self.calls: list[tuple[str, list[str]]] = []
+
+    async def score(self, query: str, passages: list[str]) -> list[float]:
+        self.calls.append((query, list(passages)))
+        if self.error is not None:
+            raise self.error
+        if self.scores_by_call:
+            return list(self.scores_by_call.pop(0))
+        if self.scores is not None:
+            return list(self.scores)
+        return [max(0.0, 0.9 - index * 0.1) for index in range(len(passages))]
+
+
+class FakeRewriter:
+    def __init__(
+        self,
+        rewritten: str = "rewritten query",
+        *,
+        error: Exception | None = None,
+    ) -> None:
+        self.rewritten = rewritten
+        self.error = error
+        self.calls: list[str] = []
+
+    async def rewrite(self, question: str) -> str:
+        self.calls.append(question)
+        if self.error is not None:
+            raise self.error
+        return self.rewritten
 
 
 class FakeEmbedder:
@@ -234,6 +278,8 @@ class Harness:
     queue: FakeQueue
     verify: FakeVerify
     exchange: FakeExchange
+    rerank: FakeRerank | None
+    rewriter: FakeRewriter | None
 
 
 def harness(  # noqa: PLR0913 - one test harness with every collaborator
@@ -244,9 +290,14 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
     queue: FakeQueue | None = None,
     verify: FakeVerify | None = None,
     exchange: FakeExchange | None = None,
+    rerank: FakeRerank | None = None,
+    rewriter: FakeRewriter | None = None,
     top_n: int = 5,
     entity_boost: float = 0.01,
     dense_only: bool = False,
+    rerank_timeout_ms: int = 2_000,
+    min_top_score: float = 0.30,
+    min_margin: float = 0.05,
 ) -> Harness:
     search = search or FakeSearch()
     embedder = embedder or FakeEmbedder()
@@ -267,6 +318,11 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
         top_n=top_n,
         entity_boost=entity_boost,
         dense_only=dense_only,
+        rerank=rerank,  # type: ignore[arg-type]
+        rewrite=rewriter,  # type: ignore[arg-type]
+        rerank_timeout_ms=rerank_timeout_ms,
+        min_top_score=min_top_score,
+        min_margin=min_margin,
     )
     return Harness(
         service=service,
@@ -276,4 +332,6 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
         queue=queue,
         verify=verify,
         exchange=exchange,
+        rerank=rerank,
+        rewriter=rewriter,
     )

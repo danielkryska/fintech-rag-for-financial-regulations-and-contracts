@@ -54,6 +54,7 @@ def _hit_payload(chunk_id: str = "0000000000000001") -> dict[str, Any]:
                         "parentId": "000000000000000a",
                         "docClass": "general",
                         "entityIds": ["e-1"],
+                        "text": "The supplier is not liable for indirect losses.",
                     },
                 }
             ]
@@ -72,6 +73,9 @@ def test_bm25_query_carries_the_mandatory_filters() -> None:
     assert hits[0].entity_ids == ("e-1",)
     assert hits[0].doc_class == "general"
     assert hits[0].score == 3.5
+    assert hits[0].text == "The supplier is not liable for indirect losses."
+    _, body = client.calls[0]
+    assert "text" in body["_source"]
     _, body = client.calls[0]
     filters = body["query"]["bool"]["filter"]
     assert {"term": {"tenant": "acme"}} in filters

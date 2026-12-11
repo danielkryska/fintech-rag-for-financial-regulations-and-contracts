@@ -69,6 +69,25 @@ def test_retrieval_tuning_reads_the_environment() -> None:
     assert settings.opensearch_query_timeout_ms == 750
 
 
+def test_rerank_tuning_reads_the_environment() -> None:
+    settings = Settings.from_env(
+        {
+            "RERANK_PROVIDER": "tei",
+            "RERANK_URL": "http://tei:8080",
+            "RERANK_MODEL": "BAAI/bge-reranker-v2-m3",
+            "RERANK_TIMEOUT_MS": "1500",
+            "MIN_TOP_SCORE": "0.4",
+            "MIN_MARGIN": "0.1",
+        }
+    )
+
+    assert settings.rerank_provider == "tei"
+    assert settings.rerank_url == "http://tei:8080"
+    assert settings.rerank_timeout_ms == 1500
+    assert settings.min_top_score == 0.4
+    assert settings.min_margin == 0.1
+
+
 def test_region_falls_back_to_default_region() -> None:
     settings = Settings.from_env({"AWS_DEFAULT_REGION": "eu-west-1"})
 

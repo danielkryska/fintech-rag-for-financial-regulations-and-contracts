@@ -61,6 +61,10 @@ DEFAULT_LLM_MODEL = "local-test-double"
 DEFAULT_LLM_LOW_MODEL = "llama3.2:3b"
 DEFAULT_MIN_TOP_SCORE = 0.30
 DEFAULT_MIN_MARGIN = 0.05
+DEFAULT_RERANK_PROVIDER: Literal["none", "tei", "bedrock"] = "none"
+DEFAULT_RERANK_MODEL = "BAAI/bge-reranker-v2-m3"
+DEFAULT_RERANK_TIMEOUT_MS = 2000
+MAX_RERANK_TIMEOUT_MS = 30_000
 DEFAULT_LLM_TIMEOUT_SECONDS = 30.0
 MAX_LLM_TIMEOUT_SECONDS = 300.0
 DEFAULT_ANSWER_PROMPT_VERSION = "answer-v1"
@@ -169,6 +173,15 @@ class Settings(BaseModel):
     llm_low_model: str = Field(default=DEFAULT_LLM_LOW_MODEL, min_length=1, max_length=128)
     min_top_score: float = Field(default=DEFAULT_MIN_TOP_SCORE, ge=0.0, le=1.0)
     min_margin: float = Field(default=DEFAULT_MIN_MARGIN, ge=0.0, le=1.0)
+    rerank_provider: Literal["none", "tei", "bedrock"] = DEFAULT_RERANK_PROVIDER
+    rerank_url: str = ""
+    rerank_model: str = Field(default=DEFAULT_RERANK_MODEL, min_length=1, max_length=128)
+    rerank_bedrock_model_arn: str = ""
+    rerank_timeout_ms: int = Field(
+        default=DEFAULT_RERANK_TIMEOUT_MS,
+        ge=1,
+        le=MAX_RERANK_TIMEOUT_MS,
+    )
     llm_timeout_seconds: float = Field(
         default=DEFAULT_LLM_TIMEOUT_SECONDS,
         ge=0.1,
@@ -419,6 +432,11 @@ class Settings(BaseModel):
         put("llm_low_model", "LLM_LOW_MODEL")
         put("min_top_score", "MIN_TOP_SCORE")
         put("min_margin", "MIN_MARGIN")
+        put("rerank_provider", "RERANK_PROVIDER")
+        put("rerank_url", "RERANK_URL")
+        put("rerank_model", "RERANK_MODEL")
+        put("rerank_bedrock_model_arn", "RERANK_BEDROCK_MODEL_ARN")
+        put("rerank_timeout_ms", "RERANK_TIMEOUT_MS")
         put("llm_timeout_seconds", "LLM_TIMEOUT_SECONDS")
         put("llm_cost_in_per_1k", "LLM_COST_IN_PER_1K")
         put("llm_cost_out_per_1k", "LLM_COST_OUT_PER_1K")

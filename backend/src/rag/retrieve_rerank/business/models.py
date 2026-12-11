@@ -10,6 +10,7 @@ class SearchHit:
     doc_class: str
     entity_ids: tuple[str, ...]
     score: float
+    text: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,3 +21,4 @@ class FusedHit:
     entity_ids: tuple[str, ...]
     score: float
     found_by: tuple[str, ...]
+    text: str = ""

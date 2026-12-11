@@ -7,6 +7,8 @@ import pytest
 from retrieve_fakes import (
     MSG_ID,
     FakeEmbedder,
+    FakeRerank,
+    FakeRewriter,
     FakeSearch,
     FakeVerify,
     harness,
@@ -160,6 +162,159 @@ def test_dense_only_failure_is_raised_and_not_degraded() -> None:
         _run(state)
 
     assert state.queue.messages == []
+
+
+def test_the_reranker_reorders_the_candidates_and_reports_applied() -> None:
+    rerank = FakeRerank([0.2, 0.8])
+    state = harness(
+        search=FakeSearch(
+            bm25_hits=[hit(C1, P1, text="first"), hit(C2, P2, text="second")],
+        ),
+        rerank=rerank,
+    )
+
+    _run(state)
+
+    result = _result(state)
+    assert [passage.chunkId for passage in result.passages] == [C2, C1]
+    assert result.search.rerank == "applied"
+    assert result.search.top1 == 0.8
+    assert result.search.margin == pytest.approx(0.6)
+    assert result.search.degraded == []
+    assert rerank.calls[0][0] == make_prepared().standaloneQuestion
+    assert rerank.calls[0][1] == ["first", "second"]
+
+
+def test_a_reranker_timeout_keeps_the_fused_order() -> None:
+    state = harness(
+        search=FakeSearch(bm25_hits=[hit(C1, P1)]),
+        rerank=FakeRerank(error=TimeoutError()),
+    )
+
+    _run(state)
+
+    result = _result(state)
+    assert [passage.chunkId for passage in result.passages] == [C1]
+    assert result.search.rerank == "fallback"
+    assert result.search.degraded == ["RERANK_FALLBACK"]
+
+
+def test_a_reranker_outage_keeps_the_fused_order() -> None:
+    state = harness(
+        search=FakeSearch(bm25_hits=[hit(C1, P1)]),
+        rerank=FakeRerank(
+            error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "down"),
+        ),
+    )
+
+    _run(state)
+
+    result = _result(state)
+    assert result.outcome == "results"
+    assert result.search.rerank == "fallback"
+    assert result.search.degraded == ["RERANK_FALLBACK"]
+
+
+def test_a_rerank_fallback_does_not_gate_on_thresholds() -> None:
+    state = harness(
+        search=FakeSearch(bm25_hits=[hit(C1, P1, score=0.01)]),
+        rerank=FakeRerank(error=TimeoutError()),
+    )
+
+    _run(state)
+
+    assert _result(state).outcome == "results"
+
+
+def test_below_thresholds_rewrites_once_and_searches_again() -> None:
+    rerank = FakeRerank(scores_by_call=[[0.1, 0.05], [0.8, 0.9]])
+    rewriter = FakeRewriter("better query")
+    state = harness(
+        search=FakeSearch(bm25_hits=[hit(C1, P1), hit(C2, P2)]),
+        rerank=rerank,
+        rewriter=rewriter,
+    )
+
+    _run(state)
+
+    result = _result(state)
+    assert result.outcome == "results"
+    assert result.search.rewritten is True
+    assert result.search.rerank == "applied"
+    assert [passage.chunkId for passage in result.passages] == [C2, C1]
+    assert rewriter.calls == ["When is the supplier not liable?"]
+    assert [call["query"] for call in state.search.bm25_calls] == [
+        "supplier liable",
+        "better query",
+    ]
+    assert state.embedder.texts == [
+        ["When is the supplier not liable?"],
+        ["better query"],
+    ]
+    assert len(rerank.calls) == 2
+
+
+def test_below_thresholds_after_one_rewrite_return_insufficient_context() -> None:
+    rerank = FakeRerank(scores_by_call=[[0.1, 0.05], [0.2, 0.1]])
+    rewriter = FakeRewriter("better query")
+    state = harness(
+        search=FakeSearch(bm25_hits=[hit(C1, P1), hit(C2, P2)]),
+        rerank=rerank,
+        rewriter=rewriter,
+    )
+
+    _run(state)
+
+    result = _result(state)
+    assert result.outcome == "insufficientContext"
+    assert result.reasonCode == "LOW_SCORE"
+    assert result.passages is None
+    assert len(rewriter.calls) == 1
+    assert len(state.search.bm25_calls) == 2
+    assert state.audit.entries[0].reason_code == "LOW_SCORE"
+
+
+def test_below_thresholds_without_a_rewriter_return_insufficient_context() -> None:
+    state = harness(
+        search=FakeSearch(bm25_hits=[hit(C1, P1)]),
+        rerank=FakeRerank([0.1]),
+    )
+
+    _run(state)
+
+    assert _result(state).reasonCode == "LOW_SCORE"
+    assert len(state.search.bm25_calls) == 1
+
+
+def test_dense_only_skips_the_reranker() -> None:
+    state = harness(
+        search=FakeSearch(dense_hits=[hit(C1, P1)]),
+        rerank=FakeRerank([0.9]),
+        dense_only=True,
+    )
+
+    _run(state)
+
+    assert state.rerank is not None
+    assert state.rerank.calls == []
+    assert _result(state).search.rerank == "none"
+
+
+def test_the_reranker_scores_the_top_twenty_candidates() -> None:
+    hits = [hit(f"00000000000000{index:02x}", f"00000000000001{index:02x}") for index in range(25)]
+    state = harness(
+        search=FakeSearch(bm25_hits=hits),
+        rerank=FakeRerank([0.9 - index * 0.001 for index in range(20)]),
+        top_n=2,
+        min_top_score=0.0,
+        min_margin=0.0,
+    )
+
+    _run(state)
+
+    assert state.rerank is not None
+    assert len(state.rerank.calls[0][1]) == 20
+    assert state.audit.entries[0].counts["candidates"] == 20
 
 
 def test_a_single_entitled_class_sets_the_class_filter() -> None:

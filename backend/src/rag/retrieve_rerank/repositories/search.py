@@ -21,7 +21,7 @@ _HTTP_BAD_REQUEST = 400
 _HTTP_TOO_MANY_REQUESTS = 429
 _HTTP_SERVER_ERROR = 500
 
-_SOURCE_FIELDS = ("chunkId", "parentId", "docClass", "entityIds")
+_SOURCE_FIELDS = ("chunkId", "parentId", "docClass", "entityIds", "text")
 
 
 class ChunkSearchRepository:
@@ -179,6 +179,7 @@ def _hits(response: httpx.Response) -> list[SearchHit]:
             tuple(str(entity) for entity in raw_entities) if isinstance(raw_entities, list) else ()
         )
         score = raw.get("_score")
+        text = source.get("text")
         hits.append(
             SearchHit(
                 chunk_id=chunk_id,
@@ -186,6 +187,7 @@ def _hits(response: httpx.Response) -> list[SearchHit]:
                 doc_class=doc_class if isinstance(doc_class, str) else "",
                 entity_ids=entity_ids,
                 score=float(score) if isinstance(score, (int, float)) else 0.0,
+                text=text if isinstance(text, str) else "",
             )
         )
     return hits

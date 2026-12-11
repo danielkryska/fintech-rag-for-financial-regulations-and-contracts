@@ -3,8 +3,10 @@
 The service verifies the hop token, passes a denied preparation result straight
 through, fails closed on empty entitlements, embeds the query, runs BM25 and
 dense k-NN in parallel with identical filters, fuses the ranks with the entity
-boost, keeps the best chunk per parent, and cuts at ``RETRIEVE_TOP_N``. There
-is no reranker or rewrite in C5, so ``search.rerank`` is ``none``.
+boost, reranks the top 20, keeps the best chunk per parent, and cuts at
+``RETRIEVE_TOP_N``. A reranker timeout or outage keeps the fused order; a
+threshold miss triggers one query rewrite and then the insufficient-context
+fallback.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from rag.contracts.dtos import (
     PreparedQueryMessage,
     ProvisionalTier,
     RankedPassage,
+    SearchFilters,
     SearchInfo,
 )
 from rag.embedding_worker.repositories.model_adapter import ModelAdapter
@@ -31,7 +34,15 @@ from rag.retrieve_rerank.business.filters import allowed_classes, build_filters
 from rag.retrieve_rerank.business.fusion import dense_only, fuse
 from rag.retrieve_rerank.business.models import FusedHit, SearchHit
 from rag.retrieve_rerank.business.selection import CANDIDATE_LIMIT, select
+from rag.retrieve_rerank.business.thresholds import (
+    RerankState,
+    clears_thresholds,
+    top1_and_margin,
+    with_rerank_scores,
+)
+from rag.retrieve_rerank.repositories.llm import QueryRewriter
 from rag.retrieve_rerank.repositories.queue import CONTEXT_BUILDER_QUEUE
+from rag.retrieve_rerank.repositories.rerank import RerankRepository
 from rag.retrieve_rerank.repositories.search import ChunkSearchRepository
 from rag.retrieve_rerank.uow import RetrieveUnitOfWork
 
@@ -39,10 +50,15 @@ logger = logging.getLogger(__name__)
 
 AUDIT_STAGE = "retrieval"
 INSUFFICIENT_CONTEXT = "NO_PASSAGES"
+LOW_SCORE = "LOW_SCORE"
 DEFAULT_TOP_N = 5
 DEFAULT_ENTITY_BOOST = 0.01
+DEFAULT_RERANK_TIMEOUT_MS = 2_000
+DEFAULT_MIN_TOP_SCORE = 0.30
+DEFAULT_MIN_MARGIN = 0.05
 RETRIEVER_COUNT = 2
-MARGIN_REFERENCE_INDEX = 4
+
+Degradation = Literal["RERANK_FALLBACK", "RERANK_DOWN", "ONE_RETRIEVER"]
 
 VerifyToken = Callable[[str], Awaitable[Claims]]
 ExchangeToken = Callable[[str], Awaitable[str]]
@@ -58,6 +74,16 @@ class _Outcome:
     audit_outcome: AuditOutcome
 
 
+@dataclass(frozen=True, slots=True)
+class _SearchResult:
+    selected: list[FusedHit]
+    candidates: int
+    rerank_state: RerankState
+    degraded: list[Degradation]
+    bm25_hits: int
+    dense_hits: int
+
+
 class RetrievalService:
     def __init__(  # noqa: PLR0913 - one worker's explicit dependencies
         self,
@@ -70,6 +96,11 @@ class RetrievalService:
         top_n: int = DEFAULT_TOP_N,
         entity_boost: float = DEFAULT_ENTITY_BOOST,
         dense_only: bool = False,
+        rerank: RerankRepository | None = None,
+        rewrite: QueryRewriter | None = None,
+        rerank_timeout_ms: int = DEFAULT_RERANK_TIMEOUT_MS,
+        min_top_score: float = DEFAULT_MIN_TOP_SCORE,
+        min_margin: float = DEFAULT_MIN_MARGIN,
     ) -> None:
         self._search = search
         self._embedder = embedder
@@ -79,6 +110,11 @@ class RetrievalService:
         self._top_n = top_n
         self._entity_boost = entity_boost
         self._dense_only = dense_only
+        self._rerank = rerank
+        self._rewrite = rewrite
+        self._rerank_timeout_ms = rerank_timeout_ms
+        self._min_top_score = min_top_score
+        self._min_margin = min_margin
 
     async def handle_message(self, message: IncomingMessage) -> None:
         job = message.parse_body(PreparedQueryMessage)
@@ -148,19 +184,110 @@ class RetrievalService:
             )
 
         filters = build_filters(job)
-        vector = await self._embed(job.embeddingText)
-        if self._dense_only:
+        result = await self._run_once(
+            job,
+            filters,
+            bm25_query=job.bm25Query,
+            embedding_text=job.embeddingText,
+            rerank_query=job.standaloneQuestion,
+            dense_only_mode=self._dense_only,
+        )
+        rewritten = False
+        if self._below_thresholds(result):
+            rewritten_query = await self._rewrite_query(job.standaloneQuestion)
+            if rewritten_query is not None:
+                rewritten = True
+                result = await self._run_once(
+                    job,
+                    filters,
+                    bm25_query=rewritten_query,
+                    embedding_text=rewritten_query,
+                    rerank_query=rewritten_query,
+                    dense_only_mode=False,
+                )
+        counts = {
+            "bm25Hits": result.bm25_hits,
+            "denseHits": result.dense_hits,
+            "candidates": result.candidates,
+            "passages": len(result.selected),
+        }
+        if not result.selected:
+            return _Outcome(
+                result=_context(
+                    job,
+                    outcome="insufficientContext",
+                    provisional_tier=job.provisionalTier,
+                    standalone_question=None,
+                    reason_code=INSUFFICIENT_CONTEXT,
+                ),
+                counts=counts,
+                reason=INSUFFICIENT_CONTEXT,
+                audit_outcome="skipped",
+            )
+        top1, margin = top1_and_margin(result.selected)
+        if result.rerank_state == "applied" and not clears_thresholds(
+            top1,
+            margin,
+            min_top_score=self._min_top_score,
+            min_margin=self._min_margin,
+        ):
+            return _Outcome(
+                result=_context(
+                    job,
+                    outcome="insufficientContext",
+                    provisional_tier=job.provisionalTier,
+                    standalone_question=None,
+                    reason_code=LOW_SCORE,
+                ),
+                counts=counts,
+                reason=LOW_SCORE,
+                audit_outcome="skipped",
+            )
+        result_message = _context(
+            job,
+            outcome="results",
+            provisional_tier=job.provisionalTier,
+            standalone_question=job.standaloneQuestion,
+            passages=_passages(result.selected),
+            search=SearchInfo(
+                filters=filters,
+                rerank=result.rerank_state,
+                rewritten=rewritten,
+                top1=top1,
+                margin=margin,
+                degraded=result.degraded,
+            ),
+        )
+        return _Outcome(
+            result=result_message,
+            counts=counts,
+            reason=None,
+            audit_outcome="ok",
+        )
+
+    async def _run_once(  # noqa: PLR0913 - one search pass's explicit inputs
+        self,
+        job: PreparedQueryMessage,
+        filters: SearchFilters,
+        *,
+        bm25_query: str,
+        embedding_text: str,
+        rerank_query: str,
+        dense_only_mode: bool,
+    ) -> _SearchResult:
+        vector = await self._embed(embedding_text)
+        if dense_only_mode:
             bm25_hits: list[SearchHit] = []
             dense_hits = await self._search.dense(
                 vector=vector,
                 filters=filters,
                 size=CANDIDATE_LIMIT,
             )
-            degraded: list[str] = []
+            degraded: list[Degradation] = []
         else:
             bm25_result, dense_result = await asyncio.gather(
                 self._search.bm25(
-                    query=job.bm25Query,
+                    query=bm25_query,
                     filters=filters,
                     size=CANDIDATE_LIMIT,
                 ),
@@ -176,8 +303,9 @@ class RetrievalService:
         allowed = allowed_classes(job)
         bm25_hits = [hit for hit in bm25_hits if hit.doc_class in allowed]
         dense_hits = [hit for hit in dense_hits if hit.doc_class in allowed]
-        if self._dense_only:
+        if dense_only_mode:
             fused = dense_only(dense_hits)
+            rerank_state: RerankState = "none"
         else:
             fused = fuse(
                 bm25_hits,
@@ -185,45 +313,61 @@ class RetrievalService:
                 query_entity_ids=job.entityIds or [],
                 entity_boost=self._entity_boost,
             )
-        selected = select(fused, top_n=self._top_n)
-        counts = {
-            "bm25Hits": len(bm25_hits),
-            "denseHits": len(dense_hits),
-            "candidates": len(fused),
-            "passages": len(selected),
-        }
-        if not selected:
-            return _Outcome(
-                result=_context(
-                    job,
-                    outcome="insufficientContext",
-                    provisional_tier=job.provisionalTier,
-                    standalone_question=None,
-                    reason_code=INSUFFICIENT_CONTEXT,
-                ),
-                counts=counts,
-                reason=INSUFFICIENT_CONTEXT,
-                audit_outcome="skipped",
+            fused, rerank_state, rerank_degraded = await self._rerank_candidates(
+                rerank_query,
+                fused,
             )
-        degraded_flags: list[Literal["RERANK_FALLBACK", "RERANK_DOWN", "ONE_RETRIEVER"]] = (
-            ["ONE_RETRIEVER"] if degraded else []
+            degraded = [*degraded, *rerank_degraded]
+        return _SearchResult(
+            selected=select(fused, top_n=self._top_n),
+            candidates=len(fused),
+            rerank_state=rerank_state,
+            degraded=degraded,
+            bm25_hits=len(bm25_hits),
+            dense_hits=len(dense_hits),
         )
-        result = _context(
-            job,
-            outcome="results",
-            provisional_tier=job.provisionalTier,
-            standalone_question=job.standaloneQuestion,
-            passages=_passages(selected),
-            search=SearchInfo(
-                filters=filters,
-                rerank="none",
-                rewritten=False,
-                top1=selected[0].score,
-                margin=_margin(selected),
-                degraded=degraded_flags,
-            ),
+
+    def _below_thresholds(self, result: _SearchResult) -> bool:
+        if result.rerank_state != "applied":
+            return False
+        top1, margin = top1_and_margin(result.selected)
+        return not clears_thresholds(
+            top1,
+            margin,
+            min_top_score=self._min_top_score,
+            min_margin=self._min_margin,
         )
-        return _Outcome(result=result, counts=counts, reason=None, audit_outcome="ok")
+
+    async def _rerank_candidates(
+        self,
+        query: str,
+        fused: Sequence[FusedHit],
+    ) -> tuple[list[FusedHit], RerankState, list[Degradation]]:
+        if self._rerank is None:
+            return list(fused), "none", []
+        candidates = fused[:CANDIDATE_LIMIT]
+        try:
+            scores = await asyncio.wait_for(
+                self._rerank.score(query, [hit.text for hit in candidates]),
+                timeout=self._rerank_timeout_ms / 1000.0,
+            )
+        except TimeoutError:
+            logger.info("retrieve rerank fallback reason=TIMEOUT")
+            return list(fused), "fallback", ["RERANK_FALLBACK"]
+        except AppError as exc:
+            logger.info("retrieve rerank fallback code=%s", exc.code)
+            return list(fused), "fallback", ["RERANK_FALLBACK"]
+        return with_rerank_scores(candidates, scores), "applied", []
+
+    async def _rewrite_query(self, question: str) -> str | None:
+        if self._rewrite is None:
+            return None
+        try:
+            rewritten = (await self._rewrite.rewrite(question)).strip()
+        except AppError as exc:
+            logger.info("retrieve rewrite skipped code=%s", exc.code)
+            return None
+        return rewritten[:2_000] or None
 
     async def _embed(self, text: str) -> tuple[float, ...]:
         batch = await self._embedder.embed([text])
@@ -238,7 +382,7 @@ class RetrievalService:
 def _collect_hits(
     bm25_result: object,
     dense_result: object,
-) -> tuple[list[SearchHit], list[SearchHit], list[str]]:
+) -> tuple[list[SearchHit], list[SearchHit], list[Degradation]]:
     failures = [
         result for result in (bm25_result, dense_result) if isinstance(result, BaseException)
     ]
@@ -284,17 +428,6 @@ def _passages(selected: Sequence[FusedHit]) -> list[RankedPassage]:
             "a ranked passage is invalid",
             cause=exc,
         ) from exc
-
-
-def _margin(selected: Sequence[FusedHit]) -> float:
-    if len(selected) < RETRIEVER_COUNT:
-        return 0.0
-    reference = (
-        selected[MARGIN_REFERENCE_INDEX].score
-        if len(selected) > MARGIN_REFERENCE_INDEX
-        else selected[-1].score
-    )
-    return max(0.0, selected[0].score - reference)
 
 
 def _context(  # noqa: PLR0913 - one output message's explicit fields
