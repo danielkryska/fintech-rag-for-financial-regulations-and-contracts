@@ -1,8 +1,8 @@
 # Decisions
 
-v1 implementation choices, scope cuts, and the open alignment item. Accepted high-level
-decisions live in [ADR/README.md](ADR/README.md); this file records the v1 implementation choices
-the ADRs leave open. If an ADR and this file disagree, the ADR wins.
+v1 implementation choices and scope cuts. Accepted high-level decisions live in
+[ADR/README.md](ADR/README.md); this file records the v1 implementation choices the ADRs leave
+open. If an ADR and this file disagree, the ADR wins.
 The local, gitignored working plan under `docs/plans/v1/` is a working copy; this file is the
 committed reference.
 
@@ -284,20 +284,3 @@ Edge keepalive cadence
 The drawings say a keepalive every 10 s while `XREAD` blocks
 The edge emits a keepalive after each `XREAD BLOCK 15000` returns, so the cadence is up to about 15 s
 One blocking read loop; the ALB idle timeout is above 30 s, so there is no functional impact
-
-## Open alignment (A1)
-
-The v1 alignment revisions A2-A18 are applied to their ADRs and drawings. Two of them are not ADR
-amendments: A14 (the local evaluation gate) and A16 (plain HTTP inside the Docker network) are
-local realisations recorded in [ADR-0023](ADR/0023-local-prototype-profile.md).
-
-One revision is still open, owned by the C6 chunk. Until it lands, ADR-0001 and the
-system-context and answer-worker drawings keep the invented model names.
-
-A1
-ADR-0001, step3_lvl2_v10, lvl1_v5, answer worker level 3 (C6)
-Invented models (Atlas-70B, Atlas-8B, Meridian-72B) with invented scores and prices
-Replace with one OpenAI-standard chat-completions client against the approved DeepSeek endpoint
-(LLM_BASE_URL, LLM_API_KEY, LLM_MODEL); the judge is a different model family. Turn the benchmark
-table into "target" columns. Add a "Local development" line naming the Ollama models in the fixed
-decisions section

@@ -17,7 +17,7 @@ v1 is a walking skeleton: the capabilities it deliberately defers, and the local
 | [REQUIREMENTS.md](REQUIREMENTS.md) | Functional and non-functional requirements, with completion checkboxes. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture summary, decision register, and the v1 repository layout, store configuration, and CI/test fixtures. |
 | [SECURITY.md](SECURITY.md) | The v1 security baseline. |
-| [DECISIONS.md](DECISIONS.md) | v1 fixed implementation choices, scope cuts, and the open alignment item. |
+| [DECISIONS.md](DECISIONS.md) | v1 fixed implementation choices and scope cuts. |
 | [docs/v1-scope.md](docs/v1-scope.md) | What v1 deliberately does not build: deferred capabilities, local stand-ins, the C15 pre-deployment review, and evaluation scope. |
 | [LOCAL_RUNBOOK.md](LOCAL_RUNBOOK.md) | How to run the local stack, deploy it into MiniStack, run the UI and the gates, and use the observability tools. |
 | [Project walkthrough (PDF)](architecture/c4/project%201%20-%20rag%20knowledge%20assistant%20fo%20regulation%20docs-2026-11-14-19-06.pdf) | Hand-drawn flows and the project walkthrough used as drawing input. |
