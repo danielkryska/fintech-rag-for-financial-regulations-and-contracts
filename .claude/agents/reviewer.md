@@ -24,8 +24,8 @@ file. Report findings; the orchestrator resumes the owning agent to fix them.
 - Code follows the Level 3 drawings: three layers, one service per worker, repositories own every
   external call, one unit of work per message, no mediator/CQRS/ports in Python.
 - Contracts are single-sourced; schema, DTO, generated TypeScript type, and contract test agree.
-- No ADR or C4 contradiction. An open alignment item is recorded in `DECISIONS.md` under
-  **Open alignment (A1)** and routed to `/create-adr` or `/create-c4`, not silently changed.
+- No ADR or C4 contradiction. The v1 alignment (A1–A18) is applied in the ADRs and drawings; a
+  change routes through `/create-adr` or `/create-c4`, never a silent edit.
 - Security: no `0.0.0.0/0`, no IAM `*` beyond the allowed ENI actions, KMS on every store, no
   public S3, no PII in logs, fail closed on empty entitlements.
 - UI storage: no client-side cache, `localStorage`, `sessionStorage`, IndexedDB, Cache API, or
