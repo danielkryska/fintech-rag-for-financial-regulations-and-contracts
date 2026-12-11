@@ -40,6 +40,7 @@ class ChatClient(ABC):
         *,
         on_token: TokenSink,
         should_cancel: CancelCheck,
+        model: str | None = None,
     ) -> ChatUsage: ...
 
 
@@ -69,14 +70,16 @@ class DeterministicChatClient(ChatClient):
         *,
         on_token: TokenSink,
         should_cancel: CancelCheck,
+        model: str | None = None,
     ) -> ChatUsage:
+        selected = model or self._model_id
         key = prompt.allowedKeys[0] if prompt.allowedKeys else "The supplier"
         text = f"{key} is not liable for indirect losses [1]."
         tokens_in = count_tokens(prompt.system) + count_tokens(render_user_message(prompt))
         tokens_out = count_tokens(text)
         for start in range(0, len(text), self._chunk_size):
             if await should_cancel():
-                return ChatUsage(tokens_in, tokens_out, self._model_id, 0.0, cancelled=True)
+                return ChatUsage(tokens_in, tokens_out, selected, 0.0, cancelled=True)
             await on_token(text[start : start + self._chunk_size])
         cost = cost_usd(
             tokens_in,
@@ -84,7 +87,7 @@ class DeterministicChatClient(ChatClient):
             in_per_1k=self._in_per_1k,
             out_per_1k=self._out_per_1k,
         )
-        return ChatUsage(tokens_in, tokens_out, self._model_id, cost)
+        return ChatUsage(tokens_in, tokens_out, selected, cost)
 
 
 class OpenAIChatClient(ChatClient):
@@ -117,11 +120,13 @@ class OpenAIChatClient(ChatClient):
         *,
         on_token: TokenSink,
         should_cancel: CancelCheck,
+        model: str | None = None,
     ) -> ChatUsage:
         if not self._base_url:
             raise PermanentError(ErrorCode.CONFIGURATION, "the LLM base URL is not configured")
+        selected = model or self._model
         payload = {
-            "model": self._model,
+            "model": selected,
             "messages": [
                 {"role": "system", "content": prompt.system},
                 {"role": "user", "content": render_user_message(prompt)},
@@ -185,7 +190,7 @@ class OpenAIChatClient(ChatClient):
             in_per_1k=self._in_per_1k,
             out_per_1k=self._out_per_1k,
         )
-        return ChatUsage(tokens_in, tokens_out, self._model, cost, cancelled=cancelled)
+        return ChatUsage(tokens_in, tokens_out, selected, cost, cancelled=cancelled)
 
 
 def _raise_for_status(response: httpx.Response) -> None:

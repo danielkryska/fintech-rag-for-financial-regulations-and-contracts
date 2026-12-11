@@ -25,7 +25,14 @@ from rag.context_builder.business.citation_map import build_citation_map
 from rag.context_builder.business.models import PassageCandidate
 from rag.context_builder.business.passage_assembly import assemble
 from rag.context_builder.business.prompt import SYSTEM_INSTRUCTIONS
-from rag.context_builder.business.tier import RiskTier, risk_tier
+from rag.context_builder.business.tier import (
+    DEFAULT_MIN_MARGIN,
+    DEFAULT_MIN_TOP_SCORE,
+    EVIDENCE_VERSION,
+    RiskTier,
+    evidence_tier,
+    risk_tier,
+)
 from rag.context_builder.business.token_budget import TokenCounter, fit_passages
 from rag.context_builder.repositories.chunks import ContextChunkRepository
 from rag.context_builder.repositories.pii_registry import PiiRegistryRepository
@@ -72,6 +79,8 @@ class ContextBuilderService:
         *,
         total_budget: int = DEFAULT_TOTAL_BUDGET,
         private_tenant: bool = False,
+        min_top_score: float = DEFAULT_MIN_TOP_SCORE,
+        min_margin: float = DEFAULT_MIN_MARGIN,
     ) -> None:
         self._chunks = chunks
         self._pii = pii
@@ -81,6 +90,8 @@ class ContextBuilderService:
         self._count_tokens = count_tokens
         self._total_budget = total_budget
         self._private_tenant = private_tenant
+        self._min_top_score = min_top_score
+        self._min_margin = min_margin
 
     async def handle_message(self, message: IncomingMessage) -> None:
         job = message.parse_body(ContextRequested)
@@ -192,6 +203,13 @@ class ContextBuilderService:
         if not budget.passages:
             return self._insufficient(job, risk, BUDGET_EXCEEDED, len(passages))
 
+        final = evidence_tier(
+            job.provisionalTier,
+            budget.passages,
+            job.search,
+            min_top_score=self._min_top_score,
+            min_margin=self._min_margin,
+        )
         prompt_passages = _prompt_passages(budget.passages)
         keys = collect_keys(job.standaloneQuestion, prompt_passages)
         corpus_keys = collect_keys("", prompt_passages)
@@ -209,7 +227,7 @@ class ContextBuilderService:
         result = self._answer(
             job,
             outcome="ready",
-            risk=risk,
+            risk=final.tier,
             prompt=AnswerPrompt(
                 system=SYSTEM_INSTRUCTIONS,
                 question=job.standaloneQuestion,
@@ -227,7 +245,8 @@ class ContextBuilderService:
             "passageTokens": budget.passage_tokens,
             "keysResolved": len(values),
             "keysMissing": len(keys) - len(values),
-            "lowTier": 1 if risk == "low" else 0,
+            "lowTier": 1 if final.tier == "low" else 0,
+            "tierPromoted": 1 if final.promoted else 0,
         }
         return _Outcome(result=result, counts=counts, reason=None, audit_outcome="ok")
 
@@ -332,6 +351,7 @@ def _audit_entry(job: ContextRequested, outcome: _Outcome) -> AuditEntry:
         msg_id=job.msgId,
         actor_id=job.userId,
         reason_code=outcome.reason,
+        classifier_version=EVIDENCE_VERSION,
         counts=dict(outcome.counts),
     )
 

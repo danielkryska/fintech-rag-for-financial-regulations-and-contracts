@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "models": {
+    "risk": {
+      "files": {
+        "model.onnx": {
+          "sha256": "515c43e321f256ed9ec309eb0ecc739f2db5016879ef9af6ab868210174840e9",
+          "size": 20613
+        }
+      }
+    }
+  },
+  "signed": false,
+  "version": 1
+}

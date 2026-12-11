@@ -63,5 +63,7 @@ def build_application(
         token_counter or count_tokens,
         total_budget=settings.prompt_budget_tokens,
         private_tenant=settings.private_tenant,
+        min_top_score=settings.min_top_score,
+        min_margin=settings.min_margin,
     )
     return Application(worker=worker)

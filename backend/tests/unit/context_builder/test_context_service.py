@@ -32,7 +32,12 @@ from rag.context_builder.business.token_budget import (
     WRAPPER_OVERHEAD_TOKENS,
     fit_passages,
 )
-from rag.contracts.dtos import ProvisionalTier, RankedPassage
+from rag.contracts.dtos import (
+    ProvisionalTier,
+    RankedPassage,
+    SearchFilters,
+    SearchInfo,
+)
 
 
 def _run(state, job=None, *, bearer: str | None = "obo-token") -> None:
@@ -104,6 +109,71 @@ def test_a_question_only_placeholder_is_not_resolved_from_the_corpus() -> None:
     assert result.prompt.allowedKeys == ["<Person_17>", "<Person_99>"]
     assert result.piiBlock == {"<Person_17>": "Synthetic Name"}
     assert state.pii.calls[0][3] == ["<Person_17>"]
+
+
+def test_a_low_tier_is_promoted_when_the_evidence_is_not_general() -> None:
+    job = make_context(
+        provisionalTier=ProvisionalTier(
+            tier="low",
+            reasons=["LOOKUP_INTENT"],
+            confidence=0.82,
+        ),
+        search=_applied_search(),
+    )
+    items = [
+        chunk(C1, text="The deadline is 31 March.", doc_class="regulated"),
+        chunk(P1, parent_id=None, text="Deadline", section_path=("1 Introduction", "Deadline")),
+    ]
+    state = harness(chunks=FakeChunks(items), pii=FakePii({}))
+
+    _run(state, job)
+
+    result = _result(state)
+    assert result.riskTier == "standard"
+    entry = state.audit.entries[0]
+    assert entry.counts["tierPromoted"] == 1
+    assert entry.counts["lowTier"] == 0
+    assert entry.classifier_version == "evidence-v1"
+
+
+def test_a_low_tier_stays_low_with_general_evidence() -> None:
+    job = make_context(
+        provisionalTier=ProvisionalTier(
+            tier="low",
+            reasons=["LOOKUP_INTENT"],
+            confidence=0.82,
+        ),
+        search=_applied_search(),
+    )
+    items = [
+        chunk(C1, text="The deadline is 31 March.", doc_class="general"),
+        chunk(P1, parent_id=None, text="Deadline", section_path=("1 Introduction", "Deadline")),
+    ]
+    state = harness(chunks=FakeChunks(items), pii=FakePii({}))
+
+    _run(state, job)
+
+    result = _result(state)
+    assert result.riskTier == "low"
+    entry = state.audit.entries[0]
+    assert entry.counts["lowTier"] == 1
+    assert entry.counts["tierPromoted"] == 0
+
+
+def _applied_search() -> SearchInfo:
+    return SearchInfo(
+        filters=SearchFilters(
+            tenant="acme",
+            aclGroups=["/acme/geneva"],
+            docClass=None,
+            docIds=None,
+        ),
+        rerank="applied",
+        rewritten=False,
+        top1=0.88,
+        margin=0.21,
+        degraded=[],
+    )
 
 
 def test_denied_passes_through_without_fetching() -> None:
@@ -448,7 +518,7 @@ def test_private_tenant_is_reflected() -> None:
     assert _result(state).privateTenant is True
 
 
-def test_a_low_provisional_tier_is_copied() -> None:
+def test_a_low_provisional_tier_is_promoted_when_rerank_is_not_applied() -> None:
     job = make_context(
         provisionalTier=ProvisionalTier(
             tier="low",
@@ -461,8 +531,10 @@ def test_a_low_provisional_tier_is_copied() -> None:
     _run(state, job)
 
     result = _result(state)
-    assert result.riskTier == "low"
-    assert state.audit.entries[0].counts["lowTier"] == 1
+    assert result.riskTier == "standard"
+    entry = state.audit.entries[0]
+    assert entry.counts["tierPromoted"] == 1
+    assert entry.counts["lowTier"] == 0
 
 
 def test_too_many_placeholder_keys_are_permanent() -> None:

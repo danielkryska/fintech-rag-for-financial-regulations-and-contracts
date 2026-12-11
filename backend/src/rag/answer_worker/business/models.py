@@ -51,6 +51,7 @@ class AnswerAuditRecord(CamelModel):
     risk_tier: Literal["low", "standard"]
     rehydrated: int = Field(ge=0)
     unknown_keys: int = Field(default=0, ge=0)
+    escalated: int = Field(default=0, ge=0)
     evaluation: bool = False
     reason_code: str | None = Field(default=None, max_length=64, pattern="^[A-Z][A-Z0-9_]*$")
     occurred_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

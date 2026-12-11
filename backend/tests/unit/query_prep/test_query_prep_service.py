@@ -37,6 +37,7 @@ from rag.query_prep.business.risk_rules import (
     FOLLOW_UP,
     INJECTION_FLAG,
     LOOKUP_INTENT,
+    MODEL_UNAVAILABLE,
     NO_LOW_SIGNAL,
 )
 
@@ -396,18 +397,28 @@ def test_a_classifier_hook_and_threshold_are_used() -> None:
     assert _result(unsure).provisionalTier.confidence == 0.4
 
 
-def test_a_classifier_failure_prevents_the_commit() -> None:
+def test_a_classifier_failure_falls_back_to_standard() -> None:
     class ExplodingClassifier:
         def __call__(self, question: str) -> tuple[str, float]:
             raise RuntimeError("model exploded")
 
     state = harness(classifier=ExplodingClassifier())
 
-    with pytest.raises(RuntimeError):
-        _run(state)
+    _run(state)
 
-    assert state.audit.entries == []
-    assert state.queue.messages == []
+    result = _result(state)
+    assert result.provisionalTier.tier == "standard"
+    assert result.provisionalTier.reasons == [MODEL_UNAVAILABLE]
+    assert state.audit.entries[0].classifier_version == "rules-v1"
+    assert len(state.queue.messages) == 1
+
+
+def test_a_prepared_audit_entry_records_the_classifier_version() -> None:
+    state = harness(classifier=FixedClassifier("low", 0.9))
+
+    _run(state)
+
+    assert state.audit.entries[0].classifier_version == "rules-v1"
 
 
 def test_an_out_of_range_classifier_confidence_is_a_permanent_error() -> None:

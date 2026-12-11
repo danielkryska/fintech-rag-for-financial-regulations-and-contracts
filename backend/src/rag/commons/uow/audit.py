@@ -29,6 +29,7 @@ class AuditEntry(CamelModel):
     doc_id: str | None = None
     doc_version: int | None = Field(default=None, ge=1)
     glossary_version: int | None = Field(default=None, ge=1)
+    classifier_version: str | None = Field(default=None, min_length=1, max_length=64)
     msg_id: str | None = None
     actor_id: str | None = None
     trace_id: str | None = None

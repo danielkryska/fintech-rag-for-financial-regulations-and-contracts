@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from rag.answer_worker.business.models import ChatUsage
-from rag.answer_worker.business.service import AnswerService
+from rag.answer_worker.business.service import AnswerService, AnswerValidator
+from rag.answer_worker.business.validation import validate_answer
 from rag.answer_worker.repositories.llm import ChatClient
 from rag.answer_worker.uow import AnswerUnitOfWork
 from rag.commons.auth import Claims
@@ -111,53 +112,53 @@ def message(job: AnswerRequested | None = None, *, bearer: str | None = "obo-tok
 
 
 class FakeLLM(ChatClient):
-    def __init__(
+    def __init__(  # noqa: PLR0913 - one fake with every streaming knob
         self,
         text: str = "<Person_17> is not liable [1].",
         *,
+        text_by_model: dict[str, str] | None = None,
         chunk_size: int = 5,
         usage: ChatUsage | None = None,
         error: Exception | None = None,
         cancel_on_chunk: int | None = None,
     ) -> None:
         self.text = text
+        self.text_by_model = dict(text_by_model or {})
         self.chunk_size = chunk_size
         self.usage = usage or ChatUsage(10, 5, "fake-model", 0.0)
         self.error = error
         self.cancel_on_chunk = cancel_on_chunk
         self.calls = 0
+        self.models: list[str | None] = []
 
     @property
     def model_id(self) -> str:
         return "fake-model"
 
-    async def stream(self, prompt, *, on_token, should_cancel) -> ChatUsage:
+    async def stream(
+        self,
+        prompt,
+        *,
+        on_token,
+        should_cancel,
+        model: str | None = None,
+    ) -> ChatUsage:
         self.calls += 1
+        self.models.append(model)
         if self.error is not None:
             raise self.error
+        text = self.text_by_model.get(model or "", self.text)
+        usage = replace(self.usage, model=model or self.usage.model)
         chunks = [
-            self.text[index : index + self.chunk_size]
-            for index in range(0, len(self.text), self.chunk_size)
+            text[index : index + self.chunk_size] for index in range(0, len(text), self.chunk_size)
         ]
         for index, chunk in enumerate(chunks):
             if self.cancel_on_chunk is not None and index == self.cancel_on_chunk:
-                return ChatUsage(
-                    self.usage.tokens_in,
-                    self.usage.tokens_out,
-                    self.usage.model,
-                    self.usage.cost_usd,
-                    cancelled=True,
-                )
+                return replace(usage, cancelled=True)
             if await should_cancel():
-                return ChatUsage(
-                    self.usage.tokens_in,
-                    self.usage.tokens_out,
-                    self.usage.model,
-                    self.usage.cost_usd,
-                    cancelled=True,
-                )
+                return replace(usage, cancelled=True)
             await on_token(chunk)
-        return self.usage
+        return usage
 
 
 class FakeStream:
@@ -224,6 +225,8 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
     usage: FakeUsage | None = None,
     verify: FakeVerify | None = None,
     prompt_version: str = "answer-v1",
+    low_model: str = "low-model",
+    validator: AnswerValidator = validate_answer,
 ) -> Harness:
     llm = llm or FakeLLM()
     stream = stream or FakeStream()
@@ -240,6 +243,8 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
         unit_of_work,
         verify,
         prompt_version=prompt_version,
+        low_model=low_model,
+        validator=validator,
     )
     return Harness(
         service=service,

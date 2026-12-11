@@ -1,0 +1,13 @@
+{
+  "fixture": "risk_training.jsonl",
+  "lowF1": 0.9473684210526315,
+  "lowPrecision": 1.0,
+  "lowRecall": 0.9,
+  "lowSupport": 10,
+  "positiveLabel": "low",
+  "randomState": 13,
+  "scikitLearnVersion": "1.10.0",
+  "skl2onnxVersion": "1.21.0",
+  "test": 20,
+  "train": 64
+}

@@ -58,6 +58,9 @@ DEFAULT_PROMPT_BUDGET_TOKENS = 6_000
 DEFAULT_LLM_MODE: Literal["test_double", "openai"] = "test_double"
 DEFAULT_LLM_BASE_URL = "http://localhost:11434/v1"
 DEFAULT_LLM_MODEL = "local-test-double"
+DEFAULT_LLM_LOW_MODEL = "llama3.2:3b"
+DEFAULT_MIN_TOP_SCORE = 0.30
+DEFAULT_MIN_MARGIN = 0.05
 DEFAULT_LLM_TIMEOUT_SECONDS = 30.0
 MAX_LLM_TIMEOUT_SECONDS = 300.0
 DEFAULT_ANSWER_PROMPT_VERSION = "answer-v1"
@@ -163,6 +166,9 @@ class Settings(BaseModel):
     llm_base_url: str = DEFAULT_LLM_BASE_URL
     llm_api_key: SecretStr | None = None
     llm_model: str = Field(default=DEFAULT_LLM_MODEL, min_length=1, max_length=128)
+    llm_low_model: str = Field(default=DEFAULT_LLM_LOW_MODEL, min_length=1, max_length=128)
+    min_top_score: float = Field(default=DEFAULT_MIN_TOP_SCORE, ge=0.0, le=1.0)
+    min_margin: float = Field(default=DEFAULT_MIN_MARGIN, ge=0.0, le=1.0)
     llm_timeout_seconds: float = Field(
         default=DEFAULT_LLM_TIMEOUT_SECONDS,
         ge=0.1,
@@ -410,6 +416,9 @@ class Settings(BaseModel):
         put("llm_base_url", "LLM_BASE_URL")
         put("llm_api_key", "LLM_API_KEY")
         put("llm_model", "LLM_MODEL")
+        put("llm_low_model", "LLM_LOW_MODEL")
+        put("min_top_score", "MIN_TOP_SCORE")
+        put("min_margin", "MIN_MARGIN")
         put("llm_timeout_seconds", "LLM_TIMEOUT_SECONDS")
         put("llm_cost_in_per_1k", "LLM_COST_IN_PER_1K")
         put("llm_cost_out_per_1k", "LLM_COST_OUT_PER_1K")

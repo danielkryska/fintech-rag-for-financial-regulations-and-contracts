@@ -10,20 +10,21 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Literal
 
 from rag.answer_worker.business.models import AnswerAuditRecord, ChatUsage
 from rag.answer_worker.business.rehydration import Rehydrator
+from rag.answer_worker.business.validation import ValidationResult, validate_answer
 from rag.answer_worker.repositories.llm import ChatClient
 from rag.answer_worker.repositories.stream import AnswerStreamRepository
 from rag.answer_worker.uow import AnswerUnitOfWork, UsageRecord
 from rag.commons.auth import Claims
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.commons.messaging import IncomingMessage
-from rag.contracts.dtos import AnswerRequested, StreamEvent, StreamUsage
+from rag.contracts.dtos import AnswerPrompt, AnswerRequested, StreamEvent, StreamUsage
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,9 @@ FinalOutcome = Literal["answered", "retrievalOnly", "insufficientContext", "canc
 
 VerifyToken = Callable[[str], Awaitable[Claims]]
 UnitOfWorkFactory = Callable[[], AnswerUnitOfWork]
+AnswerValidator = Callable[[str, Sequence[str], Mapping[str, str]], ValidationResult]
+
+VALIDATION_FAILED = "VALIDATION_FAILED"
 
 
 @dataclass
@@ -62,7 +66,7 @@ class _Final:
 
 
 class AnswerService:
-    def __init__(
+    def __init__(  # noqa: PLR0913 - one worker's explicit dependencies
         self,
         llm: ChatClient,
         stream: AnswerStreamRepository,
@@ -70,12 +74,16 @@ class AnswerService:
         verify_token: VerifyToken,
         *,
         prompt_version: str,
+        low_model: str | None = None,
+        validator: AnswerValidator = validate_answer,
     ) -> None:
         self._llm = llm
         self._stream = stream
         self._unit_of_work_factory = unit_of_work_factory
         self._verify_token = verify_token
         self._prompt_version = prompt_version
+        self._low_model = low_model or llm.model_id
+        self._validator = validator
 
     async def handle_message(self, message: IncomingMessage) -> None:
         job = message.parse_body(AnswerRequested)
@@ -133,6 +141,8 @@ class AnswerService:
             )
         if job.mode == "retrievalOnly":
             return await self._retrieval_only(job, unit_of_work, now=now)
+        if job.riskTier == "low":
+            return await self._generate_low(job, unit_of_work, now=now)
         return await self._generate(job, unit_of_work, now=now)
 
     def _finish_without_model(  # noqa: PLR0913 - one outcome's explicit fields
@@ -272,6 +282,134 @@ class AnswerService:
         raw_answer = "".join(state.raw_parts)
         return await self._answered(job, unit_of_work, state, usage, raw_answer, now=now)
 
+    async def _generate_low(
+        self,
+        job: AnswerRequested,
+        unit_of_work: AnswerUnitOfWork,
+        *,
+        now: datetime,
+    ) -> _Final | None:
+        if job.prompt is None or job.piiBlock is None or job.citationMap is None:
+            raise PermanentError(
+                ErrorCode.VALIDATION_FAILED,
+                "a ready answer has no prompt, citation map, or PII block",
+            )
+        prompt = job.prompt
+        state = _AnswerState()
+        if await self._is_cancelled(job.msgId):
+            return self._cancelled(job, unit_of_work, state, now=now)
+        await self._publish(job, state.seq, "status", status="generating")
+
+        usage, raw_answer = await self._collect(
+            job,
+            prompt,
+            model=self._low_model,
+        )
+        if usage.cancelled:
+            return self._cancelled(job, unit_of_work, state, now=now, usage=usage)
+        escalated = 0
+        if not self._validate(raw_answer, prompt, job.citationMap).ok:
+            escalated = 1
+            retry_usage, raw_answer = await self._collect(job, prompt, model=None)
+            if retry_usage.cancelled:
+                cancelled_usage = _sum_usage(usage, retry_usage)
+                return self._cancelled(job, unit_of_work, state, now=now, usage=cancelled_usage)
+            usage = _sum_usage(usage, retry_usage)
+            if not self._validate(raw_answer, prompt, job.citationMap).ok:
+                self._stage(
+                    job,
+                    unit_of_work,
+                    outcome="skipped",
+                    sources=[],
+                    usage=usage,
+                    rehydrated=0,
+                    unknown_keys=0,
+                    reason=VALIDATION_FAILED,
+                    escalated=1,
+                    now=now,
+                )
+                return _Final(seq=state.seq, fields={"outcome": "insufficientContext"})
+
+        rehydrator = Rehydrator(job.piiBlock)
+        text = rehydrator.feed(raw_answer)
+        tail = rehydrator.flush()
+        if tail:
+            text += tail
+        if text:
+            await self._publish(job, state.seq, "token", text=text)
+        sources = await self._publish_citations(job, state.seq, raw_answer)
+        self._stage(
+            job,
+            unit_of_work,
+            outcome="ok",
+            sources=sources,
+            usage=usage,
+            rehydrated=rehydrator.substitutions,
+            unknown_keys=rehydrator.unknown,
+            reason=None,
+            escalated=escalated,
+            now=now,
+        )
+        return _Final(
+            seq=state.seq,
+            fields={
+                "outcome": "answered",
+                "usage": StreamUsage(
+                    tokensIn=usage.tokens_in,
+                    tokensOut=usage.tokens_out,
+                    model=usage.model,
+                    costUsd=usage.cost_usd,
+                ),
+            },
+        )
+
+    async def _collect(
+        self,
+        job: AnswerRequested,
+        prompt: AnswerPrompt,
+        *,
+        model: str | None,
+    ) -> tuple[ChatUsage, str]:
+        parts: list[str] = []
+
+        async def on_token(text: str) -> None:
+            parts.append(text)
+
+        async def is_cancelled() -> bool:
+            return await self._is_cancelled(job.msgId)
+
+        usage = await self._llm.stream(
+            prompt,
+            on_token=on_token,
+            should_cancel=is_cancelled,
+            model=model,
+        )
+        return usage, "".join(parts)
+
+    def _validate(
+        self,
+        raw_answer: str,
+        prompt: AnswerPrompt,
+        citation_map: Mapping[str, str],
+    ) -> ValidationResult:
+        return self._validator(raw_answer, prompt.allowedKeys, citation_map)
+
+    async def _publish_citations(
+        self,
+        job: AnswerRequested,
+        seq: _Sequence,
+        raw_answer: str,
+    ) -> list[str]:
+        citation_map = job.citationMap or {}
+        sources: list[str] = []
+        for number in sorted({int(value) for value in _CITATION.findall(raw_answer)}):
+            chunk_id = citation_map.get(str(number))
+            if chunk_id is None:
+                continue
+            sources.append(chunk_id)
+            await self._publish(job, seq, "citation", n=number, chunkId=chunk_id)
+        return sorted(set(sources))
+
     async def _answered(  # noqa: PLR0913 - one outcome's explicit fields
         self,
         job: AnswerRequested,
@@ -357,6 +495,7 @@ class AnswerService:
         unknown_keys: int,
         reason: str | None,
         now: datetime,
+        escalated: int = 0,
     ) -> None:
         tokens_in = usage.tokens_in if usage is not None else 0
         tokens_out = usage.tokens_out if usage is not None else 0
@@ -376,6 +515,7 @@ class AnswerService:
                 risk_tier=job.riskTier,
                 rehydrated=rehydrated,
                 unknown_keys=unknown_keys,
+                escalated=escalated,
                 evaluation=job.evaluation,
                 reason_code=reason,
                 occurred_at=now,
@@ -422,6 +562,16 @@ class AnswerService:
             await self._stream.expire(msg_id)
         except Exception as exc:  # the final is already published; expiry is best effort
             logger.warning("answer stream expiry failed error=%s", type(exc).__name__)
+
+
+def _sum_usage(first: ChatUsage, second: ChatUsage) -> ChatUsage:
+    return ChatUsage(
+        tokens_in=first.tokens_in + second.tokens_in,
+        tokens_out=first.tokens_out + second.tokens_out,
+        model=second.model,
+        cost_usd=first.cost_usd + second.cost_usd,
+        cancelled=second.cancelled,
+    )
 
 
 __all__ = ["AnswerService"]

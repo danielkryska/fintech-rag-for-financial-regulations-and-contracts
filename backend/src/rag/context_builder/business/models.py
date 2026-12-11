@@ -25,3 +25,4 @@ class PassageCandidate:
     page_end: int
     text: str
     rank: int
+    doc_class: str = ""

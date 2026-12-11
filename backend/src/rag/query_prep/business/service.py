@@ -39,6 +39,7 @@ from rag.query_prep.business.limits import (
     denial,
 )
 from rag.query_prep.business.risk_rules import (
+    CLASSIFIER_VERSION,
     DEFAULT_THRESHOLD,
     Classifier,
     TierDecision,
@@ -75,6 +76,7 @@ class QueryPreparationService:
         load_glossary: GlossaryLoader,
         classifier: Classifier = heuristic_classifier,
         threshold: float = DEFAULT_THRESHOLD,
+        classifier_version: str = CLASSIFIER_VERSION,
     ) -> None:
         self._unit_of_work_factory = unit_of_work_factory
         self._verify_token = verify_token
@@ -82,6 +84,7 @@ class QueryPreparationService:
         self._load_glossary = load_glossary
         self._classifier = classifier
         self._threshold = threshold
+        self._classifier_version = classifier_version
 
     async def handle_message(self, message: IncomingMessage) -> None:
         job = message.parse_body(QueryMessage)
@@ -104,7 +107,13 @@ class QueryPreparationService:
                 prepared.glossary_expansions,
             )
             unit_of_work.add_audit(
-                _audit_entry(job, result, prepared.reason, prepared.glossary_expansions)
+                _audit_entry(
+                    job,
+                    result,
+                    prepared.reason,
+                    prepared.glossary_expansions,
+                    self._classifier_version,
+                )
             )
             unit_of_work.add_message(
                 OutgoingMessage(
@@ -229,6 +238,7 @@ def _audit_entry(
     result: PreparedQueryMessage,
     reason: str | None,
     glossary_expansions: int,
+    classifier_version: str,
 ) -> AuditEntry:
     counts: dict[str, int] = {
         "chatTurns": len(job.chatContext),
@@ -249,6 +259,7 @@ def _audit_entry(
         actor_id=job.userId,
         reason_code=reason,
         glossary_version=result.glossaryVersion,
+        classifier_version=classifier_version,
         counts=counts,
     )
 

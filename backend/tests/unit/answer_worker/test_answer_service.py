@@ -33,6 +33,67 @@ def _texts(events) -> str:
     return "".join(event.text or "" for event in events if event.type == "token")
 
 
+def test_a_low_tier_answer_is_buffered_validated_and_then_streamed() -> None:
+    state = harness(llm=FakeLLM("<Person_17> is not liable [1].", chunk_size=5))
+
+    _run(state, make_ready(riskTier="low"))
+
+    events = _events(state)
+    assert [event.type for event in events] == ["status", "token", "citation", "final"]
+    assert _texts(events) == "Synthetic Name is not liable [1]."
+    assert state.llm.models == ["low-model"]
+    record = state.audit.records[0]
+    assert record.risk_tier == "low"
+    assert record.escalated == 0
+    assert record.outcome == "ok"
+
+
+def test_a_low_tier_answer_that_fails_validation_escalates_once() -> None:
+    llm = FakeLLM(
+        text_by_model={"low-model": "No citation here"},
+        chunk_size=100,
+    )
+    state = harness(llm=llm)
+
+    _run(state, make_ready(riskTier="low"))
+
+    assert llm.models == ["low-model", None]
+    assert _texts(_events(state)) == "Synthetic Name is not liable [1]."
+    record = state.audit.records[0]
+    assert record.escalated == 1
+    assert record.outcome == "ok"
+    assert record.tokens_in == 20
+    assert record.tokens_out == 10
+
+
+def test_an_escalated_answer_that_also_fails_returns_insufficient_context() -> None:
+    llm = FakeLLM(
+        text_by_model={"low-model": "No citation", "": "Still no citation"},
+        chunk_size=100,
+    )
+    state = harness(llm=llm)
+
+    _run(state, make_ready(riskTier="low"))
+
+    events = _events(state)
+    assert events[-1].type == "final"
+    assert events[-1].outcome == "insufficientContext"
+    record = state.audit.records[0]
+    assert record.outcome == "skipped"
+    assert record.reason_code == "VALIDATION_FAILED"
+    assert record.escalated == 1
+    assert state.usage.calls[0]["tokens_in"] == 20
+
+
+def test_a_standard_tier_answer_uses_the_client_default_model() -> None:
+    state = harness(llm=FakeLLM("<Person_17> is not liable [1].", chunk_size=5))
+
+    _run(state, make_ready())
+
+    assert state.llm.models == [None]
+    assert state.audit.records[0].escalated == 0
+
+
 def test_a_normal_answer_streams_tokens_citations_and_final() -> None:
     state = harness(llm=FakeLLM("<Person_17> is not liable [1].", chunk_size=5))
 

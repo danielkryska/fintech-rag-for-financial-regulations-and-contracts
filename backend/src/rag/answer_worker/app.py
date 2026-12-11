@@ -58,6 +58,7 @@ def build_application(
         unit_of_work,
         verify_token,
         prompt_version=settings.answer_prompt_version,
+        low_model=settings.llm_low_model,
     )
     return Application(worker=worker)
 
