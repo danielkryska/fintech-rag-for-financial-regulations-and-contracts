@@ -272,6 +272,18 @@ Answer stream audit keys
 ADR-0016 and the Level 3 edge drawing use one key template for every audit writer
 The edge writes deterministic kind-based keys `audit/<tenant>/<yyyy>/<mm>/<dd>/<msgId>/stream/{open,close,cancel,quota_budget_exhausted,quota_unavailable}.json` with `If-None-Match: *`
 Same one-shot append-only semantics as ADR-0016; the deterministic per-kind key stops a retried stream event from duplicating the record while each kind stays distinct
+BFF intake, rejection and feedback audit keys
+ADR-0016 records one key template for every audit writer: `audit/{tenant}/{yyyy}/{mm}/{dd}/{msgId or docId}/{stage}/{seq}.json`
+The BFF writes intake, rejection and feedback entries through the shared audit repository at the deterministic keys `audit/<tenant>/intake/<timestamp>-<msgId|none>.json`, `audit/<tenant>/feedback/<timestamp>-<msgId>.json` (a rejection has no msg id)
+Same one-shot append-only, counts-only semantics as ADR-0016; the timestamped key keeps successive actions distinct where no message id exists yet
+Pre-parse rejection audit
+The Level 2 drawing says the BFF writes the intake audit also for rejected requests
+Business-path rejections are audited; a malformed proxy event or a missing bearer that fails before identity resolution is returned without an audit entry
+Those paths have no reliable tenant or actor, and writing an unattributed record adds no provenance; the business-path rejections carry the reason code and actor
+Edge keepalive cadence
+The drawings say a keepalive every 10 s while `XREAD` blocks
+The edge emits a keepalive after each `XREAD BLOCK 15000` returns, so the cadence is up to about 15 s
+One blocking read loop; the ALB idle timeout is above 30 s, so there is no functional impact
 
 ## Open alignment (A1)
 
