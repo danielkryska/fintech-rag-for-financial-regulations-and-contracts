@@ -33,6 +33,11 @@ output "private_subnet_ids" {
   value       = concat(aws_subnet.app[*].id, aws_subnet.data[*].id)
 }
 
+output "llm_egress_subnet_ids" {
+  description = "Private LLM egress subnet ids; empty except in prod."
+  value       = aws_subnet.llm_egress_private[*].id
+}
+
 output "route_table_ids" {
   description = "Route table ids, one per AZ."
   value       = aws_route_table.main[*].id

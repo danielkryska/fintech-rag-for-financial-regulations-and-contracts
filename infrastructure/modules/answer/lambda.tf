@@ -30,7 +30,11 @@ locals {
     LLM_BASE_URL                = var.llm_base_url
     LLM_API_KEY                 = var.llm_api_key
     LLM_MODEL                   = var.llm_model
+    LLM_LOW_MODEL               = var.llm_low_model
     LLM_TIMEOUT_SECONDS         = tostring(var.llm_timeout_seconds)
+    NLI_VERIFY_ENABLED          = tostring(var.nli_verify_enabled)
+    CLASSIFIER_MODEL_BUCKET     = var.classifier_model_bucket
+    CLASSIFIER_MODEL_PREFIX     = var.classifier_model_prefix
     LLM_COST_IN_PER_1K          = tostring(var.llm_cost_in_per_1k)
     LLM_COST_OUT_PER_1K         = tostring(var.llm_cost_out_per_1k)
     ANSWER_PROMPT_VERSION       = var.answer_prompt_version
@@ -73,10 +77,10 @@ resource "aws_lambda_function" "answer" {
   }
 
   dynamic "vpc_config" {
-    for_each = var.env == "prod" && length(var.lambda_subnet_ids) > 0 ? [1] : []
+    for_each = var.env == "prod" && length(local.answer_subnet_ids) > 0 ? [1] : []
 
     content {
-      subnet_ids         = var.lambda_subnet_ids
+      subnet_ids         = local.answer_subnet_ids
       security_group_ids = [aws_security_group.answer.id]
     }
   }

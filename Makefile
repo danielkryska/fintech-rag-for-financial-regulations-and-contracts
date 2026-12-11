@@ -24,7 +24,7 @@ TF_ENV ?= envs/$(ENV)
 TF_ROOTS := network/$(TF_ENV) infrastructure/$(TF_ENV)
 TF_LOCAL_ENV := AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 AWS_EC2_METADATA_DISABLED=true TF_IN_AUTOMATION=1
 
-.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test ner-check tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png index-rebuild
+.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test ner-check tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png index-rebuild glossary-seed
 
 help: ## Show the available targets.
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -37,7 +37,7 @@ up: bootstrap ## Start MiniStack, Keycloak, OpenSearch, Valkey, the edge service
 	$(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE) up -d
 	@echo "MiniStack http://localhost:4566  Keycloak http://localhost:8080"
 	@echo "OpenSearch http://localhost:9200  Valkey localhost:6379  Edge http://localhost:8081"
-	@echo "Jaeger http://localhost:16686  Grafana http://localhost:3000"
+	@echo "Reranker http://localhost:8090  Jaeger http://localhost:16686  Grafana http://localhost:3000"
 
 down: ## Stop the local stack (volumes are kept).
 	$(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE) down
@@ -97,6 +97,16 @@ index-rebuild: bootstrap ## Rebuild the chunks index into a new physical version
 			--new-version "$(NEW_VERSION)" \
 			$(if $(EMBEDDING_MODEL),--embedding-model "$(EMBEDDING_MODEL)")
 
+glossary-seed: bootstrap check-poetry ## Seed the static glossary table from the committed fixture.
+	@set -e; set -a; . "$(ENV_FILE)"; set +a; \
+		cd backend && \
+		AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
+		AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 \
+		AWS_EC2_METADATA_DISABLED=true \
+		GLOSSARY_TABLE="$${GLOSSARY_TABLE:-rag-glossary-local}" \
+		GLOSSARY_VERSION="$${GLOSSARY_VERSION:-1}" \
+		$(POETRY) run python scripts/seed_glossary.py
+
 tf-check: ## Run terraform fmt/validate and tflint on both roots.
 	terraform fmt -check -recursive network infrastructure
 	@set -e; for d in $(TF_ROOTS); do \
@@ -143,6 +153,7 @@ tf-plan: bootstrap lambda-build ## Plan the infrastructure root with local TF_VA
 		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
 		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
 		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
+		TF_VAR_llm_api_key="$${LLM_API_KEY:-}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
@@ -154,6 +165,7 @@ tf-plan: bootstrap lambda-build ## Plan the infrastructure root with local TF_VA
 		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
 		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
 		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
+		TF_VAR_llm_api_key="$${LLM_API_KEY:-}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) plan -input=false
 
 tf-apply: bootstrap lambda-build ## Apply the infrastructure root with local TF_VAR secrets.
@@ -168,6 +180,7 @@ tf-apply: bootstrap lambda-build ## Apply the infrastructure root with local TF_
 		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
 		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
 		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
+		TF_VAR_llm_api_key="$${LLM_API_KEY:-}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
@@ -179,6 +192,7 @@ tf-apply: bootstrap lambda-build ## Apply the infrastructure root with local TF_
 		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
 		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
 		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
+		TF_VAR_llm_api_key="$${LLM_API_KEY:-}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) apply -auto-approve -input=false
 
 identity-check: ## Verify the Keycloak realm, users, clients, mappers, and token lifetimes.

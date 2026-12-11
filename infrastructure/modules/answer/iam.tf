@@ -89,6 +89,13 @@ data "aws_iam_policy_document" "answer" {
   }
 
   statement {
+    sid       = "ReadClassifierModels"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["${var.classifier_model_bucket_arn}/*"]
+  }
+
+  statement {
     sid    = "SharedKey"
     effect = "Allow"
     actions = [

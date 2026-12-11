@@ -216,13 +216,14 @@ locals {
     "bedrock-agent-runtime" = [
       {
         actions = [
-          "bedrock-agent-runtime:InvokeAgent",
-          "bedrock-agent-runtime:Rerank",
-          "bedrock-agent-runtime:Retrieve",
-          "bedrock-agent-runtime:RetrieveAndGenerate",
+          "bedrock:InvokeAgent",
+          "bedrock:Rerank",
+          "bedrock:Retrieve",
+          "bedrock:RetrieveAndGenerate",
         ]
         resources = [
-          "arn:aws:bedrock:${var.region}:${data.aws_caller_identity.current.account_id}:*",
+          "arn:aws:bedrock:${var.region}::foundation-model/*",
+          "arn:aws:bedrock:${var.region}:${data.aws_caller_identity.current.account_id}:inference-profile/*",
         ]
       },
     ]
@@ -283,7 +284,9 @@ resource "aws_vpc_endpoint" "gateway" {
   service_name      = "com.amazonaws.${var.region}.${each.key}"
   vpc_endpoint_type = "Gateway"
 
-  route_table_ids = aws_route_table.main[*].id
+  # The LLM egress route tables also carry the gateway-endpoint routes, so the
+  # answer and retrieve workers reach S3 and DynamoDB without the internet.
+  route_table_ids = concat(aws_route_table.main[*].id, aws_route_table.llm_egress_private[*].id)
   policy          = data.aws_iam_policy_document.gateway[each.key].json
 
   tags = merge(var.tags, {

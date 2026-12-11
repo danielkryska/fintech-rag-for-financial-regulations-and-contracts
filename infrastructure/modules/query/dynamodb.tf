@@ -123,6 +123,39 @@ resource "aws_dynamodb_table" "quota" {
   })
 }
 
+# Versioned static glossary: one item per acronym at a fixed version.
+resource "aws_dynamodb_table" "glossary" {
+  name         = var.glossary_table_name
+  billing_mode = "PAY_PER_REQUEST"
+  hash_key     = "version"
+  range_key    = "acronym"
+
+  attribute {
+    name = "version"
+    type = "N"
+  }
+
+  attribute {
+    name = "acronym"
+    type = "S"
+  }
+
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = var.kms_key_arn
+  }
+
+  point_in_time_recovery {
+    enabled = true
+  }
+
+  deletion_protection_enabled = var.env == "prod"
+
+  tags = merge(local.tags, {
+    Name = var.glossary_table_name
+  })
+}
+
 resource "aws_dynamodb_table" "feedback" {
   name         = var.feedback_table_name
   billing_mode = "PAY_PER_REQUEST"

@@ -40,5 +40,24 @@ secrets = {
   "oidc/rag-retrieve"        = "Keycloak confidential client secret for rag-retrieve"
   "oidc/rag-context-builder" = "Keycloak confidential client secret for rag-context-builder"
   "oidc/rag-answer"          = "Keycloak confidential client secret for rag-answer"
-  "llm/api-key"              = "Approved LLM API key; unused by the C5 test double"
+  "llm/api-key"              = "Approved LLM API key (DeepSeek); set out of band"
 }
+
+# The local profile calls host Ollama through the Docker host gateway and has no
+# internet egress; the deployed profile points the same client at DeepSeek.
+llm_mode         = "openai"
+llm_base_url     = "http://host.docker.internal:11434/v1"
+llm_model        = "llama3.2:3b"
+llm_low_model    = "llama3.2:3b"
+llm_egress_cidrs = []
+
+nli_verify_enabled      = false
+classifier_model_prefix = ""
+
+# Local TEI reranker; the MiniStack Lambda reaches the compose service by name.
+rerank_url               = "http://rerank:8080"
+rerank_timeout_ms        = 2000
+rerank_bedrock_model_arn = ""
+
+opensearch_knn_ef_search    = 100
+opensearch_query_timeout_ms = 500

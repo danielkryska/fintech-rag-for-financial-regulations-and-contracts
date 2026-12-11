@@ -19,6 +19,7 @@ locals {
   questions_table_name = "${local.name_prefix}-questions-${var.env}"
   quota_table_name     = "${local.name_prefix}-quota-${var.env}"
   feedback_table_name  = "${local.name_prefix}-feedback-${var.env}"
+  glossary_table_name  = "${local.name_prefix}-glossary-${var.env}"
 
   pipeline_queues = {
     pii_hydration = {
@@ -207,6 +208,7 @@ module "query" {
   questions_table_name = local.questions_table_name
   quota_table_name     = local.quota_table_name
   feedback_table_name  = local.feedback_table_name
+  glossary_table_name  = local.glossary_table_name
   pii_map_table_name   = module.ingestion.pii_map_table_name
   pii_map_table_arn    = module.ingestion.pii_map_table_arn
   pii_key_alias        = module.shared.pii_kms_alias_name
@@ -238,6 +240,24 @@ module "query" {
   embedding_api_key            = var.embedding_api_key
   embedding_timeout_seconds    = var.embedding_timeout_seconds
   embedding_cost_per_1k_tokens = var.embedding_cost_per_1k_tokens
+
+  classifier_model_bucket     = module.shared.classifier_models_bucket_name
+  classifier_model_bucket_arn = module.shared.classifier_models_bucket_arn
+  classifier_model_prefix     = var.classifier_model_prefix
+
+  llm_mode              = var.llm_mode
+  llm_base_url          = var.llm_base_url
+  llm_api_key           = var.llm_api_key
+  llm_model             = var.llm_model
+  llm_egress_subnet_ids = try(local.network.llm_egress_subnet_ids, [])
+  llm_egress_cidrs      = var.llm_egress_cidrs
+
+  rerank_url               = var.rerank_url
+  rerank_timeout_ms        = var.rerank_timeout_ms
+  rerank_bedrock_model_arn = var.rerank_bedrock_model_arn
+
+  opensearch_knn_ef_search    = var.opensearch_knn_ef_search
+  opensearch_query_timeout_ms = var.opensearch_query_timeout_ms
 }
 
 module "indexing" {
@@ -316,6 +336,19 @@ module "answer" {
   valkey_password      = var.valkey_password
   answer_client_secret = var.answer_client_secret
   secret_arns          = module.shared.secret_arns
+
+  llm_mode              = var.llm_mode
+  llm_base_url          = var.llm_base_url
+  llm_api_key           = var.llm_api_key
+  llm_model             = var.llm_model
+  llm_low_model         = var.llm_low_model
+  nli_verify_enabled    = var.nli_verify_enabled
+  llm_egress_subnet_ids = try(local.network.llm_egress_subnet_ids, [])
+  llm_egress_cidrs      = var.llm_egress_cidrs
+
+  classifier_model_bucket     = module.shared.classifier_models_bucket_name
+  classifier_model_bucket_arn = module.shared.classifier_models_bucket_arn
+  classifier_model_prefix     = var.classifier_model_prefix
 
   client_vpn_cidr      = var.client_vpn_cidr
   edge_certificate_arn = var.edge_certificate_arn
@@ -854,4 +887,29 @@ output "edge_alb_dns_name" {
 output "valkey_endpoint" {
   description = "Serverless Valkey endpoint address in prod; null locally."
   value       = module.answer.valkey_endpoint
+}
+
+output "glossary_table_name" {
+  description = "Versioned static glossary table name."
+  value       = module.query.glossary_table_name
+}
+
+output "glossary_table_arn" {
+  description = "Versioned static glossary table ARN."
+  value       = module.query.glossary_table_arn
+}
+
+output "glossary_seed_role_arn" {
+  description = "Role that may write glossary items."
+  value       = module.query.glossary_seed_role_arn
+}
+
+output "classifier_models_bucket_name" {
+  description = "Versioned classifier model store bucket name."
+  value       = module.shared.classifier_models_bucket_name
+}
+
+output "classifier_models_bucket_arn" {
+  description = "Versioned classifier model store bucket ARN."
+  value       = module.shared.classifier_models_bucket_arn
 }

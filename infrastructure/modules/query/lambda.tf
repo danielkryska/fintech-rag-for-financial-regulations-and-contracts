@@ -7,6 +7,13 @@ locals {
   retrieve_function_name        = "${var.name_prefix}-retrieve-${var.env}"
   context_builder_function_name = "${var.name_prefix}-context-builder-${var.env}"
 
+  retrieve_subnet_ids = length(var.llm_egress_subnet_ids) > 0 ? var.llm_egress_subnet_ids : var.lambda_subnet_ids
+
+  rerank_provider   = var.env == "prod" ? "bedrock" : "tei"
+  rerank_model      = var.env == "prod" ? "amazon.rerank-v1:0" : "BAAI/bge-reranker-v2-m3"
+  rerank_url        = var.env == "prod" ? "" : var.rerank_url
+  rerank_timeout_ms = var.env == "prod" ? 300 : var.rerank_timeout_ms
+
   pipeline_common_env = {
     LOG_LEVEL                   = "INFO"
     ENV                         = var.env
@@ -414,6 +421,11 @@ resource "aws_lambda_function" "query_prep" {
       QUERY_PREP_AUDIENCE       = "rag-query-prep"
       RETRIEVE_AUDIENCE         = "rag-retrieve"
       QUERY_PREP_TIER_THRESHOLD = "0.6"
+      GLOSSARY_TABLE            = var.glossary_table_name
+      GLOSSARY_VERSION          = tostring(var.glossary_version)
+      GLOSSARY_CACHE_SECONDS    = tostring(var.glossary_cache_seconds)
+      CLASSIFIER_MODEL_BUCKET   = var.classifier_model_bucket
+      CLASSIFIER_MODEL_PREFIX   = var.classifier_model_prefix
       OIDC_CLIENT_ID            = "rag-query-prep"
       OIDC_CLIENT_SECRET        = var.query_prep_client_secret
       OIDC_AZP_ALLOWLIST        = "rag-pii-hydration"
@@ -469,6 +481,19 @@ resource "aws_lambda_function" "retrieve" {
       EMBEDDING_API_KEY            = var.embedding_api_key
       EMBEDDING_TIMEOUT_SECONDS    = tostring(var.embedding_timeout_seconds)
       EMBEDDING_COST_PER_1K_TOKENS = tostring(var.embedding_cost_per_1k_tokens)
+      OPENSEARCH_KNN_EF_SEARCH     = tostring(var.opensearch_knn_ef_search)
+      OPENSEARCH_QUERY_TIMEOUT_MS  = tostring(var.opensearch_query_timeout_ms)
+      RETRIEVAL_DENSE_ONLY         = tostring(var.retrieval_dense_only)
+      RERANK_PROVIDER              = local.rerank_provider
+      RERANK_URL                   = local.rerank_url
+      RERANK_MODEL                 = local.rerank_model
+      RERANK_BEDROCK_MODEL_ARN     = var.rerank_bedrock_model_arn
+      RERANK_TIMEOUT_MS            = tostring(local.rerank_timeout_ms)
+      LLM_MODE                     = var.llm_mode
+      LLM_BASE_URL                 = var.llm_base_url
+      LLM_API_KEY                  = var.llm_api_key
+      LLM_MODEL                    = var.llm_model
+      LLM_TIMEOUT_SECONDS          = tostring(var.llm_timeout_seconds)
       OIDC_CLIENT_ID               = "rag-retrieve"
       OIDC_CLIENT_SECRET           = var.retrieve_client_secret
       OIDC_AZP_ALLOWLIST           = "rag-query-prep"
@@ -477,10 +502,10 @@ resource "aws_lambda_function" "retrieve" {
   }
 
   dynamic "vpc_config" {
-    for_each = var.env == "prod" && length(var.lambda_subnet_ids) > 0 ? [1] : []
+    for_each = var.env == "prod" && length(local.retrieve_subnet_ids) > 0 ? [1] : []
 
     content {
-      subnet_ids         = var.lambda_subnet_ids
+      subnet_ids         = local.retrieve_subnet_ids
       security_group_ids = [aws_security_group.retrieve.id]
     }
   }

@@ -222,3 +222,18 @@ output "retrieve_security_group_id" {
   description = "Retrieval worker security group id for the OpenSearch egress and ingress."
   value       = aws_security_group.retrieve.id
 }
+
+output "glossary_table_name" {
+  description = "Versioned static glossary table name."
+  value       = aws_dynamodb_table.glossary.name
+}
+
+output "glossary_table_arn" {
+  description = "Versioned static glossary table ARN."
+  value       = aws_dynamodb_table.glossary.arn
+}
+
+output "glossary_seed_role_arn" {
+  description = "Role that may write glossary items."
+  value       = aws_iam_role.glossary_seed.arn
+}

@@ -255,9 +255,14 @@ variable "cancel_ttl_seconds" {
 }
 
 variable "llm_mode" {
-  description = "LLM client mode: test_double in C5, openai for the configured endpoint."
+  description = "LLM client mode: openai for the configured endpoint."
   type        = string
-  default     = "test_double"
+  default     = "openai"
+
+  validation {
+    condition     = contains(["test_double", "openai"], var.llm_mode)
+    error_message = "llm_mode must be test_double or openai."
+  }
 }
 
 variable "llm_base_url" {
@@ -267,16 +272,61 @@ variable "llm_base_url" {
 }
 
 variable "llm_api_key" {
-  description = "LLM API key; empty for the deterministic test double."
+  description = "LLM API key; set out of band from rag/<env>/llm/api-key."
   type        = string
   sensitive   = true
   default     = ""
 }
 
 variable "llm_model" {
-  description = "LLM model id."
+  description = "Standard-tier LLM model id."
   type        = string
-  default     = "local-test-double"
+  default     = "llama3.2:3b"
+}
+
+variable "llm_low_model" {
+  description = "Low-tier LLM model id used for escalation."
+  type        = string
+  default     = "llama3.2:3b"
+}
+
+variable "nli_verify_enabled" {
+  description = "Load the NLI claim verifier from the classifier model store."
+  type        = bool
+  default     = false
+}
+
+variable "classifier_model_bucket" {
+  description = "Classifier model store bucket name."
+  type        = string
+}
+
+variable "classifier_model_bucket_arn" {
+  description = "Classifier model store bucket ARN."
+  type        = string
+}
+
+variable "classifier_model_prefix" {
+  description = "Key prefix inside the classifier model store; empty reads the bucket root."
+  type        = string
+  default     = ""
+}
+
+variable "llm_egress_subnet_ids" {
+  description = "Private subnets with the single LLM egress route; empty locally."
+  type        = list(string)
+  default     = []
+}
+
+variable "llm_egress_cidrs" {
+  description = "Approved LLM endpoint CIDRs the answer worker may reach; empty locally."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = !contains(var.llm_egress_cidrs, "0.0.0.0/0")
+    error_message = "The LLM egress allowlist must name the approved hosts, not the internet."
+  }
 }
 
 variable "llm_timeout_seconds" {

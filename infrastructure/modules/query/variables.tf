@@ -497,3 +497,130 @@ variable "private_tenant" {
   type        = bool
   default     = false
 }
+
+variable "glossary_table_name" {
+  description = "Versioned static glossary table name."
+  type        = string
+}
+
+variable "glossary_version" {
+  description = "Glossary version the query preparation worker reads; matches the committed fixture."
+  type        = number
+  default     = 1
+}
+
+variable "glossary_cache_seconds" {
+  description = "Glossary cache lifetime in the query preparation worker."
+  type        = number
+  default     = 300
+}
+
+variable "classifier_model_bucket" {
+  description = "Classifier model store bucket name."
+  type        = string
+}
+
+variable "classifier_model_bucket_arn" {
+  description = "Classifier model store bucket ARN."
+  type        = string
+}
+
+variable "classifier_model_prefix" {
+  description = "Key prefix inside the classifier model store; empty reads the bucket root."
+  type        = string
+  default     = ""
+}
+
+variable "llm_mode" {
+  description = "LLM client mode for the query rewrite: test_double or openai."
+  type        = string
+  default     = "openai"
+
+  validation {
+    condition     = contains(["test_double", "openai"], var.llm_mode)
+    error_message = "llm_mode must be test_double or openai."
+  }
+}
+
+variable "llm_base_url" {
+  description = "OpenAI-standard chat-completions base URL used for the one query rewrite."
+  type        = string
+  default     = "http://localhost:11434/v1"
+}
+
+variable "llm_api_key" {
+  description = "LLM API key; set out of band from rag/<env>/llm/api-key."
+  type        = string
+  sensitive   = true
+  default     = ""
+}
+
+variable "llm_model" {
+  description = "LLM model id used for the query rewrite."
+  type        = string
+  default     = "llama3.2:3b"
+}
+
+variable "llm_timeout_seconds" {
+  description = "HTTP timeout for the query rewrite."
+  type        = number
+  default     = 30
+}
+
+variable "rerank_url" {
+  description = "TEI reranker base URL used by the local profile."
+  type        = string
+  default     = "http://rerank:8080"
+}
+
+variable "rerank_timeout_ms" {
+  description = "Local reranker timeout; the AWS profile uses 300 ms."
+  type        = number
+  default     = 2000
+}
+
+variable "rerank_bedrock_model_arn" {
+  description = "Optional Bedrock rerank model ARN overriding amazon.rerank-v1:0."
+  type        = string
+  default     = ""
+}
+
+variable "opensearch_knn_ef_search" {
+  description = "HNSW ef_search used by every dense query."
+  type        = number
+  default     = 100
+}
+
+variable "opensearch_query_timeout_ms" {
+  description = "Timeout applied to every OpenSearch query."
+  type        = number
+  default     = 500
+}
+
+variable "retrieval_dense_only" {
+  description = "Dense-only debug path; must stay false in deployed profiles."
+  type        = bool
+  default     = false
+
+  validation {
+    condition     = var.env != "prod" || !var.retrieval_dense_only
+    error_message = "retrieval_dense_only is a local debug path and must be false in prod."
+  }
+}
+
+variable "llm_egress_subnet_ids" {
+  description = "Private subnets with the single LLM egress route; empty locally."
+  type        = list(string)
+  default     = []
+}
+
+variable "llm_egress_cidrs" {
+  description = "Approved LLM endpoint CIDRs the retrieve worker may reach; empty locally."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = !contains(var.llm_egress_cidrs, "0.0.0.0/0")
+    error_message = "The LLM egress allowlist must name the approved hosts, not the internet."
+  }
+}
