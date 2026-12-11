@@ -162,10 +162,13 @@ export function ChatPage() {
   const handleEvent = useCallback(
     (exchangeId: string, event: StreamEvent) => {
       // A reconnect replays from Last-Event-ID and can repeat the boundary
-      // event. The edge also injects a synthetic seq-1 status next to the
-      // worker's own seq-1 event, so type plus seq is the idempotency key.
+      // event. The edge also injects a synthetic seq-1 budget status next to the
+      // worker's own seq-1 status, so a status keys on its code as well.
       const seen = seenEventsRef.current.get(exchangeId) ?? new Set<string>();
-      const eventKey = `${event.type}:${event.seq}`;
+      const eventKey =
+        event.type === "status"
+          ? `${event.type}:${event.seq}:${event.status ?? ""}`
+          : `${event.type}:${event.seq}`;
       if (seen.has(eventKey)) {
         return;
       }
