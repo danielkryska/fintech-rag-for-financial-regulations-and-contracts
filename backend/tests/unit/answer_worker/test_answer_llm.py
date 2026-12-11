@@ -152,6 +152,39 @@ def test_the_openai_client_returns_permanent_on_client_error() -> None:
     assert raised.value.code is ErrorCode.CONFIGURATION
 
 
+def test_the_openai_client_returns_transient_on_a_malformed_stream_chunk() -> None:
+    client = OpenAIChatClient(
+        base_url="http://llm.test/v1",
+        api_key=None,
+        model="local-model",
+        timeout_seconds=5,
+        http_client=_mock_client("data: {not json\n\n"),
+    )
+
+    with pytest.raises(TransientError) as raised:
+        _collect(client)
+
+    assert raised.value.code is ErrorCode.DEPENDENCY_UNAVAILABLE
+
+
+def test_the_openai_client_returns_transient_on_a_timeout() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("timed out", request=request)
+
+    client = OpenAIChatClient(
+        base_url="http://llm.test/v1",
+        api_key=None,
+        model="local-model",
+        timeout_seconds=5,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+
+    with pytest.raises(TransientError) as raised:
+        _collect(client)
+
+    assert raised.value.code is ErrorCode.DEPENDENCY_UNAVAILABLE
+
+
 def test_the_openai_client_requires_a_base_url() -> None:
     client = OpenAIChatClient(
         base_url="",

@@ -99,6 +99,28 @@ def test_tei_client_error_is_permanent() -> None:
     assert raised.value.code is ErrorCode.CONFIGURATION
 
 
+def test_tei_timeout_is_transient() -> None:
+    class TimeoutHttpClient:
+        async def post(
+            self,
+            url: str,
+            *,
+            json: dict[str, Any],
+            headers: dict[str, str] | None = None,
+        ) -> httpx.Response:
+            raise httpx.ReadTimeout("timed out", request=httpx.Request("POST", url))
+
+    repository = TeiRerankRepository(
+        "http://tei:8080",
+        model="BAAI/bge-reranker-v2-m3",
+        timeout_seconds=2.0,
+        http_client=TimeoutHttpClient(),  # type: ignore[arg-type]
+    )
+
+    with pytest.raises(TransientError):
+        asyncio.run(repository.score("q", ["p"]))
+
+
 def test_tei_malformed_response_is_transient() -> None:
     client = FakeHttpClient(httpx.Response(200, json={"unexpected": True}))
 

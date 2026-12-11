@@ -157,6 +157,19 @@ def test_pii_like_output_is_rejected_after_the_retry() -> None:
     assert llm.calls == 2
     assert _events(state)[-1].outcome == "insufficientContext"
     assert state.audit.records[0].reason_code == "PII_EMAIL"
+    assert "analyst@bank.ch" not in _texts(_events(state))
+    assert not [event for event in _events(state) if event.type == "token"]
+    assert "analyst@bank.ch" not in state.audit.records[0].model_dump_json()
+
+
+def test_the_model_never_sees_the_resolved_pii_value() -> None:
+    state = harness(llm=FakeLLM())
+
+    _run(state)
+
+    rendered = state.llm.prompts[0].model_dump_json()
+    assert "<Person_17>" in rendered
+    assert "Synthetic Name" not in rendered
 
 
 def test_verification_not_entailed_regenerates_once_then_insufficient() -> None:

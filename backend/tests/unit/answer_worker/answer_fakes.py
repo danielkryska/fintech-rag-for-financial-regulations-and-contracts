@@ -141,6 +141,7 @@ class FakeLLM(ChatClient):
         self.cancel_on_chunk = cancel_on_chunk
         self.calls = 0
         self.models: list[str | None] = []
+        self.prompts: list[AnswerPrompt] = []
 
     @property
     def model_id(self) -> str:
@@ -156,6 +157,7 @@ class FakeLLM(ChatClient):
     ) -> ChatUsage:
         self.calls += 1
         self.models.append(model)
+        self.prompts.append(prompt)
         if self.error is not None:
             raise self.error
         if self.texts:
