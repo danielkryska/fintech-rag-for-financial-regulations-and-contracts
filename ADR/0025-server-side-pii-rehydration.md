@@ -194,7 +194,7 @@ flowchart TD
 - **Negative:** resolved values transit the internal answer queue and are briefly held in answer-worker memory; both paths are encrypted in transit and at rest and stay in-boundary. The context-builder role gains KMS use and must be added to the key policy.
 - **Follow-ups:**
   - Update the dedicated key's role list in SECURITY.md to the PII redaction, PII hydration and context-builder roles, and remove the answer role (Major; owner: security review, at acceptance).
-  - Update the role panels and ADR citations in `step3_lvl3_v1_context-builder.drawio`, `step3_lvl3_v1_pii-hydration-worker.drawio`, and the step-3 Level 3 drawings, and annotate the current Level 2 v9 drawing to cite this ADR (Major; owner: `/create-c4`).
+  - Update the role panels and ADR citations in `step3_lvl3_v2_context-builder.drawio`, `step3_lvl3_v2_pii-hydration-worker.drawio`, and the step-3 Level 3 drawings, and annotate the current Level 2 v10 drawing to cite this ADR (Major; owner: `/create-c4`).
   - Reword `context-requested.schema.json` so the PII block is "not read by retrieval; never logged; the context builder decrypts it to build the answer map" (Minor; owner: backend-dev).
   - Reconcile the ADR-0015 SSE exemplar wording through `/update-docs` (Minor; owner: `/update-docs`).
   - Record the re-hydration audit event fields in ADR-0016 (Minor; owner: audit design).
