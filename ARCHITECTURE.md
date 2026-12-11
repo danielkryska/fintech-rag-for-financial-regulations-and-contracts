@@ -237,13 +237,13 @@ Search (retrieve worker, both queries in parallel with identical filters)
 // The low-tier path adds { "term": { "docClass": "general" } } to FILTER (ADR-0022); standard queries retrieve every class.
 
 // BM25 query
-{ "size": 20, "timeout": "500ms", "_source": ["chunkId", "parentId", "docId", "pageStart", "pageEnd", "sectionPath", "entityIds"],
+{ "size": 20, "timeout": "500ms", "_source": ["chunkId", "parentId", "docId", "pageStart", "pageEnd", "sectionPath", "entityIds", "text"],
   "query": { "bool": {
     "must": [ { "multi_match": { "query": "<bm25Query>", "fields": ["text", "title^2"], "minimum_should_match": "30%" } } ],
     "filter": FILTER } } }
 
 // k-NN query
-{ "size": 20, "timeout": "500ms", "_source": ["chunkId", "parentId", "docId", "pageStart", "pageEnd", "sectionPath", "entityIds"],
+{ "size": 20, "timeout": "500ms", "_source": ["chunkId", "parentId", "docId", "pageStart", "pageEnd", "sectionPath", "entityIds", "text"],
   "query": { "knn": { "embedding": { "vector": [/* 1024 floats */], "k": 20,
     "method_parameters": { "ef_search": 100 },
     "filter": { "bool": { "filter": FILTER } } } } } }
