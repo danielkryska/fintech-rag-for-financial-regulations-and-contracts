@@ -150,7 +150,8 @@ and `HOST_GATEWAY_IP` reachable from the MiniStack container.
 keep for seven days (`INDEX_OLD_VERSION_RETENTION_DAYS`, default 7). It reads `OPENSEARCH_URL`,
 `CHUNKS_TABLE=rag-chunks-local`, and `EMBEDDING_MODEL=bge-m3` from `local/.env.local` (the defaults
 in `local/.env.example`). A missing cached vector stops the rebuild with `DEPENDENCY_UNAVAILABLE`
-rather than re-embedding.
+rather than re-embedding. The full procedure, including verification, rollback, and tuning, is in
+[the index rebuild runbook](docs/runbooks/index-rebuild.md).
 
 ## Observability
 

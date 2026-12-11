@@ -183,7 +183,7 @@ local/
   ner-service/  Dockerfile  app.py  requirements.txt
   otel/collector.yaml  prometheus/prometheus.yml  grafana/dashboards/  grafana/provisioning/
 docs/
-  v1-scope.md  runbooks/evaluation.md
+  v1-scope.md  runbooks/evaluation.md  runbooks/index-rebuild.md
 LOCAL_RUNBOOK.md
 .github/workflows/ci.yml
 Makefile
@@ -245,6 +245,7 @@ Search (retrieve worker, both queries in parallel with identical filters)
 // k-NN query
 { "size": 20, "timeout": "500ms", "_source": ["chunkId", "parentId", "docId", "pageStart", "pageEnd", "sectionPath", "entityIds"],
   "query": { "knn": { "embedding": { "vector": [/* 1024 floats */], "k": 20,
+    "method_parameters": { "ef_search": 100 },
     "filter": { "bool": { "filter": FILTER } } } } } }
 Then, in utils/:
 1.  Fusion: reciprocal rank fusion, score = sum of 1 / (60 + rank), plus ENTITY_BOOST (default 0.01) per entity id shared with the query.
