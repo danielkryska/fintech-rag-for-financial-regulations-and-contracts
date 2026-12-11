@@ -9,7 +9,7 @@ ingress), ADR-0011 (query-time permissions), ADR-0013 (guardrails), ADR-0021 (ba
 
 ## v1 security baseline
 
-No component reaches AWS over the internet, with one exception: the answer worker calls the approved DeepSeek LLM API and the evaluation judge calls the approved judge API (see LLM API egress below). The VPC has no general internet gateway or NAT; every AWS API call goes through a VPC endpoint; every store is encrypted with KMS and denies non-TLS access. The emulator doesn't enforce networking, so these rules are proved by code review, TFLint and the release checklist, not by local runs.
+No component reaches AWS over the internet, with one exception: the answer worker and the retrieve-rerank worker's single query rewrite call the approved DeepSeek LLM API, and the evaluation judge calls the approved judge API (see LLM API egress below). The VPC has no general internet gateway or NAT; every AWS API call goes through a VPC endpoint; every store is encrypted with KMS and denies non-TLS access. The emulator doesn't enforce networking, so these rules are proved by code review, TFLint and the release checklist, not by local runs.
 Network (network/vpc, applied once per environment)
 Item
 Setting
@@ -62,7 +62,7 @@ Stores
 • ElastiCache Valkey: in-transit encryption, at-rest encryption, an RBAC user per service. Locally: no TLS, password from .env.local.
 • Secrets Manager: rag/<env>/oidc/<client> holds each Keycloak client secret; read once at cold start and cached for 5 minutes.
 LLM API egress (v1 exception)
-• The answer worker (DeepSeek) and the evaluation judge are the only components allowed to reach the public internet. They call the approved OpenAI-standard endpoint(s) over HTTPS.
+• The answer worker (DeepSeek), the retrieve-rerank worker's single query-rewrite call, and the evaluation judge are the only components allowed to reach the public internet. They call the approved OpenAI-standard endpoint(s) over HTTPS.
 • Production: a dedicated egress proxy/NAT is the only route, restricted to the approved LLM hosts; no other destination is allowed.
 • Local: the workers call an OpenAI-compatible local endpoint or test double inside the Docker network; the emulator does not require public egress.
 • The LLM API key lives in Secrets Manager; it is never logged or sent to the browser.
