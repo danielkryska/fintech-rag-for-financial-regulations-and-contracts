@@ -264,6 +264,14 @@ Budget-exhausted notice on the stream
 The drawings leave the notice representation open
 A `status` StreamEvent with code `budget_exhausted` accompanies the retrieval-only answer; no new event type is added
 The stream event contract has one status code field, and the notice must not look like an error
+Document classes (docClass)
+The `Entitlements.classes` field is described as the document classes the caller may retrieve
+v1 grants the all-class view (general, regulated, client) to every authenticated caller; the per-caller class restriction is the ADR-0022 stage-2 risk-tier work and arrives in C6 from the directory
+The v1 directory has no per-caller class attribute and the happy path uses one tenant; recording the all-class view keeps the contract honest without a fail-open implication
+Answer stream audit keys
+ADR-0016 and the Level 3 edge drawing use one key template for every audit writer
+The edge writes deterministic kind-based keys `audit/<tenant>/<yyyy>/<mm>/<dd>/<msgId>/stream/{open,close,cancel,quota_budget_exhausted,quota_unavailable}.json` with `If-None-Match: *`
+Same one-shot append-only semantics as ADR-0016; the deterministic per-kind key stops a retried stream event from duplicating the record while each kind stays distinct
 
 ## Open alignment (A1)
 
