@@ -372,6 +372,17 @@ def test_a_permanent_llm_error_emits_an_error_event_and_failed_audit() -> None:
     assert state.stream.expired == 1
 
 
+def test_a_permanent_low_tier_error_records_the_low_tier_model() -> None:
+    state = harness(llm=FakeLLM(error=PermanentError(ErrorCode.CONFIGURATION, "bad")))
+
+    _run(state, make_ready(riskTier="low"))
+
+    record = state.audit.records[0]
+    assert record.outcome == "failed"
+    assert record.reason_code == "CONFIGURATION"
+    assert record.model == "low-model"
+
+
 def test_a_transient_llm_error_emits_an_error_and_propagates() -> None:
     state = harness(llm=FakeLLM(error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "down")))
 

@@ -133,7 +133,8 @@ def test_a_low_tier_is_promoted_when_the_evidence_is_not_general() -> None:
     entry = state.audit.entries[0]
     assert entry.counts["tierPromoted"] == 1
     assert entry.counts["lowTier"] == 0
-    assert entry.classifier_version == "evidence-v1"
+    assert entry.classifier_version is None
+    assert entry.classifier_versions == {"evidence": "evidence-v1"}
 
 
 def test_a_low_tier_stays_low_with_general_evidence() -> None:
@@ -185,6 +186,7 @@ def test_the_tier_reasons_and_versions_reach_the_answer_and_audit() -> None:
     assert result.evidenceVersion == "evidence-v1"
     entry = state.audit.entries[0]
     assert entry.reason_codes == ["LOOKUP_INTENT", "GENERAL_ONLY"]
+    assert entry.classifier_version == "risk-v7"
     assert entry.classifier_versions == {"risk": "risk-v7", "evidence": "evidence-v1"}
 
 

@@ -265,6 +265,7 @@ class AnswerService:
                     rehydrated=0,
                     unknown_keys=0,
                     reason=str(exc.code),
+                    model=model,
                     now=now,
                 )
                 return None

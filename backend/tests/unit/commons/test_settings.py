@@ -86,7 +86,8 @@ def test_answer_verification_reads_the_environment() -> None:
 def test_the_default_llm_client_settings_are_local_safe() -> None:
     settings = Settings.from_env({})
 
-    assert settings.llm_model == "llama3.2:3b"
+    assert settings.llm_model == "qwen2.5:7b-instruct"
+    assert settings.llm_low_model == "llama3.2:3b"
     assert settings.llm_base_url == "http://localhost:11434/v1"
     assert settings.llm_secret_arn == ""
 
@@ -332,7 +333,8 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa
     assert defaults.private_tenant is False
     assert defaults.llm_secret_arn == ""
     assert defaults.llm_base_url == "http://localhost:11434/v1"
-    assert defaults.llm_model == "llama3.2:3b"
+    assert defaults.llm_model == "qwen2.5:7b-instruct"
+    assert defaults.llm_low_model == "llama3.2:3b"
     assert defaults.llm_timeout_seconds == 30.0
     assert defaults.llm_cost_in_per_1k == 0.0
     assert defaults.llm_cost_out_per_1k == 0.0

@@ -379,8 +379,10 @@ def _reason_codes(job: ContextRequested, extra: tuple[str, ...]) -> tuple[str, .
 
 def _audit_entry(job: ContextRequested, outcome: _Outcome) -> AuditEntry:
     versions = {"evidence": EVIDENCE_VERSION}
+    risk_version: str | None = None
     if job.provisionalTier is not None and job.provisionalTier.classifierVersion:
-        versions["risk"] = job.provisionalTier.classifierVersion
+        risk_version = job.provisionalTier.classifierVersion
+        versions["risk"] = risk_version
     return AuditEntry(
         tenant=job.tenant,
         stage=AUDIT_STAGE,
@@ -389,7 +391,7 @@ def _audit_entry(job: ContextRequested, outcome: _Outcome) -> AuditEntry:
         actor_id=job.userId,
         reason_code=outcome.reason,
         reason_codes=list(outcome.reasons),
-        classifier_version=EVIDENCE_VERSION,
+        classifier_version=risk_version,
         classifier_versions=versions,
         counts=dict(outcome.counts),
     )
