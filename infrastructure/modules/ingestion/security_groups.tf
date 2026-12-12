@@ -1,6 +1,7 @@
-# The ingestion workers egress only to the VPC interface endpoints; the target
-# has no internet gateway and no NAT. MiniStack runs Lambda in-process, so the
-# group is attached only in the prod VPC configuration.
+# The ingestion workers egress only to the VPC interface endpoints; their subnets
+# use route tables with no default route, so the production LLM-egress path is
+# unreachable from them. MiniStack runs Lambda in-process, so the group is
+# attached only in the prod VPC configuration.
 resource "aws_security_group" "worker" {
   name        = "${var.name_prefix}-ingestion-worker-${var.env}"
   description = "Ingestion workers egress to VPC endpoints (${var.env})"
