@@ -7,14 +7,18 @@ Podman), GNU Make, Python 3.12 with Poetry, and Node.js 22.
 1. `make bootstrap` creates the gitignored `local/.env.local` with generated local secrets, and
    copies `ui/.env.example` to `ui/.env.local` when the UI file does not exist. `make up` runs it
    for you; run it first if you want to inspect the generated values.
-2. `make up` starts MiniStack (AWS emulation), Keycloak, OpenSearch, the NER service, Valkey, the
-   edge streaming service, and the observability stack (Jaeger, the OTel collector, Prometheus,
-   and Grafana), and prints their endpoints.
+2. `make up` starts MiniStack (AWS emulation), Keycloak, OpenSearch, the NER service, the TEI
+   reranker, Valkey, the edge streaming service, and the observability stack (Jaeger, the OTel
+   collector, Prometheus, and Grafana), and prints their endpoints.
 3. Deploy the backend into MiniStack: `make tf-bootstrap` (one-time state bucket), then
    `make tf-network`, then `make tf-apply`. `make tf-apply` stages the Lambda dependencies, lets
    Terraform pack the handler and layer artifacts, and creates the API Gateway routes; it also
-   creates the C5 question, quota, and feedback tables and the five FIFO query queues with their
-   DLQs (described under [Chat vertical slice (C5)](#chat-vertical-slice-c5)). `make identity-check`
+   creates the C5 question, quota, and feedback tables, the C6 glossary table and classifier-model
+   bucket, and the five FIFO query queues with their DLQs (described under
+   [Chat vertical slice (C5)](#chat-vertical-slice-c5)). Then run `make llm-secret` to write the
+   local LLM API key from `local/.env.local` into the MiniStack secret, `make classifier-publish`
+   to publish the classifier fixtures, and `make glossary-seed` once to load the versioned acronym
+   fixture. `make identity-check`
    verifies the Keycloak realm, clients, and users, the `rag-bff` → `rag-pii-hydration` →
    `rag-query-prep` → `rag-retrieve` → `rag-context-builder` → `rag-answer` token-exchange chain,
    and the `rag-edge` audience on the browser token. It also creates the `rag-pii-map-local`
@@ -56,6 +60,7 @@ The OIDC issuer is the Keycloak realm `rag`; the local users, roles, and clients
 | Edge streaming service | <http://localhost:8081> | SSE `GET /stream/{msgId}` and `POST /stream/{msgId}/cancel` |
 | UI dev server | <http://localhost:5173> | Chat, Files, and Upload |
 | NER service | <http://localhost:8000> | PII detection for ingestion and query hydration |
+| Reranker (TEI) | <http://localhost:8090> | Cross-encoder `BAAI/bge-reranker-v2-m3` over the top-20 candidates |
 
 ## Chat vertical slice (C5)
 
@@ -82,6 +87,15 @@ The C5 path uses these stores and queues, created by `make tf-apply` in MiniStac
 - Valkey stream `answer:{msgId}` (`XADD`, `MAXLEN ~ 2000`, one-hour TTL) and key `cancel:{msgId}`.
   The edge service relays the stream as SSE using the Valkey entry id as the SSE `id`, so a
   reconnect with `Last-Event-ID` resumes without replaying earlier events.
+- C6 adds DynamoDB `rag-glossary-local` with the versioned acronym definitions that query prep
+  expands into the BM25 and embedding text, and the shared `rag-classifier-models-local` bucket
+  with `active.json` and the per-file artifacts the NLI verifier loads when enabled.
+  `make glossary-seed` writes the glossary fixture and `make classifier-publish` writes the model
+  fixtures.
+- The local query-prep classifier runs the rules tier: the emulated Lambda is musl, which has no
+  onnxruntime wheel, so the risk model cannot load and each decision is audited as
+  `classifier_version=risk-unavailable` with the `MODEL_UNAVAILABLE` reason. Production loads the
+  ONNX risk model from `rag-classifier-models`.
 
 ### Identity chain
 
@@ -90,18 +104,23 @@ Every hop exchanges the caller's token on behalf of the user (OBO): `rag-bff` �
 The browser's token also carries the `rag-edge` audience for the stream and cancel routes.
 `make identity-check` performs each exchange and fails with the missing client or claim.
 
-### Deterministic C5 answers
+### Answer generation
 
-The answer worker defaults to `LLM_MODE=test_double`, the deterministic in-repo test double, so C5
-needs no generation model. Generation through Ollama arrives with the local-model wiring; the
-answer Lambda's `LLM_MODE`, `LLM_BASE_URL`, and `LLM_MODEL` come from the answer module, whose
-`LLM_MODE` default is `test_double`. Ollama is still required for the `bge-m3` embedding worker
-(next section).
+The answer worker uses one OpenAI-standard chat-completions client in both profiles; there is no
+other generation mode. Locally it calls Ollama; the Terraform answer module points `LLM_BASE_URL`
+at `http://host.docker.internal:11434/v1`, host-facing runs use `http://localhost:11434/v1`, and
+the standard and low tiers use `LLM_MODEL` and `LLM_LOW_MODEL`. The API key is read from Secrets
+Manager through `LLM_SECRET_ARN` and cached for five minutes; the settings carry no LLM key.
+Production points the same client at the approved DeepSeek endpoint. Unit tests inject a
+deterministic client directly. The retrieve worker's single query rewrite uses the same client and
+settings. Ollama is also required for the `bge-m3` embedding worker (next section); the Compose
+`rerank` service serves the cross-encoder.
 
 ### Exercise the chat end to end
 
 1. Start and deploy the stack: `make up`, `make tf-bootstrap` (first run only), `make tf-network`,
-   `make tf-apply`, then `make identity-check`.
+   `make tf-apply`, `make llm-secret`, `make classifier-publish`, `make glossary-seed`, then
+   `make identity-check`.
 2. Seed a document. Sign in as `rita` (the `records-admin` user in `/acme/geneva`; password
    `RAG_RITA_PASSWORD` in `local/.env.local`), open **Upload files**, choose a synthetic PDF from
    `backend/tests/fixtures/manual/pdfs/` (for example `m7-c4-multisection.pdf`; regenerate them
@@ -134,13 +153,25 @@ answer Lambda's `LLM_MODE`, `LLM_BASE_URL`, and `LLM_MODEL` come from the answer
 
 ## Local model prerequisite
 
-The embedding worker runs inside MiniStack and reaches host Ollama through `host.docker.internal`.
-When Podman/WSL is in use, `make bootstrap` writes `HOST_GATEWAY_IP` (the Podman/WSL host gateway,
-the Windows host) into `local/.env.local`, and `local/docker-compose.yml` maps
-`host.docker.internal` to it (falling back to `host-gateway` under Docker). Start Ollama on the host
-and pull the embedding model with `ollama pull bge-m3`. If the embedding worker logs
-`DEPENDENCY_UNAVAILABLE`, verify this path first: Ollama listening on the host, the model present,
-and `HOST_GATEWAY_IP` reachable from the MiniStack container.
+The embedding, answer, and retrieve workers run inside MiniStack and reach host Ollama through
+`host.docker.internal`. When Podman/WSL is in use, `make bootstrap` writes `HOST_GATEWAY_IP` (the
+Podman/WSL host gateway, the Windows host) into `local/.env.local`, and `local/docker-compose.yml`
+maps `host.docker.internal` to it (falling back to `host-gateway` under Docker). Start Ollama on
+the host and pull the models the local profile uses:
+
+```bash
+ollama pull qwen2.5:7b-instruct   # standard generation tier
+ollama pull llama3.2:3b           # low-risk generation tier
+ollama pull gemma2:9b             # evaluation judge
+ollama pull bge-m3                # embeddings
+```
+
+If the embedding worker logs `DEPENDENCY_UNAVAILABLE`, verify this path first: Ollama listening on
+the host, the model present, and `HOST_GATEWAY_IP` reachable from the MiniStack container.
+
+The reranker runs as the Compose `rerank` service on
+`ghcr.io/huggingface/text-embeddings-inference:cpu-1.8.2`, serving `BAAI/bge-reranker-v2-m3` with
+`--max-batch-tokens 4096`; it downloads the model into its volume on first start.
 
 ## Index rebuild
 

@@ -161,8 +161,15 @@ backend/
     embedding_worker/        # cache-first embeddings, IndexWriteJob hand-off (C4)
     index_writer/            # chunk items, hybrid index, aliases, rebuild (C4)
     workers/index_writer/data/index_template.json  # the index mapping source
-    # further slices (query, answer, evaluation) land by chunk with the same
-    # slice + layer shape; commons/ and contracts/ are shared
+    pii_hydration/           # server-side PII rehydration for the streamed answer (C5)
+    bff/                     # API routes for questions, documents, chunks, feedback (C5)
+    edge_stream/             # SSE relay and cancel (C5)
+    query_prep/              # glossary, guard rules, provisional risk tier (C6)
+    retrieve_rerank/         # hybrid search, fusion, rerank, query rewrite (C6)
+    context_builder/         # stage-2 evidence tier, citations, prompt budget (C6)
+    answer_worker/           # OpenAI-standard generation, citations, NLI verify (C5/C6)
+    # the evaluation slice lands by chunk with the same slice + layer shape;
+    # commons/ and contracts/ are shared
   scripts/   build_golden_set.py  train_risk_classifier.py  export_onnx_models.py  publish_models.py  seed_glossary.py  seed_golden_set.py
   tests/
     unit/<worker>/  contract/  integration/
@@ -234,7 +241,7 @@ Search (retrieve worker, both queries in parallel with identical filters)
 // FILTER: built by utils/filters.py; an empty aclGroups list raises before any call (fail closed)
 [ { "term": { "tenant": "acme" } },
   { "terms": { "aclGroups": ["/acme/geneva"] } } ]
-// The low-tier path adds { "term": { "docClass": "general" } } to FILTER (ADR-0022); standard queries retrieve every class.
+// The low-tier path does not filter docClass at retrieval: both tiers retrieve every class, and the context builder's stage-2 evidence check promotes the query unless every selected passage is from a general-class document (ADR-0022).
 
 // BM25 query
 { "size": 20, "timeout": "500ms", "_source": ["chunkId", "parentId", "docId", "pageStart", "pageEnd", "sectionPath", "entityIds", "text"],
@@ -317,8 +324,8 @@ rag-audit
 see A13
 Object Lock
 rag-classifier-models
-guard/<ver>/model.onnx, risk/<ver>/model.onnx, nli/<ver>/model.onnx + tokenizer files, active.json
-Versioning; active.json holds version + SHA-256 per model
+`<model>/<filename>` for the guard, risk, and nli bundles plus tokenizer files, and `active.json` at the bucket root
+Versioning; active.json holds the version and each file's SHA-256 and size
 rag-web-assets
 built UI
 Unused locally

@@ -9,16 +9,16 @@ ingress), ADR-0011 (query-time permissions), ADR-0013 (guardrails), ADR-0021 (ba
 
 ## v1 security baseline
 
-No component reaches AWS over the internet, with one exception: the answer worker and the retrieve-rerank worker's single query rewrite call the approved DeepSeek LLM API, and the evaluation judge calls the approved judge API (see LLM API egress below). The VPC has no general internet gateway or NAT; every AWS API call goes through a VPC endpoint; every store is encrypted with KMS and denies non-TLS access. The emulator doesn't enforce networking, so these rules are proved by code review, TFLint and the release checklist, not by local runs.
+No component reaches AWS over the internet. The only outbound path is the production-only LLM egress: the answer worker, the retrieve-rerank worker's single query rewrite, and the evaluation judge call the approved DeepSeek and judge endpoint(s) through a dedicated internet gateway and NAT, and only the dedicated LLM egress subnets carry a default route (see LLM API egress below). No other subnet has a default route; every AWS API call goes through a VPC endpoint; every store is encrypted with KMS and denies non-TLS access. The local profile has no public egress. The emulator doesn't enforce networking, so these rules are proved by code review, TFLint and the release checklist, not by local runs.
 Network (network/vpc, applied once per environment)
 Item
 Setting
 VPC
-10.40.0.0/16, DNS support and DNS hostnames on, no IGW, no NAT, default security group with no rules
+10.40.0.0/16, DNS support and DNS hostnames on, default security group with no rules; prod adds one internet gateway and one NAT gateway per AZ for the LLM egress only
 Subnets (prod: 3 AZs; local: 1 AZ)
-app 10.40.0.0/20, 10.40.16.0/20, 10.40.32.0/20; data 10.40.64.0/22, 10.40.68.0/22, 10.40.72.0/22; endpoints 10.40.80.0/24, 10.40.81.0/24, 10.40.82.0/24. All private
+app 10.40.0.0/20, 10.40.16.0/20, 10.40.32.0/20; data 10.40.64.0/22, 10.40.68.0/22, 10.40.72.0/22; endpoints 10.40.80.0/24, 10.40.81.0/24, 10.40.82.0/24. All private. Prod also creates LLM egress subnets: public 10.40.96.0/24, 10.40.97.0/24, 10.40.98.0/24 for the NAT gateways, and private 10.40.112.0/24, 10.40.113.0/24, 10.40.114.0/24 for the answer, rewrite, and judge calls; local creates neither
 Route tables
-One per AZ; routes only to local and to the gateway endpoints
+One per AZ for app, data, and endpoints; routes only to local and to the gateway endpoints. Prod adds an LLM egress public route table (0.0.0.0/0 to the internet gateway) and an LLM egress private route table (0.0.0.0/0 to the NAT), associated only with the LLM egress subnets
 Gateway endpoints
 s3, dynamodb; policies allow only rag-* buckets and tables plus the regional ECR layer bucket for image pulls
 Interface endpoints (private DNS on)
@@ -32,7 +32,7 @@ All traffic, to a KMS-encrypted log group, 90 days
 Outputs (read by infrastructure/ through terraform_remote_state)
 VPC id, subnet ids per tier, endpoint SG id, endpoint ids (S3, DynamoDB, execute-api), route table ids
 Security groups (in each module's security_groups.tf)
-• lambda-<slice>: egress 443 to the endpoint SG and the OpenSearch SG only.
+• lambda-<slice>: egress 443 to the endpoint SG and the OpenSearch SG only. In prod, the answer and retrieve Lambdas also allow egress 443 to var.llm_egress_cidrs and run in the LLM egress private subnets.
 • opensearch: ingress 443 from the indexing and retrieve Lambda SGs.
 • valkey: ingress 6379 from the answer worker and edge stream SGs.
 • alb-edge (internal ALB): ingress 443 from var.client_vpn_cidr; egress 8080 to edge-stream.
@@ -52,8 +52,8 @@ alias/rag-pii-map-<env>
 rag-pii-map table and the PII block in messages
 Dedicated, tightly scoped: only the PII redaction, PII hydration and context-builder roles may use it (ADR-0025)
 alias/rag-models-<env> (asymmetric, SIGN_VERIFY, RSA 2048)
-Signs active.json in the model store
-Fallback if the emulator lacks KMS Sign: SHA-256 check only, recorded in docs/v1-scope.md
+Signs `active.json` when `publish_models.py` is given a signing key
+The loader verifies each file's SHA-256 and size from `active.json`; it does not verify the KMS signature at load yet, so signing is not a load-time control (residual risk: docs/v1-scope.md)
 Stores
 • S3: block all public access, versioning, SSE-KMS with bucket key, access logs to rag-access-logs-<env>. Object Lock on rag-processed and rag-audit: mode GOVERNANCE locally with 1-day retention; mode COMPLIANCE in prod with retention from var.worm_retention_days. Take that value from ADR-0006, and if ADR-0006 doesn't state it, add it there. Temporary buckets expire objects after 1 day.
 • DynamoDB: SSE with the KMS key (rag-pii-map uses the dedicated key), point-in-time recovery and deletion protection in prod.
@@ -63,9 +63,9 @@ Stores
 • Secrets Manager: rag/<env>/oidc/<client> holds each Keycloak client secret; read once at cold start and cached for 5 minutes.
 LLM API egress (v1 exception)
 • The answer worker (DeepSeek), the retrieve-rerank worker's single query-rewrite call, and the evaluation judge are the only components allowed to reach the public internet. They call the approved OpenAI-standard endpoint(s) over HTTPS.
-• Production: a dedicated egress proxy/NAT is the only route, restricted to the approved LLM hosts; no other destination is allowed.
-• Local: the workers call an OpenAI-compatible local endpoint or test double inside the Docker network; the emulator does not require public egress.
-• The LLM API key lives in Secrets Manager; it is never logged or sent to the browser.
+• Production: a dedicated internet gateway and NAT gateway per AZ are the only route, and the answer and retrieve security groups allow egress 443 only to the approved LLM CIDRs; no other destination is allowed.
+• Local: the workers call a local OpenAI-compatible endpoint (Ollama, on the host or inside the Docker network); the local profile has no public egress.
+• The LLM API key lives in Secrets Manager, read through `LLM_SECRET_ARN` and cached for five minutes; the Lambda environment carries the ARN, not the key, and the LLM settings carry no key. The key is never logged or sent to the browser.
 
 Application rules (enforced in commons)
 • JWTs: RS256 only; check iss, aud, exp, nbf and azp; JWKS cached 10 minutes; any failure is a permanent INVALID_TOKEN.
