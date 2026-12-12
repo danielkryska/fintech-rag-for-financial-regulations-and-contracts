@@ -183,6 +183,8 @@ def test_the_reranker_reorders_the_candidates_and_reports_applied() -> None:
     assert result.search.degraded == []
     assert rerank.calls[0][0] == make_prepared().standaloneQuestion
     assert rerank.calls[0][1] == ["first", "second"]
+    assert state.audit.entries[0].counts["rerankApplied"] == 1
+    assert state.audit.entries[0].counts["rerankFallback"] == 0
 
 
 def test_a_reranker_timeout_keeps_the_fused_order() -> None:
@@ -197,6 +199,8 @@ def test_a_reranker_timeout_keeps_the_fused_order() -> None:
     assert [passage.chunkId for passage in result.passages] == [C1]
     assert result.search.rerank == "fallback"
     assert result.search.degraded == ["RERANK_FALLBACK"]
+    assert state.audit.entries[0].counts["rerankFallback"] == 1
+    assert state.audit.entries[0].counts["rerankApplied"] == 0
 
 
 def test_a_reranker_outage_keeps_the_fused_order() -> None:
@@ -562,7 +566,14 @@ def test_the_audit_entry_is_counts_only() -> None:
     entry = state.audit.entries[0]
     assert entry.stage == "retrieval"
     assert entry.msg_id == MSG_ID
-    assert entry.counts == {"bm25Hits": 1, "denseHits": 0, "candidates": 1, "passages": 1}
+    assert entry.counts == {
+        "bm25Hits": 1,
+        "denseHits": 0,
+        "candidates": 1,
+        "passages": 1,
+        "rerankApplied": 0,
+        "rerankFallback": 0,
+    }
     rendered = entry.model_dump_json()
     assert "supplier" not in rendered
     assert "OPAQUE" not in rendered

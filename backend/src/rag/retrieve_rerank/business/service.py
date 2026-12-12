@@ -210,6 +210,8 @@ class RetrievalService:
             "denseHits": result.dense_hits,
             "candidates": result.candidates,
             "passages": len(result.selected),
+            "rerankApplied": 1 if result.rerank_state == "applied" else 0,
+            "rerankFallback": 1 if result.rerank_state == "fallback" else 0,
         }
         if not result.selected:
             return _Outcome(
@@ -460,7 +462,14 @@ def _context(  # noqa: PLR0913 - one output message's explicit fields
 
 
 def _zero_counts() -> dict[str, int]:
-    return {"bm25Hits": 0, "denseHits": 0, "candidates": 0, "passages": 0}
+    return {
+        "bm25Hits": 0,
+        "denseHits": 0,
+        "candidates": 0,
+        "passages": 0,
+        "rerankApplied": 0,
+        "rerankFallback": 0,
+    }
 
 
 def _audit_entry(job: PreparedQueryMessage, outcome: _Outcome) -> AuditEntry:
