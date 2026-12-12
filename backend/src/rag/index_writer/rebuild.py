@@ -2,8 +2,8 @@
 
 This is not part of the Lambda path. An operator chooses the new index version
 and the embedding model whose cached vectors to use; the new physical index is
-loaded with refresh and replicas suspended, restored, and the aliases are
-swapped in one call. The old index is returned so the runbook can keep it for
+loaded with refresh and replicas suspended, restored, the aliases are swapped in
+one call and verified. The old index is returned so the runbook can keep it for
 the retention period before deleting it.
 """
 
@@ -97,7 +97,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     )
     print(
-        f"rebuilt {result.new_index} from the chunk store; aliases swapped; "
+        f"rebuilt {result.new_index} from the chunk store; aliases swapped and verified; "
         f"keep {result.old_index} for {result.keep_days} days"
     )
     return 0

@@ -55,6 +55,69 @@ def test_reads_local_stack_environment() -> None:
     assert settings.keycloak_url == "http://localhost:8080"
 
 
+def test_retrieval_tuning_reads_the_environment() -> None:
+    settings = Settings.from_env(
+        {
+            "RETRIEVAL_DENSE_ONLY": "true",
+            "OPENSEARCH_KNN_EF_SEARCH": "64",
+            "OPENSEARCH_QUERY_TIMEOUT_MS": "750",
+        }
+    )
+
+    assert settings.retrieval_dense_only is True
+    assert settings.opensearch_knn_ef_search == 64
+    assert settings.opensearch_query_timeout_ms == 750
+
+
+def test_answer_verification_reads_the_environment() -> None:
+    settings = Settings.from_env(
+        {
+            "NLI_VERIFY_ENABLED": "true",
+            "CLASSIFIER_MODEL_BUCKET": "rag-classifier-models-test",
+            "CLASSIFIER_MODEL_PREFIX": "classifiers",
+        }
+    )
+
+    assert settings.nli_verify_enabled is True
+    assert settings.classifier_model_bucket == "rag-classifier-models-test"
+    assert settings.classifier_model_prefix == "classifiers"
+
+
+def test_the_default_llm_client_settings_are_local_safe() -> None:
+    settings = Settings.from_env({})
+
+    assert settings.llm_model == "qwen2.5:7b-instruct"
+    assert settings.llm_low_model == "llama3.2:3b"
+    assert settings.llm_base_url == "http://localhost:11434/v1"
+    assert settings.llm_secret_arn == ""
+
+
+def test_the_llm_key_is_not_read_from_the_environment() -> None:
+    settings = Settings.from_env({"LLM_API_KEY": "should-not-be-read"})
+
+    assert not hasattr(settings, "llm_api_key")
+    assert settings.llm_secret_arn == ""
+
+
+def test_rerank_tuning_reads_the_environment() -> None:
+    settings = Settings.from_env(
+        {
+            "RERANK_PROVIDER": "tei",
+            "RERANK_URL": "http://tei:8080",
+            "RERANK_MODEL": "BAAI/bge-reranker-v2-m3",
+            "RERANK_TIMEOUT_MS": "1500",
+            "MIN_TOP_SCORE": "0.4",
+            "MIN_MARGIN": "0.1",
+        }
+    )
+
+    assert settings.rerank_provider == "tei"
+    assert settings.rerank_url == "http://tei:8080"
+    assert settings.rerank_timeout_ms == 1500
+    assert settings.min_top_score == 0.4
+    assert settings.min_margin == 0.1
+
+
 def test_region_falls_back_to_default_region() -> None:
     settings = Settings.from_env({"AWS_DEFAULT_REGION": "eu-west-1"})
 
@@ -268,9 +331,10 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa
     assert defaults.answer_audience == "rag-answer"
     assert defaults.prompt_budget_tokens == 6_000
     assert defaults.private_tenant is False
-    assert defaults.llm_mode == "test_double"
+    assert defaults.llm_secret_arn == ""
     assert defaults.llm_base_url == "http://localhost:11434/v1"
-    assert defaults.llm_model == "local-test-double"
+    assert defaults.llm_model == "qwen2.5:7b-instruct"
+    assert defaults.llm_low_model == "llama3.2:3b"
     assert defaults.llm_timeout_seconds == 30.0
     assert defaults.llm_cost_in_per_1k == 0.0
     assert defaults.llm_cost_out_per_1k == 0.0
@@ -315,9 +379,8 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa
             "ANSWER_AUDIENCE": "rag-answer-local",
             "PROMPT_BUDGET_TOKENS": "5000",
             "PRIVATE_TENANT": "true",
-            "LLM_MODE": "openai",
             "LLM_BASE_URL": "http://ollama:11434/v1",
-            "LLM_API_KEY": "llm-secret",
+            "LLM_SECRET_ARN": "arn:aws:secretsmanager:eu-central-1:1:secret:llm",
             "LLM_MODEL": "qwen2.5:7b-instruct",
             "LLM_TIMEOUT_SECONDS": "45",
             "LLM_COST_IN_PER_1K": "0.001",
@@ -359,9 +422,8 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa
     assert settings.answer_audience == "rag-answer-local"
     assert settings.prompt_budget_tokens == 5_000
     assert settings.private_tenant is True
-    assert settings.llm_mode == "openai"
     assert settings.llm_base_url == "http://ollama:11434/v1"
-    assert settings.llm_api_key == SecretStr("llm-secret")
+    assert settings.llm_secret_arn == "arn:aws:secretsmanager:eu-central-1:1:secret:llm"
     assert settings.llm_model == "qwen2.5:7b-instruct"
     assert settings.llm_timeout_seconds == 45.0
     assert settings.llm_cost_in_per_1k == 0.001

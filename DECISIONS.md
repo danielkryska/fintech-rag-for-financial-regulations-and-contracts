@@ -1,8 +1,8 @@
 # Decisions
 
-v1 implementation choices, scope cuts, and the open alignment item. Accepted high-level
-decisions live in [ADR/README.md](ADR/README.md); this file records the v1 implementation choices
-the ADRs leave open. If an ADR and this file disagree, the ADR wins.
+v1 implementation choices and scope cuts. Accepted high-level decisions live in
+[ADR/README.md](ADR/README.md); this file records the v1 implementation choices the ADRs leave
+open. If an ADR and this file disagree, the ADR wins.
 The local, gitignored working plan under `docs/plans/v1/` is a working copy; this file is the
 committed reference.
 
@@ -70,7 +70,7 @@ Private, no logging of inputs
 Guard, risk and NLI classifiers
 ONNX Runtime on CPU, models in the S3 model store with active.json + SHA-256
 Same
-As in the level 3 drawings
+As in the level 3 drawings. The risk classifier's ONNX path runs in production and in host unit tests; the emulated musl Lambda cannot load onnxruntime, so the local tier is always standard and audited `risk-unavailable` with `MODEL_UNAVAILABLE` (ADR-0023). The guard runs its rule pre-filter; the ONNX guard and NLI artifacts are not built in v1.
 Identity
 Keycloak ≥ 26.2 container, realm rag, standard token exchange (RFC 8693) for on-behalf-of tokens
 Corporate OIDC identity provider
@@ -104,12 +104,14 @@ ruff + mypy (strict) + pytest for Python; ESLint + tsc --noEmit + Vitest for UI;
 Same
 Required by the CI section
 
-**LLM access:** the answer worker and the evaluation judge call the approved OpenAI-standard
-chat-completions endpoint(s); in the full-system target the answer model is DeepSeek and the judge
-is a different model family. Production uses a dedicated egress proxy/NAT restricted to those
-endpoints; local development uses Ollama with small models (for example `llama3.2:3b` for answers,
-a different family for the judge) on `localhost:11434` and needs no internet egress. This is the
-single documented internet-egress exception; no other component reaches the public internet.
+**LLM access:** the answer worker, the retrieve-rerank worker's single query rewrite, and the
+evaluation judge call the approved OpenAI-standard chat-completions endpoint(s); in the full-system
+target the answer model is DeepSeek and the judge is a different model family. Production uses a
+dedicated NAT egress (one internet gateway and one NAT gateway per AZ) restricted to those
+endpoints; local development uses Ollama with small models (for example `qwen2.5:7b-instruct` for
+standard-tier answers and `llama3.2:3b` for low-tier answers, a different family for the judge) on
+`localhost:11434` and needs no internet egress. This is the single documented internet-egress
+exception; no other component reaches the public internet.
 
 **UI constraint:** the UI is ultra-simple — no client-side cache and no `localStorage`,
 `sessionStorage`, IndexedDB, Cache API, or service worker. Auth state may use the OIDC library's
@@ -135,7 +137,7 @@ Directory-driven entitlements
 Keycloak groups /acme/geneva, /acme/zurich and roles user, records-admin, engineer, ci-runner
 Directory sync
 Network enforcement
-VPC, private subnets, VPC endpoints, no NAT, private API
+VPC, private subnets, VPC endpoints, private API; the single production LLM egress exception is one internet gateway and one NAT gateway per AZ with public and private LLM egress subnets, allowing 443 only to the approved endpoints (ADR-0001)
 Terraform creates all of it, but the emulator doesn't enforce routing, security groups or endpoint policies
 Checked by TFLint rules and the C15 review; proved only on real AWS
 IAM enforcement
@@ -172,7 +174,7 @@ Feedback endpoint and table only (FR-08)
 Quality sampler
 Evaluation console
 Separate SPA
-make eval + Markdown report
+Planned `make eval` (C7 target) + Markdown report
 Console UI
 Private tenants (NFR-04)
 Self-hosted open-weight model in VPC
@@ -180,7 +182,7 @@ Not built; the model routing table has the slot
 SageMaker endpoint
 CI evaluation gate (EVAL-04, ADR-0018)
 Blocking gate in CI on every change
-The gate runs locally with make eval, because GitHub Actions has no stack. CI runs the evaluation code's unit tests only
+The gate will run locally with make eval (target pending, C7), because GitHub Actions has no stack. Until that target lands, CI runs the evaluation code's unit tests only
 ADR-0018 amendment (local realisation, ADR-0023)
 Latency (NFR-01)
 P95 time to first token ≤ 3 s
@@ -284,20 +286,3 @@ Edge keepalive cadence
 The drawings say a keepalive every 10 s while `XREAD` blocks
 The edge emits a keepalive after each `XREAD BLOCK 15000` returns, so the cadence is up to about 15 s
 One blocking read loop; the ALB idle timeout is above 30 s, so there is no functional impact
-
-## Open alignment (A1)
-
-The v1 alignment revisions A2-A18 are applied to their ADRs and drawings. Two of them are not ADR
-amendments: A14 (the local evaluation gate) and A16 (plain HTTP inside the Docker network) are
-local realisations recorded in [ADR-0023](ADR/0023-local-prototype-profile.md).
-
-One revision is still open, owned by the C6 chunk. Until it lands, ADR-0001 and the
-system-context and answer-worker drawings keep the invented model names.
-
-A1
-ADR-0001, step3_lvl2_v10, lvl1_v5, answer worker level 3 (C6)
-Invented models (Atlas-70B, Atlas-8B, Meridian-72B) with invented scores and prices
-Replace with one OpenAI-standard chat-completions client against the approved DeepSeek endpoint
-(LLM_BASE_URL, LLM_API_KEY, LLM_MODEL); the judge is a different model family. Turn the benchmark
-table into "target" columns. Add a "Local development" line naming the Ollama models in the fixed
-decisions section

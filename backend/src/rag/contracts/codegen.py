@@ -4,6 +4,11 @@ The JSON Schema files under ``rag/contracts/schemas`` are the single source of
 message and API shapes. Run ``poetry run python -m rag.contracts.codegen`` from
 ``backend/`` to regenerate the Pydantic v2 DTOs and ``ui/src/api/types.ts``.
 Never edit a generated file by hand.
+
+Array-item constraints are not carried into the generated TypeScript type: a
+JSON Schema ``pattern`` on a string item cannot be expressed as a TypeScript
+type, so an item stays ``string``. The contract test over the emitted reason
+codes keeps that gap checked instead of silent.
 """
 
 from __future__ import annotations

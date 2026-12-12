@@ -32,6 +32,10 @@ MAX_EMBEDDING_TIMEOUT_SECONDS = 120.0
 DEFAULT_EMBEDDING_BASE_URL = "http://localhost:11434/v1"
 DEFAULT_OPENSEARCH_TIMEOUT_SECONDS = 10.0
 MAX_OPENSEARCH_TIMEOUT_SECONDS = 120.0
+DEFAULT_KNN_EF_SEARCH = 100
+MAX_KNN_EF_SEARCH = 10_000
+DEFAULT_OPENSEARCH_QUERY_TIMEOUT_MS = 500
+MAX_OPENSEARCH_QUERY_TIMEOUT_MS = 60_000
 DEFAULT_QUESTION_RECORD_TTL_SECONDS = 86_400
 DEFAULT_QUESTION_STREAM_PATH = "/stream"
 DEFAULT_PII_HYDRATION_AUDIENCE = "rag-pii-hydration"
@@ -43,14 +47,23 @@ DEFAULT_QUOTA_RESERVE_TOKENS = 1_000
 DEFAULT_QUERY_PREP_AUDIENCE = "rag-query-prep"
 DEFAULT_RETRIEVE_AUDIENCE = "rag-retrieve"
 DEFAULT_TIER_THRESHOLD = 0.6
+DEFAULT_GLOSSARY_TABLE = "rag-glossary"
+DEFAULT_GLOSSARY_VERSION = 1
+DEFAULT_GLOSSARY_CACHE_SECONDS = 300
 DEFAULT_CONTEXT_BUILDER_AUDIENCE = "rag-context-builder"
 DEFAULT_RETRIEVE_TOP_N = 5
 DEFAULT_ENTITY_BOOST = 0.01
 DEFAULT_ANSWER_AUDIENCE = "rag-answer"
 DEFAULT_PROMPT_BUDGET_TOKENS = 6_000
-DEFAULT_LLM_MODE: Literal["test_double", "openai"] = "test_double"
 DEFAULT_LLM_BASE_URL = "http://localhost:11434/v1"
-DEFAULT_LLM_MODEL = "local-test-double"
+DEFAULT_LLM_MODEL = "qwen2.5:7b-instruct"
+DEFAULT_LLM_LOW_MODEL = "llama3.2:3b"
+DEFAULT_MIN_TOP_SCORE = 0.30
+DEFAULT_MIN_MARGIN = 0.05
+DEFAULT_RERANK_PROVIDER: Literal["none", "tei", "bedrock"] = "none"
+DEFAULT_RERANK_MODEL = "BAAI/bge-reranker-v2-m3"
+DEFAULT_RERANK_TIMEOUT_MS = 2000
+MAX_RERANK_TIMEOUT_MS = 30_000
 DEFAULT_LLM_TIMEOUT_SECONDS = 30.0
 MAX_LLM_TIMEOUT_SECONDS = 300.0
 DEFAULT_ANSWER_PROMPT_VERSION = "answer-v1"
@@ -140,6 +153,9 @@ class Settings(BaseModel):
     retrieve_queue_url: str = ""
     retrieve_audience: str = DEFAULT_RETRIEVE_AUDIENCE
     query_prep_tier_threshold: float = Field(default=DEFAULT_TIER_THRESHOLD, ge=0.0, le=1.0)
+    glossary_table: str = DEFAULT_GLOSSARY_TABLE
+    glossary_version: int = Field(default=DEFAULT_GLOSSARY_VERSION, ge=1)
+    glossary_cache_seconds: int = Field(default=DEFAULT_GLOSSARY_CACHE_SECONDS, ge=1)
     retrieve_top_n: int = Field(default=DEFAULT_RETRIEVE_TOP_N, ge=1, le=20)
     entity_boost: float = Field(default=DEFAULT_ENTITY_BOOST, ge=0.0)
     context_builder_queue_url: str = ""
@@ -149,10 +165,21 @@ class Settings(BaseModel):
     prompt_budget_tokens: int = Field(default=DEFAULT_PROMPT_BUDGET_TOKENS, ge=1)
     private_tenant: bool = False
 
-    llm_mode: Literal["test_double", "openai"] = DEFAULT_LLM_MODE
     llm_base_url: str = DEFAULT_LLM_BASE_URL
-    llm_api_key: SecretStr | None = None
+    llm_secret_arn: str = ""
     llm_model: str = Field(default=DEFAULT_LLM_MODEL, min_length=1, max_length=128)
+    llm_low_model: str = Field(default=DEFAULT_LLM_LOW_MODEL, min_length=1, max_length=128)
+    min_top_score: float = Field(default=DEFAULT_MIN_TOP_SCORE, ge=0.0, le=1.0)
+    min_margin: float = Field(default=DEFAULT_MIN_MARGIN, ge=0.0, le=1.0)
+    rerank_provider: Literal["none", "tei", "bedrock"] = DEFAULT_RERANK_PROVIDER
+    rerank_url: str = ""
+    rerank_model: str = Field(default=DEFAULT_RERANK_MODEL, min_length=1, max_length=128)
+    rerank_bedrock_model_arn: str = ""
+    rerank_timeout_ms: int = Field(
+        default=DEFAULT_RERANK_TIMEOUT_MS,
+        ge=1,
+        le=MAX_RERANK_TIMEOUT_MS,
+    )
     llm_timeout_seconds: float = Field(
         default=DEFAULT_LLM_TIMEOUT_SECONDS,
         ge=0.1,
@@ -165,6 +192,9 @@ class Settings(BaseModel):
         min_length=1,
         max_length=64,
     )
+    nli_verify_enabled: bool = False
+    classifier_model_bucket: str = "rag-classifier-models"
+    classifier_model_prefix: str = ""
 
     valkey_url: str = DEFAULT_VALKEY_URL
     answer_stream_maxlen: int = Field(default=DEFAULT_ANSWER_STREAM_MAXLEN, ge=1)
@@ -210,6 +240,17 @@ class Settings(BaseModel):
     index_number_of_replicas: int | None = Field(default=None, ge=0)
     index_old_version_retention_days: int = Field(default=7, ge=1)
     opensearch_timeout_seconds: float = DEFAULT_OPENSEARCH_TIMEOUT_SECONDS
+    opensearch_knn_ef_search: int = Field(
+        default=DEFAULT_KNN_EF_SEARCH,
+        ge=1,
+        le=MAX_KNN_EF_SEARCH,
+    )
+    opensearch_query_timeout_ms: int = Field(
+        default=DEFAULT_OPENSEARCH_QUERY_TIMEOUT_MS,
+        ge=1,
+        le=MAX_OPENSEARCH_QUERY_TIMEOUT_MS,
+    )
+    retrieval_dense_only: bool = False
 
     otlp_endpoint: str | None = None
     otlp_protocol: Literal["grpc", "http"] = "grpc"
@@ -374,6 +415,9 @@ class Settings(BaseModel):
         put("retrieve_queue_url", "RETRIEVE_QUEUE_URL")
         put("retrieve_audience", "RETRIEVE_AUDIENCE")
         put("query_prep_tier_threshold", "QUERY_PREP_TIER_THRESHOLD")
+        put("glossary_table", "GLOSSARY_TABLE")
+        put("glossary_version", "GLOSSARY_VERSION")
+        put("glossary_cache_seconds", "GLOSSARY_CACHE_SECONDS")
         put("retrieve_top_n", "RETRIEVE_TOP_N")
         put("entity_boost", "ENTITY_BOOST")
         put("context_builder_queue_url", "CONTEXT_BUILDER_QUEUE_URL")
@@ -382,14 +426,24 @@ class Settings(BaseModel):
         put("answer_audience", "ANSWER_AUDIENCE")
         put("prompt_budget_tokens", "PROMPT_BUDGET_TOKENS")
         put("private_tenant", "PRIVATE_TENANT")
-        put("llm_mode", "LLM_MODE")
         put("llm_base_url", "LLM_BASE_URL")
-        put("llm_api_key", "LLM_API_KEY")
+        put("llm_secret_arn", "LLM_SECRET_ARN")
         put("llm_model", "LLM_MODEL")
+        put("llm_low_model", "LLM_LOW_MODEL")
+        put("min_top_score", "MIN_TOP_SCORE")
+        put("min_margin", "MIN_MARGIN")
+        put("rerank_provider", "RERANK_PROVIDER")
+        put("rerank_url", "RERANK_URL")
+        put("rerank_model", "RERANK_MODEL")
+        put("rerank_bedrock_model_arn", "RERANK_BEDROCK_MODEL_ARN")
+        put("rerank_timeout_ms", "RERANK_TIMEOUT_MS")
         put("llm_timeout_seconds", "LLM_TIMEOUT_SECONDS")
         put("llm_cost_in_per_1k", "LLM_COST_IN_PER_1K")
         put("llm_cost_out_per_1k", "LLM_COST_OUT_PER_1K")
         put("answer_prompt_version", "ANSWER_PROMPT_VERSION")
+        put("nli_verify_enabled", "NLI_VERIFY_ENABLED")
+        put("classifier_model_bucket", "CLASSIFIER_MODEL_BUCKET")
+        put("classifier_model_prefix", "CLASSIFIER_MODEL_PREFIX")
         put("valkey_url", "VALKEY_URL")
         put("answer_stream_maxlen", "ANSWER_STREAM_MAXLEN")
         put("answer_stream_ttl_seconds", "ANSWER_STREAM_TTL_SECONDS")
@@ -415,7 +469,7 @@ class Settings(BaseModel):
         put("embedding_queue_url", "EMBEDDING_QUEUE_URL")
         put("embedding_model", "EMBEDDING_MODEL")
         put("embedding_base_url", "EMBEDDING_BASE_URL", "LLM_BASE_URL")
-        put("embedding_api_key", "EMBEDDING_API_KEY", "LLM_API_KEY")
+        put("embedding_api_key", "EMBEDDING_API_KEY")
         put("embedding_timeout_seconds", "EMBEDDING_TIMEOUT_SECONDS")
         put("embedding_cost_per_1k_tokens", "EMBEDDING_COST_PER_1K_TOKENS")
         put("chunks_table", "CHUNKS_TABLE")
@@ -427,6 +481,9 @@ class Settings(BaseModel):
         put("index_number_of_replicas", "INDEX_NUMBER_OF_REPLICAS")
         put("index_old_version_retention_days", "INDEX_OLD_VERSION_RETENTION_DAYS")
         put("opensearch_timeout_seconds", "OPENSEARCH_TIMEOUT_SECONDS")
+        put("opensearch_knn_ef_search", "OPENSEARCH_KNN_EF_SEARCH")
+        put("opensearch_query_timeout_ms", "OPENSEARCH_QUERY_TIMEOUT_MS")
+        put("retrieval_dense_only", "RETRIEVAL_DENSE_ONLY")
         put("otlp_endpoint", "OTEL_EXPORTER_OTLP_ENDPOINT")
         put("otlp_protocol", "OTEL_EXPORTER_OTLP_PROTOCOL")
         put("otlp_insecure", "OTEL_EXPORTER_OTLP_INSECURE")

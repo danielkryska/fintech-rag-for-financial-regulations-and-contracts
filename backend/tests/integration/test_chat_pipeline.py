@@ -1,9 +1,11 @@
-"""C5 chat pipeline against the live local stack.
+"""C5 chat pipeline and C6 golden scenario against the live local stack.
 
 Uploads a Geneva-only indexed document, asks through the query BFF, and reads
 the edge SSE stream. Alice (Geneva) gets a streamed cited answer; Bob (Zurich)
 gets ``insufficientContext`` for the same selected file; cancel ends the stream
-with the cancelled outcome. Every created document is archived in ``finally``.
+with the cancelled outcome. The C6 golden tests assert glossary expansion,
+reranked passages, the complete answer audit, and the injected reranker-timeout
+fallback to fused order. Every created document is archived in ``finally``.
 
 Run after ``make up`` and ``make tf-apply`` with the local Keycloak passwords in
 ``local/.env.local``. The tests skip when the API, Keycloak, OpenSearch, or edge
@@ -12,9 +14,11 @@ service is unreachable; CI excludes the ``integration`` marker.
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import os
+import time
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -32,7 +36,16 @@ GENEVA = "/acme/geneva"
 DEFAULT_EDGE_BASE = "http://localhost:8081"
 INDEXED_TIMEOUT_SECONDS = 180.0
 STREAM_TIMEOUT_SECONDS = 60.0
+GOLDEN_DEADLINE_SECONDS = 240.0
 QUESTION = "What does the Geneva custody ledger require?"
+# AML survives query-time PII redaction (IBAN/KYC/LCR are tagged as
+# organizations by the local NER and replaced before query prep). The terse
+# phrasing also keeps the reranked custody-ledger passage above MIN_TOP_SCORE.
+GOLDEN_QUESTION = "custody ledger AML"
+RETRIEVE_FUNCTION = "rag-retrieve-local"
+GOLDEN_GLOSSARY_VERSION = 1
+DEFAULT_RERANK_BASE = "http://localhost:8090"
+RERANK_MODEL = "BAAI/bge-reranker-v2-m3"
 
 
 @pytest.fixture(scope="session")
@@ -83,12 +96,17 @@ def _archive(stack: Stack, doc_id: str) -> None:
     )
 
 
-def _ask(stack: Stack, user: str, file_ids: list[str]) -> dict[str, Any]:
+def _ask(
+    stack: Stack,
+    user: str,
+    file_ids: list[str],
+    question: str = QUESTION,
+) -> dict[str, Any]:
     response = stack.request(
         "POST",
         "/questions",
         user=user,
-        json={"question": QUESTION, "chatContext": [], "fileIds": file_ids},
+        json={"question": question, "chatContext": [], "fileIds": file_ids},
     )
     assert response.status_code == 202, response.text
     payload = response.json()
@@ -96,47 +114,112 @@ def _ask(stack: Stack, user: str, file_ids: list[str]) -> dict[str, Any]:
     return payload
 
 
-def _read_stream(
-    edge_base: str,
-    token: str,
-    msg_id: str,
-) -> list[tuple[str | None, str, dict[str, Any]]]:
-    events: list[tuple[str | None, str, dict[str, Any]]] = []
-    headers = {"Authorization": f"Bearer {token}", "Accept": "text/event-stream"}
-    with httpx.stream(
-        "GET",
-        f"{edge_base}/stream/{msg_id}",
-        headers=headers,
-        timeout=STREAM_TIMEOUT_SECONDS,
-    ) as response:
-        assert response.status_code == 200, response.read()
-        entry_id: str | None = None
-        event_type: str | None = None
-        data_lines: list[str] = []
-        for line in response.iter_lines():
-            if line.startswith("id: "):
-                entry_id = line[4:]
-            elif line.startswith("event: "):
-                event_type = line[7:]
-            elif line.startswith("data: "):
-                data_lines.append(line[6:])
-            elif line == "" and event_type is not None:
-                data = json.loads("\n".join(data_lines) or "{}")
-                events.append((entry_id, event_type, data))
-                if event_type == "final":
-                    break
-                entry_id, event_type, data_lines = None, None, []
-    return events
-
-
 def _final(events: list[tuple[str | None, str, dict[str, Any]]]) -> dict[str, Any]:
     return next(data for _, event_type, data in events if event_type == "final")
 
 
-def _answer_audit(stack: Stack, msg_id: str) -> dict[str, Any]:
+def _audit(stack: Stack, msg_id: str, stage: str) -> dict[str, Any]:
     at = datetime.now(UTC)
-    key = f"audit/acme/{at:%Y/%m/%d}/{msg_id}/answer/1.json"
+    key = f"audit/acme/{at:%Y/%m/%d}/{msg_id}/{stage}/1.json"
     return json.loads(stack.read_object(stack.settings.audit_bucket, key))
+
+
+def _answer_audit(stack: Stack, msg_id: str) -> dict[str, Any]:
+    return _audit(stack, msg_id, "answer")
+
+
+def _read_stream_reconnecting(
+    edge_base: str,
+    token: str,
+    msg_id: str,
+    *,
+    deadline_seconds: float = GOLDEN_DEADLINE_SECONDS,
+) -> list[tuple[str | None, str, dict[str, Any]]]:
+    """Read the SSE stream, reconnecting with Last-Event-ID after an idle close.
+
+    The edge closes an idle stream (30 s) before a cold pipeline's first event;
+    the documented client behaviour is to reconnect from the last entry id.
+    """
+    events: list[tuple[str | None, str, dict[str, Any]]] = []
+    last_id: str | None = None
+    deadline = time.monotonic() + deadline_seconds
+    while time.monotonic() < deadline:
+        headers = {"Authorization": f"Bearer {token}", "Accept": "text/event-stream"}
+        if last_id is not None:
+            headers["Last-Event-ID"] = last_id
+        with httpx.stream(
+            "GET",
+            f"{edge_base}/stream/{msg_id}",
+            headers=headers,
+            timeout=STREAM_TIMEOUT_SECONDS,
+        ) as response:
+            assert response.status_code == 200, response.read()
+            entry_id: str | None = None
+            event_type: str | None = None
+            data_lines: list[str] = []
+            for line in response.iter_lines():
+                if line.startswith("id: "):
+                    entry_id = line[4:]
+                elif line.startswith("event: "):
+                    event_type = line[7:]
+                elif line.startswith("data: "):
+                    data_lines.append(line[6:])
+                elif line == "" and event_type is not None:
+                    data = json.loads("\n".join(data_lines) or "{}")
+                    events.append((entry_id, event_type, data))
+                    if entry_id is not None:
+                        last_id = entry_id
+                    if event_type in {"final", "error"}:
+                        return events
+                    entry_id, event_type, data_lines = None, None, []
+    return events
+
+
+def _update_lambda_env(
+    stack: Stack,
+    function_name: str,
+    **updates: str,
+) -> dict[str, str]:
+    async def run() -> dict[str, str]:
+        async with stack.aws.client("lambda") as client:
+            configuration = await client.get_function_configuration(FunctionName=function_name)
+            original = dict(configuration["Environment"]["Variables"])
+            await client.update_function_configuration(
+                FunctionName=function_name,
+                Environment={"Variables": {**original, **updates}},
+            )
+            return original
+
+    return asyncio.run(run())
+
+
+def _restore_lambda_env(
+    stack: Stack,
+    function_name: str,
+    variables: dict[str, str],
+) -> None:
+    async def run() -> None:
+        async with stack.aws.client("lambda") as client:
+            await client.update_function_configuration(
+                FunctionName=function_name,
+                Environment={"Variables": variables},
+            )
+
+    asyncio.run(run())
+
+
+def _warm_reranker() -> None:
+    response = httpx.post(
+        f"{DEFAULT_RERANK_BASE}/rerank",
+        json={
+            "query": "warm up",
+            "texts": ["warm up"],
+            "model": RERANK_MODEL,
+            "truncate": True,
+        },
+        timeout=120.0,
+    )
+    assert response.status_code == 200, response.text
 
 
 def _cancel(edge_base: str, token: str, msg_id: str) -> None:
@@ -155,7 +238,7 @@ def test_alice_asks_with_a_selected_geneva_file_and_gets_a_cited_answer(
     doc_id = _upload_indexed(stack)
     try:
         accepted = _ask(stack, "alice", [doc_id])
-        events = _read_stream(edge_base, stack.token("alice"), accepted["msgId"])
+        events = _read_stream_reconnecting(edge_base, stack.token("alice"), accepted["msgId"])
     finally:
         _archive(stack, doc_id)
 
@@ -175,7 +258,7 @@ def test_bob_cannot_use_a_geneva_only_file_and_gets_insufficient_context(
     doc_id = _upload_indexed(stack)
     try:
         accepted = _ask(stack, "bob", [doc_id])
-        events = _read_stream(edge_base, stack.token("bob"), accepted["msgId"])
+        events = _read_stream_reconnecting(edge_base, stack.token("bob"), accepted["msgId"])
     finally:
         _archive(stack, doc_id)
 
@@ -192,8 +275,73 @@ def test_stop_cancels_the_stream(stack: Stack, edge_base: str) -> None:
     try:
         accepted = _ask(stack, "alice", [doc_id])
         _cancel(edge_base, stack.token("alice"), accepted["msgId"])
-        events = _read_stream(edge_base, stack.token("alice"), accepted["msgId"])
+        events = _read_stream_reconnecting(edge_base, stack.token("alice"), accepted["msgId"])
     finally:
         _archive(stack, doc_id)
 
     assert _final(events)["outcome"] == "cancelled"
+
+
+def test_the_golden_question_expands_the_glossary_reranks_and_cites(
+    stack: Stack,
+    edge_base: str,
+) -> None:
+    _warm_reranker()
+    doc_id = _upload_indexed(stack)
+    try:
+        accepted = _ask(stack, "alice", [doc_id], GOLDEN_QUESTION)
+        events = _read_stream_reconnecting(edge_base, stack.token("alice"), accepted["msgId"])
+    finally:
+        _archive(stack, doc_id)
+    msg_id = accepted["msgId"]
+
+    tokens = [data["text"] for _, kind, data in events if kind == "token"]
+    citations = [data for _, kind, data in events if kind == "citation"]
+    assert "".join(tokens).strip()
+    assert citations
+    assert _final(events)["outcome"] == "answered"
+    cited_chunks = {data["chunkId"] for data in citations}
+    assert all(len(chunk) == 16 for chunk in cited_chunks)
+
+    answer = _answer_audit(stack, msg_id)
+    assert answer["model"]
+    assert answer["promptVersion"]
+    assert answer["sources"]
+    assert set(answer["sources"]) == cited_chunks
+    assert answer["tokensIn"] > 0
+    assert answer["tokensOut"] > 0
+    assert answer["costUsd"] is not None
+    assert answer["costUsd"] >= 0
+
+    preparation = _audit(stack, msg_id, "query-preparation")
+    assert preparation["glossaryVersion"] == GOLDEN_GLOSSARY_VERSION
+    assert preparation["counts"]["glossaryExpansions"] >= 1
+
+    retrieval = _audit(stack, msg_id, "retrieval")
+    assert retrieval["counts"]["rerankApplied"] == 1
+    assert retrieval["counts"]["rerankFallback"] == 0
+    assert retrieval["counts"]["passages"] >= 1
+
+
+def test_an_injected_reranker_timeout_answers_from_fused_order(
+    stack: Stack,
+    edge_base: str,
+) -> None:
+    original = _update_lambda_env(stack, RETRIEVE_FUNCTION, RERANK_TIMEOUT_MS="1")
+    try:
+        doc_id = _upload_indexed(stack)
+        try:
+            accepted = _ask(stack, "alice", [doc_id], GOLDEN_QUESTION)
+            events = _read_stream_reconnecting(edge_base, stack.token("alice"), accepted["msgId"])
+        finally:
+            _archive(stack, doc_id)
+    finally:
+        _restore_lambda_env(stack, RETRIEVE_FUNCTION, original)
+    msg_id = accepted["msgId"]
+
+    assert [data for _, kind, data in events if kind == "token"]
+    assert _final(events)["outcome"] == "answered"
+    retrieval = _audit(stack, msg_id, "retrieval")
+    assert retrieval["counts"]["rerankFallback"] == 1
+    assert retrieval["counts"]["rerankApplied"] == 0
+    assert retrieval["counts"]["passages"] >= 1

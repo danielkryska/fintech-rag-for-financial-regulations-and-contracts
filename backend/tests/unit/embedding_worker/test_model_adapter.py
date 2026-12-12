@@ -11,7 +11,7 @@ import respx
 from botocore.exceptions import ClientError
 
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
-from rag.embedding_worker.repositories.model_adapter import (
+from rag.commons.model_adapter import (
     EMBEDDING_DIMENSIONS,
     BedrockTitanAdapter,
     OllamaBgeM3Adapter,

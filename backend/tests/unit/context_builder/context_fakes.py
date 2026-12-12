@@ -180,6 +180,7 @@ def chunk(  # noqa: PLR0913 - one test chunk with every stored field
     page_start: int = 3,
     page_end: int = 3,
     acl_groups: tuple[str, ...] = ("/acme/geneva",),
+    doc_class: str = "regulated",
 ) -> ChunkItem:
     return ChunkItem(
         chunk_id=chunk_id,
@@ -190,7 +191,7 @@ def chunk(  # noqa: PLR0913 - one test chunk with every stored field
         page_start=page_start,
         page_end=page_end,
         acl_groups=acl_groups,
-        doc_class="regulated",
+        doc_class=doc_class,
     )
 
 

@@ -3,13 +3,14 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-from query_prep_fakes import FixedClassifier, make_claims
+from query_prep_fakes import FakeGlossary, FixedClassifier, make_claims
 
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.settings import Settings
 from rag.query_prep import app as app_module
 from rag.query_prep.app import build_application
 from rag.query_prep.business.service import QueryPreparationService
+from rag.query_prep.repositories.risk_model import OnnxRiskClassifier
 
 
 def _settings(**overrides: object) -> Settings:
@@ -38,6 +39,23 @@ def test_the_classifier_hook_and_threshold_are_injected() -> None:
 
     assert application.worker._classifier is classifier
     assert application.worker._threshold == 0.7
+
+
+def test_an_empty_classifier_bucket_still_builds_the_risk_classifier() -> None:
+    application = build_application(_settings(classifier_model_bucket=""))
+
+    assert isinstance(application.worker._classifier, OnnxRiskClassifier)
+
+
+def test_the_glossary_loader_is_injected() -> None:
+    glossary = FakeGlossary({"LCR": "Liquidity Coverage Ratio"})
+
+    application = build_application(
+        _settings(glossary_table="rag-glossary-test", glossary_version=2),
+        glossary=glossary,
+    )
+
+    assert application.worker._load_glossary is glossary
 
 
 def test_missing_audiences_fail_closed() -> None:

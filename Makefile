@@ -24,7 +24,7 @@ TF_ENV ?= envs/$(ENV)
 TF_ROOTS := network/$(TF_ENV) infrastructure/$(TF_ENV)
 TF_LOCAL_ENV := AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 AWS_EC2_METADATA_DISABLED=true TF_IN_AUTOMATION=1
 
-.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test ner-check tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png index-rebuild
+.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test ner-check tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png index-rebuild glossary-seed classifier-publish llm-secret
 
 help: ## Show the available targets.
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -37,7 +37,7 @@ up: bootstrap ## Start MiniStack, Keycloak, OpenSearch, Valkey, the edge service
 	$(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE) up -d
 	@echo "MiniStack http://localhost:4566  Keycloak http://localhost:8080"
 	@echo "OpenSearch http://localhost:9200  Valkey localhost:6379  Edge http://localhost:8081"
-	@echo "Jaeger http://localhost:16686  Grafana http://localhost:3000"
+	@echo "Reranker http://localhost:8090  Jaeger http://localhost:16686  Grafana http://localhost:3000"
 
 down: ## Stop the local stack (volumes are kept).
 	$(COMPOSE) --env-file $(ENV_FILE) -f $(COMPOSE_FILE) down
@@ -96,6 +96,37 @@ index-rebuild: bootstrap ## Rebuild the chunks index into a new physical version
 		$(POETRY) run python -m rag.index_writer.rebuild \
 			--new-version "$(NEW_VERSION)" \
 			$(if $(EMBEDDING_MODEL),--embedding-model "$(EMBEDDING_MODEL)")
+
+glossary-seed: bootstrap check-poetry ## Seed the static glossary table from the committed fixture.
+	@set -e; set -a; . "$(ENV_FILE)"; set +a; \
+		cd backend && \
+		AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
+		AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 \
+		AWS_EC2_METADATA_DISABLED=true \
+		GLOSSARY_TABLE="$${GLOSSARY_TABLE:-rag-glossary-local}" \
+		GLOSSARY_VERSION="$${GLOSSARY_VERSION:-1}" \
+		$(POETRY) run python scripts/seed_glossary.py
+
+classifier-publish: bootstrap check-poetry ## Publish the classifier fixtures to the local model store.
+	@set -e; set -a; . "$(ENV_FILE)"; set +a; \
+		cd backend && \
+		AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
+		AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 \
+		AWS_EC2_METADATA_DISABLED=true \
+		AWS_ENDPOINT_URL="$${AWS_ENDPOINT_URL:-http://localhost:4566}" \
+		$(POETRY) run python scripts/publish_models.py \
+			--source-dir tests/fixtures/classifier_models \
+			--bucket "$${CLASSIFIER_MODEL_BUCKET:-rag-classifier-models-local}" \
+			--version "$${CLASSIFIER_MODEL_VERSION:-1}"
+
+llm-secret: bootstrap check-poetry ## Write the local LLM API key into the MiniStack secret.
+	@set -e; set -a; . "$(ENV_FILE)"; set +a; \
+		cd backend && \
+		AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
+		AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 \
+		AWS_EC2_METADATA_DISABLED=true \
+		AWS_ENDPOINT_URL="$${AWS_ENDPOINT_URL:-http://localhost:4566}" \
+		$(POETRY) run python ../local/scripts/seed_llm_secret.py
 
 tf-check: ## Run terraform fmt/validate and tflint on both roots.
 	terraform fmt -check -recursive network infrastructure

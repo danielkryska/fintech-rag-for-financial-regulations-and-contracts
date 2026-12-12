@@ -1,11 +1,14 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import dataclass, replace
 from typing import Any
 
 from rag.answer_worker.business.models import ChatUsage
-from rag.answer_worker.business.service import AnswerService
+from rag.answer_worker.business.service import AnswerService, AnswerValidator
+from rag.answer_worker.business.validation import validate_payload
 from rag.answer_worker.repositories.llm import ChatClient
+from rag.answer_worker.repositories.verify import VerifyStatus
 from rag.answer_worker.uow import AnswerUnitOfWork
 from rag.commons.auth import Claims
 from rag.commons.messaging import IncomingMessage
@@ -13,6 +16,13 @@ from rag.contracts.dtos import (
     AnswerPrompt,
     AnswerRequested,
     PromptPassage,
+)
+
+DEFAULT_ANSWER = json.dumps(
+    {
+        "segments": ["<Person_17> is not liable for indirect losses [1]."],
+        "citations": [1],
+    }
 )
 
 MSG_ID = "0192f3a4-5b6c-7d8e-9f00-112233445566"
@@ -111,53 +121,60 @@ def message(job: AnswerRequested | None = None, *, bearer: str | None = "obo-tok
 
 
 class FakeLLM(ChatClient):
-    def __init__(
+    def __init__(  # noqa: PLR0913 - one fake with every streaming knob
         self,
-        text: str = "<Person_17> is not liable [1].",
+        text: str = DEFAULT_ANSWER,
         *,
+        texts: list[str] | None = None,
+        text_by_model: dict[str, str] | None = None,
         chunk_size: int = 5,
         usage: ChatUsage | None = None,
         error: Exception | None = None,
         cancel_on_chunk: int | None = None,
     ) -> None:
         self.text = text
+        self.texts = list(texts or [])
+        self.text_by_model = dict(text_by_model or {})
         self.chunk_size = chunk_size
         self.usage = usage or ChatUsage(10, 5, "fake-model", 0.0)
         self.error = error
         self.cancel_on_chunk = cancel_on_chunk
         self.calls = 0
+        self.models: list[str | None] = []
+        self.prompts: list[AnswerPrompt] = []
 
     @property
     def model_id(self) -> str:
         return "fake-model"
 
-    async def stream(self, prompt, *, on_token, should_cancel) -> ChatUsage:
+    async def stream(
+        self,
+        prompt,
+        *,
+        on_token,
+        should_cancel,
+        model: str | None = None,
+    ) -> ChatUsage:
         self.calls += 1
+        self.models.append(model)
+        self.prompts.append(prompt)
         if self.error is not None:
             raise self.error
+        if self.texts:
+            text = self.texts.pop(0)
+        else:
+            text = self.text_by_model.get(model or "", self.text)
+        usage = replace(self.usage, model=model or self.usage.model)
         chunks = [
-            self.text[index : index + self.chunk_size]
-            for index in range(0, len(self.text), self.chunk_size)
+            text[index : index + self.chunk_size] for index in range(0, len(text), self.chunk_size)
         ]
         for index, chunk in enumerate(chunks):
             if self.cancel_on_chunk is not None and index == self.cancel_on_chunk:
-                return ChatUsage(
-                    self.usage.tokens_in,
-                    self.usage.tokens_out,
-                    self.usage.model,
-                    self.usage.cost_usd,
-                    cancelled=True,
-                )
+                return replace(usage, cancelled=True)
             if await should_cancel():
-                return ChatUsage(
-                    self.usage.tokens_in,
-                    self.usage.tokens_out,
-                    self.usage.model,
-                    self.usage.cost_usd,
-                    cancelled=True,
-                )
+                return replace(usage, cancelled=True)
             await on_token(chunk)
-        return self.usage
+        return usage
 
 
 class FakeStream:
@@ -206,6 +223,24 @@ class FakeVerify:
         return self.claims
 
 
+class FakeClaimVerifier:
+    def __init__(
+        self,
+        status: VerifyStatus = "entailed",
+        *,
+        error: Exception | None = None,
+    ) -> None:
+        self.status = status
+        self.error = error
+        self.calls: list[tuple[list[str], list[str]]] = []
+
+    async def verify(self, claims: list[str], passages: list[str]) -> VerifyStatus:
+        self.calls.append((list(claims), list(passages)))
+        if self.error is not None:
+            raise self.error
+        return self.status
+
+
 @dataclass
 class Harness:
     service: AnswerService
@@ -214,6 +249,7 @@ class Harness:
     audit: FakeAudit
     usage: FakeUsage
     verify: FakeVerify
+    claim_verifier: FakeClaimVerifier | None
 
 
 def harness(  # noqa: PLR0913 - one test harness with every collaborator
@@ -223,7 +259,10 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
     audit: FakeAudit | None = None,
     usage: FakeUsage | None = None,
     verify: FakeVerify | None = None,
+    claim_verifier: FakeClaimVerifier | None = None,
     prompt_version: str = "answer-v1",
+    low_model: str = "low-model",
+    validator: AnswerValidator = validate_payload,
 ) -> Harness:
     llm = llm or FakeLLM()
     stream = stream or FakeStream()
@@ -240,6 +279,9 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
         unit_of_work,
         verify,
         prompt_version=prompt_version,
+        low_model=low_model,
+        verifier=claim_verifier,  # type: ignore[arg-type]
+        validator=validator,
     )
     return Harness(
         service=service,
@@ -248,4 +290,5 @@ def harness(  # noqa: PLR0913 - one test harness with every collaborator
         audit=audit,
         usage=usage,
         verify=verify,
+        claim_verifier=claim_verifier,
     )

@@ -48,6 +48,11 @@ output "private_subnet_ids" {
   value       = module.vpc.private_subnet_ids
 }
 
+output "llm_egress_subnet_ids" {
+  description = "Private LLM egress subnet ids; empty locally."
+  value       = module.vpc.llm_egress_subnet_ids
+}
+
 output "route_table_ids" {
   description = "Route table ids, one per AZ."
   value       = module.vpc.route_table_ids

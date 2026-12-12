@@ -151,6 +151,18 @@ resource "aws_security_group_rule" "retrieve_to_endpoints" {
   protocol                 = "tcp"
 }
 
+resource "aws_security_group_rule" "retrieve_to_llm" {
+  count = length(var.llm_egress_cidrs) > 0 ? 1 : 0
+
+  type              = "egress"
+  description       = "HTTPS to the approved LLM endpoint through the single egress path"
+  security_group_id = aws_security_group.retrieve.id
+  cidr_blocks       = var.llm_egress_cidrs
+  from_port         = 443
+  to_port           = 443
+  protocol          = "tcp"
+}
+
 resource "aws_security_group" "context_builder" {
   name        = "${var.name_prefix}-context-builder-${var.env}"
   description = "Context builder egress to VPC endpoints (${var.env})"

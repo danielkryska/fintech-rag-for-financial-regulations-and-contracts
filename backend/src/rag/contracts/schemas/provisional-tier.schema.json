@@ -34,6 +34,19 @@
       "minimum": 0,
       "maximum": 1,
       "description": "Classifier confidence in the tier, between 0 and 1."
+    },
+    "classifierVersion": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Version of the risk classifier that produced the tier."
     }
   },
   "examples": [
@@ -42,7 +55,8 @@
       "reasons": [
         "ENTITY_PRESENT"
       ],
-      "confidence": 0.93
+      "confidence": 0.93,
+      "classifierVersion": null
     }
   ]
 }

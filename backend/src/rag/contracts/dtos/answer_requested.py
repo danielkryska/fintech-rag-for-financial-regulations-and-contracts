@@ -24,6 +24,9 @@ class AnswerRequested(BaseModel):
     mode: Literal["normal", "retrievalOnly"]
     evaluation: bool = False
     riskTier: Literal["low", "standard"]
+    riskReasons: list[str] | None = Field(default=None, max_length=16)
+    classifierVersion: str | None = Field(default=None, min_length=1, max_length=64)
+    evidenceVersion: str | None = Field(default=None, min_length=1, max_length=64)
     privateTenant: bool
     prompt: AnswerPrompt | None = None
     citationMap: dict[str, str] | None = None

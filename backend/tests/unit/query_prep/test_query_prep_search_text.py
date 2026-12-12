@@ -34,3 +34,22 @@ def test_search_texts_are_bounded() -> None:
 
     assert len(bm25_text(question)) <= MAX_SEARCH_TEXT_CHARS
     assert len(embedding_text(question)) <= MAX_SEARCH_TEXT_CHARS
+
+
+def test_bm25_text_appends_glossary_expansion_terms() -> None:
+    assert bm25_text("What is the LCR?", {"LCR": "Liquidity Coverage Ratio"}) == (
+        "lcr liquidity coverage ratio"
+    )
+
+
+def test_embedding_text_inlines_the_glossary_expansion() -> None:
+    assert embedding_text("What is the LCR?", {"LCR": "Liquidity Coverage Ratio"}) == (
+        "What is the LCR (Liquidity Coverage Ratio)?"
+    )
+
+
+def test_search_texts_are_bounded_with_expansions() -> None:
+    question = "supplier " * 1000
+
+    assert len(bm25_text(question, {"SUPPLIER": "vendor " * 1000})) <= MAX_SEARCH_TEXT_CHARS
+    assert len(embedding_text(question, {"SUPPLIER": "vendor " * 1000})) <= MAX_SEARCH_TEXT_CHARS

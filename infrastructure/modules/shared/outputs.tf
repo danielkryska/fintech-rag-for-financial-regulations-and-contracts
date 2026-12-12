@@ -77,3 +77,13 @@ output "secret_arns" {
   description = "Secrets Manager container ARNs by short name."
   value       = { for name, secret in aws_secretsmanager_secret.this : name => secret.arn }
 }
+
+output "classifier_models_bucket_name" {
+  description = "Versioned classifier model store bucket name."
+  value       = aws_s3_bucket.classifier_models.id
+}
+
+output "classifier_models_bucket_arn" {
+  description = "Versioned classifier model store bucket ARN."
+  value       = aws_s3_bucket.classifier_models.arn
+}

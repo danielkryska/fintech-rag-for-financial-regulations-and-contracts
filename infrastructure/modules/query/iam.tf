@@ -19,6 +19,10 @@ locals {
   chunks_table_arn      = "arn:${data.aws_partition.current.partition}:dynamodb:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:table/${var.chunks_table_name}"
   pii_map_index_arn     = "${var.pii_map_table_arn}/index/GSI1"
   opensearch_domain_arn = "arn:${data.aws_partition.current.partition}:es:${data.aws_region.current.region}:${data.aws_caller_identity.current.account_id}:domain/${var.name_prefix}-opensearch-${var.env}"
+
+  bedrock_rerank_model_arn = var.rerank_bedrock_model_arn != "" ? var.rerank_bedrock_model_arn : (
+    "arn:${data.aws_partition.current.partition}:bedrock:${data.aws_region.current.region}::foundation-model/amazon.rerank-v1:0"
+  )
 }
 
 # AWS requires these ENI actions for a VPC Lambda; they are the documented
@@ -516,6 +520,20 @@ data "aws_iam_policy_document" "query_prep" {
   }
 
   statement {
+    sid       = "ReadGlossary"
+    effect    = "Allow"
+    actions   = ["dynamodb:BatchGetItem"]
+    resources = [aws_dynamodb_table.glossary.arn]
+  }
+
+  statement {
+    sid       = "ReadClassifierModels"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["${var.classifier_model_bucket_arn}/*"]
+  }
+
+  statement {
     sid       = "WormAuditAppend"
     effect    = "Allow"
     actions   = ["s3:PutObject"]
@@ -566,6 +584,13 @@ data "aws_iam_policy_document" "retrieve" {
   }
 
   statement {
+    sid       = "RerankTopPassages"
+    effect    = "Allow"
+    actions   = ["bedrock:Rerank"]
+    resources = [local.bedrock_rerank_model_arn]
+  }
+
+  statement {
     sid       = "WormAuditAppend"
     effect    = "Allow"
     actions   = ["s3:PutObject"]
@@ -587,7 +612,7 @@ data "aws_iam_policy_document" "retrieve" {
     sid       = "ReadClientSecret"
     effect    = "Allow"
     actions   = ["secretsmanager:GetSecretValue"]
-    resources = [var.secret_arns["oidc/rag-retrieve"]]
+    resources = compact([var.secret_arns["oidc/rag-retrieve"], try(var.secret_arns["llm/api-key"], "")])
   }
 
   source_policy_documents = [data.aws_iam_policy_document.eni.json]
@@ -749,4 +774,64 @@ resource "aws_iam_role_policy_attachment" "retrieve" {
 resource "aws_iam_role_policy_attachment" "context_builder" {
   role       = aws_iam_role.context_builder.name
   policy_arn = aws_iam_policy.context_builder.arn
+}
+
+data "aws_iam_policy_document" "glossary_seed_assume_role" {
+  statement {
+    effect  = "Allow"
+    actions = ["sts:AssumeRole"]
+
+    principals {
+      type        = "AWS"
+      identifiers = ["arn:${data.aws_partition.current.partition}:iam::${data.aws_caller_identity.current.account_id}:root"]
+    }
+  }
+}
+
+# The seed script is the only writer of the versioned glossary; runtime workers
+# read it. Local MiniStack ignores IAM and uses the bootstrap credentials.
+resource "aws_iam_role" "glossary_seed" {
+  name                 = "${var.name_prefix}-glossary-seed-${var.env}"
+  description          = "Runs the idempotent glossary seed (${var.env})"
+  assume_role_policy   = data.aws_iam_policy_document.glossary_seed_assume_role.json
+  permissions_boundary = var.permission_boundary_arn
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-glossary-seed-${var.env}"
+  })
+}
+
+data "aws_iam_policy_document" "glossary_seed" {
+  statement {
+    sid       = "SeedGlossary"
+    effect    = "Allow"
+    actions   = ["dynamodb:PutItem"]
+    resources = [aws_dynamodb_table.glossary.arn]
+  }
+
+  statement {
+    sid    = "SharedKey"
+    effect = "Allow"
+    actions = [
+      "kms:Decrypt",
+      "kms:DescribeKey",
+      "kms:GenerateDataKey*",
+    ]
+    resources = [var.kms_key_arn]
+  }
+}
+
+resource "aws_iam_policy" "glossary_seed" {
+  name        = "${var.name_prefix}-glossary-seed-${var.env}"
+  description = "Writes glossary items at one version (${var.env})"
+  policy      = data.aws_iam_policy_document.glossary_seed.json
+
+  tags = merge(local.tags, {
+    Name = "${var.name_prefix}-glossary-seed-${var.env}"
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "glossary_seed" {
+  role       = aws_iam_role.glossary_seed.name
+  policy_arn = aws_iam_policy.glossary_seed.arn
 }

@@ -332,9 +332,16 @@ def test_rebuild_restores_settings_and_swaps_both_aliases_in_one_call() -> None:
     )
     restore = respx.put(f"{BASE}/rag-chunks-v2/_settings").mock(return_value=httpx.Response(200))
     aliases = respx.post(ALIASES_URL).mock(return_value=httpx.Response(200))
+    read_alias = respx.get(f"{BASE}/_alias/{READ_ALIAS}").mock(
+        return_value=httpx.Response(200, json={"rag-chunks-v2": {"aliases": {READ_ALIAS: {}}}})
+    )
+    write_alias = respx.get(f"{BASE}/_alias/{WRITE_ALIAS}").mock(
+        return_value=httpx.Response(200, json={"rag-chunks-v2": {"aliases": {WRITE_ALIAS: {}}}})
+    )
+    repository = _repository(httpx.AsyncClient())
 
     result = asyncio.run(
-        _repository(httpx.AsyncClient()).rebuild_index(
+        repository.rebuild_index(
             new_version=2,
             actions=[_action(1)],
         )
@@ -366,6 +373,54 @@ def test_rebuild_restores_settings_and_swaps_both_aliases_in_one_call() -> None:
         },
     ]
     assert aliases.call_count == 1
+    assert read_alias.call_count == 1
+    assert write_alias.call_count == 1
+    assert repository.physical_index == "rag-chunks-v2"
+
+
+@respx.mock
+def test_rebuild_refuses_to_reuse_the_current_version() -> None:
+    repository = _repository(httpx.AsyncClient())
+
+    with pytest.raises(PermanentError) as caught:
+        asyncio.run(repository.rebuild_index(new_version=1, actions=[]))
+
+    assert caught.value.code is ErrorCode.CONFIGURATION
+
+
+@respx.mock
+def test_rebuild_fails_closed_when_an_alias_did_not_swap() -> None:
+    respx.put(f"{BASE}/rag-chunks-v2").mock(return_value=httpx.Response(200))
+    respx.post(f"{BASE}/rag-chunks-v2/_bulk?refresh=false").mock(return_value=_bulk_response())
+    respx.put(f"{BASE}/rag-chunks-v2/_settings").mock(return_value=httpx.Response(200))
+    respx.post(ALIASES_URL).mock(return_value=httpx.Response(200))
+    respx.get(f"{BASE}/_alias/{READ_ALIAS}").mock(
+        return_value=httpx.Response(200, json={PHYSICAL: {"aliases": {READ_ALIAS: {}}}})
+    )
+    respx.get(f"{BASE}/_alias/{WRITE_ALIAS}").mock(
+        return_value=httpx.Response(200, json={"rag-chunks-v2": {"aliases": {WRITE_ALIAS: {}}}})
+    )
+    repository = _repository(httpx.AsyncClient())
+
+    with pytest.raises(TransientError):
+        asyncio.run(repository.rebuild_index(new_version=2, actions=[_action(1)]))
+
+    assert repository.physical_index == PHYSICAL
+
+
+@respx.mock
+def test_a_missing_alias_after_the_swap_is_transient() -> None:
+    respx.put(f"{BASE}/rag-chunks-v2").mock(return_value=httpx.Response(200))
+    respx.post(f"{BASE}/rag-chunks-v2/_bulk?refresh=false").mock(return_value=_bulk_response())
+    respx.put(f"{BASE}/rag-chunks-v2/_settings").mock(return_value=httpx.Response(200))
+    respx.post(ALIASES_URL).mock(return_value=httpx.Response(200))
+    respx.get(f"{BASE}/_alias/{READ_ALIAS}").mock(return_value=httpx.Response(404))
+    respx.get(f"{BASE}/_alias/{WRITE_ALIAS}").mock(
+        return_value=httpx.Response(200, json={"rag-chunks-v2": {"aliases": {WRITE_ALIAS: {}}}})
+    )
+
+    with pytest.raises(TransientError):
+        asyncio.run(_repository(httpx.AsyncClient()).rebuild_index(new_version=2, actions=[]))
 
 
 def test_a_missing_opensearch_url_is_a_configuration_error() -> None:

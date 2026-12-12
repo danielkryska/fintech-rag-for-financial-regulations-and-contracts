@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "entries": {
+    "AHV": "Alters- und Hinterlassenenversicherung",
+    "AML": "Anti-Money Laundering",
+    "FINIA": "Financial Institutions Act",
+    "FINMA": "Swiss Financial Market Supervisory Authority",
+    "GDPR": "General Data Protection Regulation",
+    "IBAN": "International Bank Account Number",
+    "KYC": "Know Your Customer",
+    "LCR": "Liquidity Coverage Ratio",
+    "MIFID": "Markets in Financial Instruments Directive"
+  }
+}

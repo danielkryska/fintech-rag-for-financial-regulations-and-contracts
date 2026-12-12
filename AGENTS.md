@@ -42,9 +42,9 @@ for `/implement`.
 
 - **ADRs:** use `/create-adr` for every high-level decision and for the recorded v1 alignment
   revisions (`revise <A-row>`). Do not write or edit an ADR directly. Outside the recorded
-  alignment, a change to an accepted ADR needs a superseding ADR. C6 owns the DeepSeek row (A1).
-  The one other alignment edit is the single `Local realisation: see ADR-0023` back-link line
-  under Consequences; it changes no decision.
+  alignment, a change to an accepted ADR needs a superseding ADR. The one other alignment edit is
+  the single `Local realisation: see ADR-0023` back-link line under Consequences; it changes no
+  decision.
 - **C4:** use `/create-c4` for every drawing. Do not write draw.io XML directly. Levels 1 and 2
   are system-wide; Level 3 is drawn by the matching platform architect after Levels 1 and 2 are
   confirmed.

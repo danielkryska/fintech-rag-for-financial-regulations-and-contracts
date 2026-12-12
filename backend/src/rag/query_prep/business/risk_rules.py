@@ -1,8 +1,7 @@
 """Stage-1 provisional risk tier: deterministic rules plus a classifier hook.
 
-The hook returns ``(tier, confidence)``; C6 replaces the heuristic with the ONNX
-risk classifier. Rules that prove a higher-risk intent always win over a
-low-tier classifier result.
+Rules that prove a higher-risk intent always win over a low-tier classifier
+result.
 """
 
 from __future__ import annotations
@@ -17,6 +16,7 @@ Classifier = Callable[[str], tuple[Tier, float]]
 
 DEFAULT_THRESHOLD = 0.6
 MAX_LOW_QUESTION_CHARS = 120
+CLASSIFIER_VERSION = "rules-v1"
 
 ENTITY_PRESENT = "ENTITY_PRESENT"
 INJECTION_FLAG = "INJECTION_FLAG"
@@ -24,6 +24,7 @@ FOLLOW_UP = "FOLLOW_UP"
 MULTIPLE_SUBQUESTIONS = "MULTIPLE_SUBQUESTIONS"
 INTENT_RISK = "INTENT_RISK"
 LOOKUP_INTENT = "LOOKUP_INTENT"
+MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"
 NO_LOW_SIGNAL = "NO_LOW_SIGNAL"
 
 _INTENT_RISK = re.compile(
@@ -74,7 +75,10 @@ def decide_tier(  # noqa: PLR0911, PLR0913 - one early return per risk signal
         return TierDecision("standard", (MULTIPLE_SUBQUESTIONS,), 0.9)
     if _INTENT_RISK.search(question):
         return TierDecision("standard", (INTENT_RISK,), 0.9)
-    tier, confidence = classifier(question)
+    try:
+        tier, confidence = classifier(question)
+    except Exception:  # the model cannot run: uncertainty never routes low
+        return TierDecision("standard", (MODEL_UNAVAILABLE,), 0.0)
     if tier == "low" and confidence >= threshold:
         return TierDecision("low", (LOOKUP_INTENT,), confidence)
     return TierDecision("standard", (NO_LOW_SIGNAL,), confidence)

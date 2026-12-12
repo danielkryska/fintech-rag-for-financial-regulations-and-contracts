@@ -94,15 +94,44 @@ if ! (cd "$backend" && "$poetry" run python -m pip --version >/dev/null 2>&1); t
   (cd "$backend" && "$poetry" run python -m ensurepip --upgrade >/dev/null)
 fi
 
+pip_args=(
+  --quiet
+  --target "$layer_stage"
+  "${platform_args[@]}"
+  --python-version "$python_version"
+  --implementation cp
+  --only-binary=:all:
+  "${python_args[@]}"
+)
+
 echo "lambda-deps: installing dependencies for python $python_version / $platform"
-(cd "$backend" && "$poetry" run python -m pip install --quiet \
-  --target "$layer_stage" \
-  "${platform_args[@]}" \
-  --python-version "$python_version" \
-  --implementation cp \
-  --only-binary=:all: \
-  "${python_args[@]}" \
-  "$wheel")
+if [[ "$platform" == *musl* ]]; then
+  # onnxruntime publishes no musllinux wheel, so the 3.13 emulator layer omits it
+  # and the risk classifier degrades to the rules tier. The glibc AWS layer keeps it.
+  requirements="$root/local/build/lambda/requirements.txt"
+  (cd "$backend" && "$poetry" run python - "$wheel" "$requirements" <<'PY'
+import email.parser
+import sys
+import zipfile
+
+wheel, out = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(wheel) as archive:
+    name = next(n for n in archive.namelist() if n.endswith(".dist-info/METADATA"))
+    metadata = email.parser.Parser().parsestr(archive.read(name).decode())
+requires = [
+    line
+    for line in metadata.get_all("Requires-Dist") or []
+    if not line.lower().startswith("onnxruntime")
+]
+with open(out, "w", encoding="utf-8") as handle:
+    handle.write("\n".join(requires) + "\n")
+PY
+  )
+  (cd "$backend" && "$poetry" run python -m pip install "${pip_args[@]}" --no-deps "$wheel")
+  (cd "$backend" && "$poetry" run python -m pip install "${pip_args[@]}" -r "$requirements")
+else
+  (cd "$backend" && "$poetry" run python -m pip install "${pip_args[@]}" "$wheel")
+fi
 
 if [[ ! -d "$layer_stage/rag" ]]; then
   echo "lambda-deps: the wheel did not install the rag package into $layer_stage" >&2

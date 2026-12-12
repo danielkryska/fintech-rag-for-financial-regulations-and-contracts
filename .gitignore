@@ -3,3 +3,5 @@ PLAN.md
 docs/plans/
 local/.env.local
 local/build/
+# Windows device-name artifact left by a `> NUL` redirect
+/NUL

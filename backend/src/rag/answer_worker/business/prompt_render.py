@@ -7,6 +7,7 @@ passages. It never receives the resolved PII values.
 
 from __future__ import annotations
 
+from rag.answer_worker.business.answer_schema import structured_output_instruction
 from rag.contracts.dtos import AnswerPrompt
 
 
@@ -16,4 +17,9 @@ def render_user_message(prompt: AnswerPrompt) -> str:
         f"{passage.text}"
         for passage in prompt.passages
     ]
-    return f"{prompt.question}\n\n<passages>\n" + "\n\n".join(blocks) + "\n</passages>"
+    return (
+        f"{prompt.question}\n\n<passages>\n"
+        + "\n\n".join(blocks)
+        + "\n</passages>\n\n"
+        + structured_output_instruction(prompt.allowedKeys)
+    )

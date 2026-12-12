@@ -1,6 +1,8 @@
-# One private route table per AZ. There is no internet gateway and no NAT route;
-# the only routes are the automatic local route and the gateway-endpoint routes
-# that aws_vpc_endpoint adds below.
+# One private route table per AZ for the app, data, and endpoint subnets, none
+# with a default route. Production adds two LLM-egress route tables in egress.tf:
+# a public one (0.0.0.0/0 to the internet gateway) and a private one (0.0.0.0/0
+# to the NAT gateway), associated only with the LLM-egress subnets. Local adds
+# neither.
 resource "aws_route_table" "main" {
   count = length(var.availability_zones)
 

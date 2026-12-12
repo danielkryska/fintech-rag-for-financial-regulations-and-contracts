@@ -65,6 +65,7 @@ def assemble(
                 page_end=page_end,
                 text=child.text,
                 rank=passage.rank,
+                doc_class=child.doc_class,
             )
         )
         seen_chunks.add(passage.chunkId)

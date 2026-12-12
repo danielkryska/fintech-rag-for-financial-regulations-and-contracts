@@ -17,3 +17,4 @@ class ProvisionalTier(BaseModel):
     tier: Literal["low", "standard"]
     reasons: list[str] = Field(max_length=8)
     confidence: float = Field(ge=0, le=1)
+    classifierVersion: str | None = Field(default=None, min_length=1, max_length=64)

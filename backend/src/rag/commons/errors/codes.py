@@ -11,6 +11,7 @@ class ErrorCode(StrEnum):
     CONFLICT = "CONFLICT"
     ENTITLEMENT_MISSING = "ENTITLEMENT_MISSING"
     CONFIGURATION = "CONFIGURATION"
+    NOT_READY = "NOT_READY"
     DEPENDENCY_UNAVAILABLE = "DEPENDENCY_UNAVAILABLE"
     TIMEOUT = "TIMEOUT"
     THROTTLED = "THROTTLED"
@@ -19,6 +20,7 @@ class ErrorCode(StrEnum):
 
 TRANSIENT_CODES: frozenset[ErrorCode] = frozenset(
     {
+        ErrorCode.NOT_READY,
         ErrorCode.DEPENDENCY_UNAVAILABLE,
         ErrorCode.TIMEOUT,
         ErrorCode.THROTTLED,

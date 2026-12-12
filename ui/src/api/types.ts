@@ -15,6 +15,9 @@ export interface AnswerRequested {
   mode: "normal" | "retrievalOnly";
   evaluation?: boolean;
   riskTier: "low" | "standard";
+  riskReasons?: string[] | null;
+  classifierVersion?: string | null;
+  evidenceVersion?: string | null;
   privateTenant: boolean;
   prompt?: AnswerPrompt | null;
   citationMap?: Record<string, string> | null;
@@ -203,6 +206,7 @@ export interface PreparedQueryMessage {
   bm25Query?: string | null;
   embeddingText?: string | null;
   entityIds?: string[] | null;
+  glossaryVersion?: number | null;
   provisionalTier?: ProvisionalTier | null;
   guard?: GuardResult | null;
   reasonCode?: string | null;
@@ -237,6 +241,7 @@ export interface ProvisionalTier {
   tier: "low" | "standard";
   reasons: string[];
   confidence: number;
+  classifierVersion?: string | null;
 }
 
 export interface QueryMessage {

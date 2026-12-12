@@ -54,6 +54,7 @@ def _hit_payload(chunk_id: str = "0000000000000001") -> dict[str, Any]:
                         "parentId": "000000000000000a",
                         "docClass": "general",
                         "entityIds": ["e-1"],
+                        "text": "The supplier is not liable for indirect losses.",
                     },
                 }
             ]
@@ -72,6 +73,9 @@ def test_bm25_query_carries_the_mandatory_filters() -> None:
     assert hits[0].entity_ids == ("e-1",)
     assert hits[0].doc_class == "general"
     assert hits[0].score == 3.5
+    assert hits[0].text == "The supplier is not liable for indirect losses."
+    _, body = client.calls[0]
+    assert "text" in body["_source"]
     _, body = client.calls[0]
     filters = body["query"]["bool"]["filter"]
     assert {"term": {"tenant": "acme"}} in filters
@@ -92,6 +96,42 @@ def test_dense_query_carries_the_same_filters_and_the_vector() -> None:
     assert {"term": {"tenant": "acme"}} in knn["filter"]["bool"]["filter"]
     assert {"terms": {"aclGroups": ["/acme/geneva"]}} in knn["filter"]["bool"]["filter"]
     assert {"terms": {"docId": ["doc-1"]}} in knn["filter"]["bool"]["filter"]
+
+
+def test_dense_query_carries_the_tuned_ef_search_and_query_timeout() -> None:
+    client = FakeHttpClient(httpx.Response(200, json=_hit_payload()))
+    repository = ChunkSearchRepository(
+        _settings(opensearch_knn_ef_search=80, opensearch_query_timeout_ms=400),
+        http_client=client,  # type: ignore[arg-type]
+    )
+
+    asyncio.run(repository.dense(vector=(0.1,), filters=FILTERS, size=20))
+
+    _, body = client.calls[0]
+    assert body["timeout"] == "400ms"
+    assert body["query"]["knn"]["embedding"]["method_parameters"] == {"ef_search": 80}
+
+
+def test_ef_search_is_never_below_the_candidate_count() -> None:
+    client = FakeHttpClient(httpx.Response(200, json=_hit_payload()))
+    repository = ChunkSearchRepository(
+        _settings(opensearch_knn_ef_search=5),
+        http_client=client,  # type: ignore[arg-type]
+    )
+
+    asyncio.run(repository.dense(vector=(0.1,), filters=FILTERS, size=20))
+
+    _, body = client.calls[0]
+    assert body["query"]["knn"]["embedding"]["method_parameters"] == {"ef_search": 20}
+
+
+def test_bm25_query_carries_the_query_timeout() -> None:
+    repository, client = _repo(httpx.Response(200, json=_hit_payload()))
+
+    asyncio.run(repository.bm25(query="q", filters=FILTERS, size=20))
+
+    _, body = client.calls[0]
+    assert body["timeout"] == "500ms"
 
 
 def test_a_doc_class_filter_is_added_when_present() -> None:

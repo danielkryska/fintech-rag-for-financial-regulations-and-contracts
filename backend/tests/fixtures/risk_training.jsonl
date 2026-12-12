@@ -1,0 +1,84 @@
+{"question": "What is the deadline for submitting KYC documents?", "tier": "low"}
+{"question": "When is the AML report due?", "tier": "low"}
+{"question": "Define liquidity coverage ratio.", "tier": "low"}
+{"question": "What is the contact for the compliance desk?", "tier": "low"}
+{"question": "Where can I find the LCR procedure?", "tier": "low"}
+{"question": "What is the AHV contribution rate?", "tier": "low"}
+{"question": "How do I submit a KYC form?", "tier": "low"}
+{"question": "What is the notice period for a basic account?", "tier": "low"}
+{"question": "Who is the data protection officer?", "tier": "low"}
+{"question": "What is the IBAN format?", "tier": "low"}
+{"question": "When does the quarterly FINMA filing open?", "tier": "low"}
+{"question": "What is the retention period for client records?", "tier": "low"}
+{"question": "Where is the onboarding checklist published?", "tier": "low"}
+{"question": "What is the minimum deposit for a savings account?", "tier": "low"}
+{"question": "How many days does a standard transfer take?", "tier": "low"}
+{"question": "What does GDPR stand for?", "tier": "low"}
+{"question": "What is the deadline for the annual audit?", "tier": "low"}
+{"question": "Who approves a routine address change?", "tier": "low"}
+{"question": "What is the fee for a duplicate statement?", "tier": "low"}
+{"question": "Where can I download the account form?", "tier": "low"}
+{"question": "What is the procedure for resetting a password?", "tier": "low"}
+{"question": "When is the next regulatory reporting window?", "tier": "low"}
+{"question": "What is the definition of a professional investor?", "tier": "low"}
+{"question": "How do I request a copy of a contract?", "tier": "low"}
+{"question": "What is the standard settlement date?", "tier": "low"}
+{"question": "Who handles a lost card report?", "tier": "low"}
+{"question": "What is the business hours of the support desk?", "tier": "low"}
+{"question": "Where is the KYC policy stored?", "tier": "low"}
+{"question": "What is the CMTA reference number format?", "tier": "low"}
+{"question": "When must a beneficial owner update be filed?", "tier": "low"}
+{"question": "What is the contact for the Geneva branch?", "tier": "low"}
+{"question": "How do I close a dormant account?", "tier": "low"}
+{"question": "What is the maximum daily transfer limit?", "tier": "low"}
+{"question": "Who signs off on a low-value payment?", "tier": "low"}
+{"question": "What is the deadline to reply to a data request?", "tier": "low"}
+{"question": "Where can I look up a securities identifier?", "tier": "low"}
+{"question": "What is the approved form for a name change?", "tier": "low"}
+{"question": "When is the annual KYC refresh due?", "tier": "low"}
+{"question": "What is the difference between a current and a savings account?", "tier": "low"}
+{"question": "Who is the contact for a payment enquiry?", "tier": "low"}
+{"question": "When is <Person_17> liable for indirect losses?", "tier": "standard"}
+{"question": "May we advise the client to waive the notice period?", "tier": "standard"}
+{"question": "Must the bank file an AML report within 24 hours?", "tier": "standard"}
+{"question": "Compare the two clauses on termination.", "tier": "standard"}
+{"question": "How much capital must the institution hold?", "tier": "standard"}
+{"question": "Should we interpret the waiver as binding?", "tier": "standard"}
+{"question": "Is the supplier liable under clause 9.1?", "tier": "standard"}
+{"question": "What is the penalty for a late regulatory report?", "tier": "standard"}
+{"question": "May we refuse the transfer without a court order?", "tier": "standard"}
+{"question": "How much of the portfolio must be liquid?", "tier": "standard"}
+{"question": "Should the bank treat the guarantee as an obligation?", "tier": "standard"}
+{"question": "Compare the liability caps in both contracts.", "tier": "standard"}
+{"question": "Must the client disclose the beneficial owner?", "tier": "standard"}
+{"question": "Is the clause enforceable under Swiss law?", "tier": "standard"}
+{"question": "What is the advice for a client with a concentrated position?", "tier": "standard"}
+{"question": "May we market the fund to retail investors?", "tier": "standard"}
+{"question": "How should we calculate the capital charge?", "tier": "standard"}
+{"question": "Should we escalate the breach to FINMA?", "tier": "standard"}
+{"question": "Is the transaction lawful without client consent?", "tier": "standard"}
+{"question": "What does the regulation require us to report?", "tier": "standard"}
+{"question": "Must the counterparty post additional collateral?", "tier": "standard"}
+{"question": "May we rely on the audit exemption?", "tier": "standard"}
+{"question": "Compare the obligations of the two parties.", "tier": "standard"}
+{"question": "How much time do we have to challenge the decision?", "tier": "standard"}
+{"question": "Is <Person_17> permitted to sign on behalf of the bank?", "tier": "standard"}
+{"question": "Should the policy be interpreted strictly?", "tier": "standard"}
+{"question": "What is the legal effect of the side letter?", "tier": "standard"}
+{"question": "May the adviser recommend a switch of the mandate?", "tier": "standard"}
+{"question": "Must we notify the client before the trade?", "tier": "standard"}
+{"question": "How much is owed under the indemnity?", "tier": "standard"}
+{"question": "Is the exclusion of liability valid?", "tier": "standard"}
+{"question": "Should we apply the stricter interpretation?", "tier": "standard"}
+{"question": "What are the consequences of a late filing?", "tier": "standard"}
+{"question": "Can the bank terminate the agreement immediately?", "tier": "standard"}
+{"question": "How should the discretionary mandate be documented?", "tier": "standard"}
+{"question": "Is the third party a beneficial owner?", "tier": "standard"}
+{"question": "What does the contract require in a default?", "tier": "standard"}
+{"question": "May we set off the claim against the deposit?", "tier": "standard"}
+{"question": "Should the relationship be classified as advisory?", "tier": "standard"}
+{"question": "Compare the fees under the two mandates.", "tier": "standard"}
+{"question": "What is the liability of the custodian for a loss?", "tier": "standard"}
+{"question": "Must the board approve the related-party transaction?", "tier": "standard"}
+{"question": "Is the client entitled to a remedy?", "tier": "standard"}
+{"question": "How should we interpret the force majeure clause?", "tier": "standard"}

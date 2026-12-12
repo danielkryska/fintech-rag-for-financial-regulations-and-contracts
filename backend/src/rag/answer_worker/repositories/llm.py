@@ -1,10 +1,3 @@
-"""One OpenAI-standard chat-completions client, plus the deterministic C5 double.
-
-Both implement the same ``ChatClient`` streaming interface. The app selects the
-double with ``LLM_MODE=test_double`` (C5) and the OpenAI-standard client with
-``LLM_MODE=openai`` against Ollama or the approved endpoint (C6).
-"""
-
 from __future__ import annotations
 
 import json
@@ -22,6 +15,7 @@ from rag.contracts.dtos import AnswerPrompt
 
 TokenSink = Callable[[str], Awaitable[None]]
 CancelCheck = Callable[[], Awaitable[bool]]
+ApiKeyProvider = Callable[[], Awaitable[str | None]]
 
 _HTTP_BAD_REQUEST = 400
 _HTTP_TOO_MANY_REQUESTS = 429
@@ -40,51 +34,8 @@ class ChatClient(ABC):
         *,
         on_token: TokenSink,
         should_cancel: CancelCheck,
+        model: str | None = None,
     ) -> ChatUsage: ...
-
-
-class DeterministicChatClient(ChatClient):
-    """Deterministic C5 test double: a short cited answer with the first placeholder."""
-
-    def __init__(
-        self,
-        model_id: str = "local-test-double",
-        *,
-        chunk_size: int = 12,
-        in_per_1k: float = 0.0,
-        out_per_1k: float = 0.0,
-    ) -> None:
-        self._model_id = model_id
-        self._chunk_size = max(1, chunk_size)
-        self._in_per_1k = in_per_1k
-        self._out_per_1k = out_per_1k
-
-    @property
-    def model_id(self) -> str:
-        return self._model_id
-
-    async def stream(
-        self,
-        prompt: AnswerPrompt,
-        *,
-        on_token: TokenSink,
-        should_cancel: CancelCheck,
-    ) -> ChatUsage:
-        key = prompt.allowedKeys[0] if prompt.allowedKeys else "The supplier"
-        text = f"{key} is not liable for indirect losses [1]."
-        tokens_in = count_tokens(prompt.system) + count_tokens(render_user_message(prompt))
-        tokens_out = count_tokens(text)
-        for start in range(0, len(text), self._chunk_size):
-            if await should_cancel():
-                return ChatUsage(tokens_in, tokens_out, self._model_id, 0.0, cancelled=True)
-            await on_token(text[start : start + self._chunk_size])
-        cost = cost_usd(
-            tokens_in,
-            tokens_out,
-            in_per_1k=self._in_per_1k,
-            out_per_1k=self._out_per_1k,
-        )
-        return ChatUsage(tokens_in, tokens_out, self._model_id, cost)
 
 
 class OpenAIChatClient(ChatClient):
@@ -92,7 +43,8 @@ class OpenAIChatClient(ChatClient):
         self,
         *,
         base_url: str,
-        api_key: str | None,
+        api_key: str | None = None,
+        api_key_provider: ApiKeyProvider | None = None,
         model: str,
         timeout_seconds: float,
         in_per_1k: float = 0.0,
@@ -101,6 +53,7 @@ class OpenAIChatClient(ChatClient):
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
+        self._api_key_provider = api_key_provider
         self._model = model
         self._timeout_seconds = timeout_seconds
         self._in_per_1k = in_per_1k
@@ -117,21 +70,25 @@ class OpenAIChatClient(ChatClient):
         *,
         on_token: TokenSink,
         should_cancel: CancelCheck,
+        model: str | None = None,
     ) -> ChatUsage:
         if not self._base_url:
             raise PermanentError(ErrorCode.CONFIGURATION, "the LLM base URL is not configured")
+        selected = model or self._model
         payload = {
-            "model": self._model,
+            "model": selected,
             "messages": [
                 {"role": "system", "content": prompt.system},
                 {"role": "user", "content": render_user_message(prompt)},
             ],
             "stream": True,
             "stream_options": {"include_usage": True},
+            "response_format": {"type": "json_object"},
         }
         headers = {"Content-Type": "application/json"}
-        if self._api_key:
-            headers["Authorization"] = f"Bearer {self._api_key}"
+        api_key = await self._resolve_api_key()
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
         url = f"{self._base_url}/chat/completions"
         answer_parts: list[str] = []
         usage: dict[str, Any] | None = None
@@ -185,7 +142,14 @@ class OpenAIChatClient(ChatClient):
             in_per_1k=self._in_per_1k,
             out_per_1k=self._out_per_1k,
         )
-        return ChatUsage(tokens_in, tokens_out, self._model, cost, cancelled=cancelled)
+        return ChatUsage(tokens_in, tokens_out, selected, cost, cancelled=cancelled)
+
+    async def _resolve_api_key(self) -> str | None:
+        if self._api_key is not None:
+            return self._api_key
+        if self._api_key_provider is None:
+            return None
+        return await self._api_key_provider()
 
 
 def _raise_for_status(response: httpx.Response) -> None:

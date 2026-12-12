@@ -230,3 +230,74 @@ variable "edge_certificate_arn" {
   type        = string
   default     = ""
 }
+
+variable "llm_base_url" {
+  description = "OpenAI-standard chat-completions base URL reachable from the MiniStack Lambda runtime."
+  type        = string
+  default     = "http://host.docker.internal:11434/v1"
+}
+
+variable "llm_model" {
+  description = "Standard-tier LLM model id."
+  type        = string
+  default     = "qwen2.5:7b-instruct"
+}
+
+variable "llm_low_model" {
+  description = "Low-tier LLM model id."
+  type        = string
+  default     = "llama3.2:3b"
+}
+
+variable "llm_egress_cidrs" {
+  description = "Approved LLM endpoint CIDRs; empty locally because the local profile has no internet egress."
+  type        = list(string)
+  default     = []
+
+  validation {
+    condition     = !contains(var.llm_egress_cidrs, "0.0.0.0/0")
+    error_message = "The LLM egress allowlist must name the approved hosts, not the internet."
+  }
+}
+
+variable "nli_verify_enabled" {
+  description = "Load the NLI claim verifier from the classifier model store."
+  type        = bool
+  default     = false
+}
+
+variable "classifier_model_prefix" {
+  description = "Key prefix inside the classifier model store; empty reads the bucket root."
+  type        = string
+  default     = ""
+}
+
+variable "rerank_url" {
+  description = "TEI reranker base URL reachable from the MiniStack Lambda runtime."
+  type        = string
+  default     = "http://rerank:8080"
+}
+
+variable "rerank_timeout_ms" {
+  description = "Local reranker timeout; the AWS profile uses 300 ms."
+  type        = number
+  default     = 2000
+}
+
+variable "rerank_bedrock_model_arn" {
+  description = "Optional Bedrock rerank model ARN overriding amazon.rerank-v1:0."
+  type        = string
+  default     = ""
+}
+
+variable "opensearch_knn_ef_search" {
+  description = "HNSW ef_search used by every dense query."
+  type        = number
+  default     = 100
+}
+
+variable "opensearch_query_timeout_ms" {
+  description = "Timeout applied to every OpenSearch query."
+  type        = number
+  default     = 500
+}

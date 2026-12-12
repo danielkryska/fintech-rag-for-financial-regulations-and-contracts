@@ -62,6 +62,49 @@
       ],
       "description": "Final risk tier after retrieval."
     },
+    "riskReasons": {
+      "anyOf": [
+        {
+          "type": "array",
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$",
+            "maxLength": 64
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Reason codes behind the final tier, provisional and evidence."
+    },
+    "classifierVersion": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Version of the risk classifier that produced the provisional tier."
+    },
+    "evidenceVersion": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Version of the stage-2 evidence check that produced the final tier."
+    },
     "privateTenant": {
       "type": "boolean",
       "description": "Whether the tenant requires the self-hosted model."
@@ -203,7 +246,10 @@
         "<Person_17>": "Synthetic Name"
       },
       "reasonCode": null,
-      "hint": null
+      "hint": null,
+      "riskReasons": null,
+      "classifierVersion": null,
+      "evidenceVersion": null
     },
     {
       "outcome": "insufficientContext",
@@ -218,7 +264,10 @@
       "citationMap": null,
       "piiBlock": null,
       "reasonCode": "LOW_SCORE",
-      "hint": null
+      "hint": null,
+      "riskReasons": null,
+      "classifierVersion": null,
+      "evidenceVersion": null
     },
     {
       "outcome": "denied",
@@ -233,7 +282,10 @@
       "citationMap": null,
       "piiBlock": null,
       "reasonCode": "INJECTION_BLOCKED",
-      "hint": "Remove the instruction and ask again."
+      "hint": "Remove the instruction and ask again.",
+      "riskReasons": null,
+      "classifierVersion": null,
+      "evidenceVersion": null
     }
   ]
 }

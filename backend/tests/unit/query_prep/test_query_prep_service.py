@@ -6,6 +6,7 @@ import json
 import pytest
 from query_prep_fakes import (
     MSG_ID,
+    FakeGlossary,
     FakeVerify,
     FixedClassifier,
     harness,
@@ -36,6 +37,7 @@ from rag.query_prep.business.risk_rules import (
     FOLLOW_UP,
     INJECTION_FLAG,
     LOOKUP_INTENT,
+    MODEL_UNAVAILABLE,
     NO_LOW_SIGNAL,
 )
 
@@ -67,6 +69,58 @@ def test_a_lookup_question_is_prepared_with_a_low_tier() -> None:
     assert result.provisionalTier.confidence == 0.82
     assert result.piiBlock == "OPAQUE-PII-BLOCK"
     assert result.fileIds == []
+    assert result.glossaryVersion == 1
+
+
+def test_a_glossary_acronym_expands_both_search_texts_and_records_the_version() -> None:
+    state = harness(glossary=FakeGlossary({"KYC": "Know Your Customer"}))
+    job = make_query_message(question="What is the KYC deadline?")
+
+    _run(state, job)
+
+    result = _result(state)
+    assert result.bm25Query == "kyc deadline know your customer"
+    assert result.embeddingText == "What is the KYC (Know Your Customer) deadline?"
+    assert result.glossaryVersion == 1
+    assert state.glossary.calls == [("KYC",)]
+    entry = state.audit.entries[0]
+    assert entry.glossary_version == 1
+    assert entry.counts["glossaryExpansions"] == 1
+
+
+def test_a_question_without_a_glossary_match_records_the_version_with_no_expansion() -> None:
+    state = harness(glossary=FakeGlossary({"KYC": "Know Your Customer"}, version=3))
+    job = make_query_message(question="What is the leave policy?")
+
+    _run(state, job)
+
+    result = _result(state)
+    assert result.glossaryVersion == 3
+    assert result.embeddingText == job.question
+    entry = state.audit.entries[0]
+    assert entry.glossary_version == 3
+    assert entry.counts["glossaryExpansions"] == 0
+
+
+def test_a_denied_question_skips_the_glossary() -> None:
+    state = harness(glossary=FakeGlossary({"KYC": "Know Your Customer"}))
+    job = make_query_message(entitlements=make_entitlements(groups=[]))
+
+    _run(state, job)
+
+    assert _result(state).glossaryVersion is None
+    assert state.glossary.calls == []
+    assert "glossaryExpansions" not in state.audit.entries[0].counts
+
+
+def test_a_glossary_failure_prevents_the_commit() -> None:
+    state = harness(glossary=FakeGlossary(error=RuntimeError("glossary down")))
+
+    with pytest.raises(RuntimeError):
+        _run(state)
+
+    assert state.audit.entries == []
+    assert state.queue.messages == []
 
 
 def test_an_entity_forces_the_standard_tier_without_the_classifier() -> None:
@@ -343,18 +397,83 @@ def test_a_classifier_hook_and_threshold_are_used() -> None:
     assert _result(unsure).provisionalTier.confidence == 0.4
 
 
-def test_a_classifier_failure_prevents_the_commit() -> None:
+def test_a_classifier_failure_falls_back_to_standard_with_a_reason() -> None:
     class ExplodingClassifier:
         def __call__(self, question: str) -> tuple[str, float]:
             raise RuntimeError("model exploded")
 
     state = harness(classifier=ExplodingClassifier())
 
-    with pytest.raises(RuntimeError):
-        _run(state)
+    _run(state)
 
-    assert state.audit.entries == []
-    assert state.queue.messages == []
+    result = _result(state)
+    assert result.provisionalTier.tier == "standard"
+    assert result.provisionalTier.reasons == [MODEL_UNAVAILABLE]
+    assert result.provisionalTier.confidence == 0.0
+    assert state.audit.entries[0].classifier_version == "rules-v1"
+    assert len(state.queue.messages) == 1
+
+
+def test_an_unavailable_model_records_its_version_and_standard_tier() -> None:
+    class UnavailableClassifier:
+        version = "risk-unavailable"
+
+        async def prepare(self) -> None:
+            return None
+
+        def __call__(self, question: str) -> tuple[str, float]:
+            raise RuntimeError("model not loaded")
+
+    state = harness(classifier=UnavailableClassifier())
+
+    _run(state)
+
+    result = _result(state)
+    assert result.provisionalTier.tier == "standard"
+    assert result.provisionalTier.reasons == [MODEL_UNAVAILABLE]
+    assert result.provisionalTier.classifierVersion == "risk-unavailable"
+    entry = state.audit.entries[0]
+    assert entry.classifier_version == "risk-unavailable"
+    assert entry.reason_codes == [MODEL_UNAVAILABLE]
+
+
+def test_a_prepared_audit_entry_records_the_classifier_version() -> None:
+    state = harness(classifier=FixedClassifier("low", 0.9))
+
+    _run(state)
+
+    assert state.audit.entries[0].classifier_version == "rules-v1"
+
+
+class VersionedClassifier:
+    def __init__(self) -> None:
+        self.prepared = 0
+        self.calls: list[str] = []
+
+    async def prepare(self) -> None:
+        self.prepared += 1
+
+    @property
+    def version(self) -> str:
+        return "risk-v9"
+
+    def __call__(self, question: str) -> tuple[str, float]:
+        self.calls.append(question)
+        return "low", 0.9
+
+
+def test_the_model_version_and_reason_codes_reach_the_audit_and_message() -> None:
+    classifier = VersionedClassifier()
+    state = harness(classifier=classifier)
+
+    _run(state)
+
+    result = _result(state)
+    assert classifier.prepared == 1
+    assert result.provisionalTier.classifierVersion == "risk-v9"
+    entry = state.audit.entries[0]
+    assert entry.classifier_version == "risk-v9"
+    assert entry.reason_codes == [LOOKUP_INTENT]
 
 
 def test_an_out_of_range_classifier_confidence_is_a_permanent_error() -> None:

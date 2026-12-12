@@ -8,7 +8,7 @@ System-wide architecture overview for the Fintech RAG showcase. **ADRs are the s
 | --- | --- |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | What the system must do; checked only when implemented and verified. |
 | [SECURITY.md](SECURITY.md) | The v1 security baseline: network, IAM, encryption, and application rules. |
-| [DECISIONS.md](DECISIONS.md) | v1 fixed implementation choices, scope cuts, and the open alignment item. |
+| [DECISIONS.md](DECISIONS.md) | v1 fixed implementation choices and scope cuts. |
 | [ADR/README.md](ADR/README.md) | Index of architecture decisions, one per file. |
 | [architecture/](architecture/) | C4 drawings and platform realisations (draw.io XML). The drawing standard lives in [.claude/commands/create-c4.md](.claude/commands/create-c4.md); the index is the table in [architecture/README.md](architecture/README.md). |
 
@@ -78,11 +78,11 @@ Every accepted decision is recorded in [ADR/](ADR/README.md) through `/create-ad
 | 0022 | Risk-tier classification for low-risk queries | Cross-cutting | Proposed | 2026-11-29 |
 | 0023 | Local prototype profile | Cross-cutting | Proposed | 2026-12-03 |
 | 0024 | Embedding cache ownership and placement | Cross-cutting | Accepted | 2026-12-06 |
-| 0025 | Supersedes ADR-0004's re-hydration location: the context builder resolves the map for the entitled message, the answer worker substitutes placeholders before streaming, the model sees placeholders only, one counts-only audit event is written per answer, and only the redaction, hydration and context-builder roles may decrypt the dedicated key. ADR-0004's deterministic tokens, encrypted in-boundary map, and citation model stand. | Cross-cutting | Accepted | 2026-12-09 |
+| 0025 | Server-side, entitlement-gated PII re-hydration | Cross-cutting | Accepted | 2026-12-09 |
 
 ## Open decisions
 
-ADR-0022 is Proposed until EVAL-05 is measured; ADR-0023 is Proposed and records the local prototype profile; ADR-0025 is Accepted and supersedes ADR-0004's re-hydration location; all other ADRs (0001–0021, 0024) are Accepted. New high-level decisions are resolved through `/create-adr`; a working preference is not a decision. C4 Levels 1 and 2 are drawn with `/create-c4`; platform-specific realisations are drawn by the platform architects after the high-level ADRs and Levels 1 and 2 are confirmed.
+ADR-0022 is Proposed until EVAL-05 is measured; ADR-0023 is Proposed and records the local prototype profile; ADR-0025 is Accepted and supersedes ADR-0004's re-hydration location; all other ADRs (0001–0021 except 0004, and 0024) are Accepted. New high-level decisions are resolved through `/create-adr`; a working preference is not a decision. C4 Levels 1 and 2 are drawn with `/create-c4`; platform-specific realisations are drawn by the platform architects after the high-level ADRs and Levels 1 and 2 are confirmed.
 
 ## Process models
 
@@ -106,7 +106,7 @@ End-to-end business flows will be expressed in the confirmed C4 Level 2 slice dr
 6. An accepted ADR is immutable; change it only through a superseding ADR created by
    `/create-adr`. The single v1 exception is the alignment (A1–A18), applied through
    `/create-adr revise <A-row>` with a `Revised 2026-12 (v1 plan)` line; it corrects the recorded
-   ADRs to the v1 plan and does not invent a decision. C6 owns the DeepSeek row (A1).
+   ADRs to the v1 plan and does not invent a decision.
 
 If documents disagree, the ADR wins and the other document is corrected. If an ADR is wrong, stop and propose a superseding ADR.
 
@@ -161,8 +161,15 @@ backend/
     embedding_worker/        # cache-first embeddings, IndexWriteJob hand-off (C4)
     index_writer/            # chunk items, hybrid index, aliases, rebuild (C4)
     workers/index_writer/data/index_template.json  # the index mapping source
-    # further slices (query, answer, evaluation) land by chunk with the same
-    # slice + layer shape; commons/ and contracts/ are shared
+    pii_hydration/           # server-side PII rehydration for the streamed answer (C5)
+    bff/                     # API routes for questions, documents, chunks, feedback (C5)
+    edge_stream/             # SSE relay and cancel (C5)
+    query_prep/              # glossary, guard rules, provisional risk tier (C6)
+    retrieve_rerank/         # hybrid search, fusion, rerank, query rewrite (C6)
+    context_builder/         # stage-2 evidence tier, citations, prompt budget (C6)
+    answer_worker/           # OpenAI-standard generation, citations, NLI verify seam (NOT_READY, C5/C6)
+    # the evaluation slice lands by chunk with the same slice + layer shape;
+    # commons/ and contracts/ are shared
   scripts/   build_golden_set.py  train_risk_classifier.py  export_onnx_models.py  publish_models.py  seed_glossary.py  seed_golden_set.py
   tests/
     unit/<worker>/  contract/  integration/
@@ -183,7 +190,7 @@ local/
   ner-service/  Dockerfile  app.py  requirements.txt
   otel/collector.yaml  prometheus/prometheus.yml  grafana/dashboards/  grafana/provisioning/
 docs/
-  v1-scope.md  runbooks/evaluation.md
+  v1-scope.md  runbooks/evaluation.md  runbooks/index-rebuild.md
 LOCAL_RUNBOOK.md
 .github/workflows/ci.yml
 Makefile
@@ -234,17 +241,18 @@ Search (retrieve worker, both queries in parallel with identical filters)
 // FILTER: built by utils/filters.py; an empty aclGroups list raises before any call (fail closed)
 [ { "term": { "tenant": "acme" } },
   { "terms": { "aclGroups": ["/acme/geneva"] } } ]
-// The low-tier path adds { "term": { "docClass": "general" } } to FILTER (ADR-0022); standard queries retrieve every class.
+// The low-tier path does not filter docClass at retrieval: both tiers retrieve every class, and the context builder's stage-2 evidence check promotes the query unless every selected passage is from a general-class document (ADR-0022).
 
 // BM25 query
-{ "size": 20, "timeout": "500ms", "_source": ["chunkId", "parentId", "docId", "pageStart", "pageEnd", "sectionPath", "entityIds"],
+{ "size": 20, "timeout": "500ms", "_source": ["chunkId", "parentId", "docId", "pageStart", "pageEnd", "sectionPath", "entityIds", "text"],
   "query": { "bool": {
     "must": [ { "multi_match": { "query": "<bm25Query>", "fields": ["text", "title^2"], "minimum_should_match": "30%" } } ],
     "filter": FILTER } } }
 
 // k-NN query
-{ "size": 20, "timeout": "500ms", "_source": ["chunkId", "parentId", "docId", "pageStart", "pageEnd", "sectionPath", "entityIds"],
+{ "size": 20, "timeout": "500ms", "_source": ["chunkId", "parentId", "docId", "pageStart", "pageEnd", "sectionPath", "entityIds", "text"],
   "query": { "knn": { "embedding": { "vector": [/* 1024 floats */], "k": 20,
+    "method_parameters": { "ef_search": 100 },
     "filter": { "bool": { "filter": FILTER } } } } } }
 Then, in utils/:
 1.  Fusion: reciprocal rank fusion, score = sum of 1 / (60 + rank), plus ENTITY_BOOST (default 0.01) per entity id shared with the query.
@@ -316,8 +324,8 @@ rag-audit
 see A13
 Object Lock
 rag-classifier-models
-guard/<ver>/model.onnx, risk/<ver>/model.onnx, nli/<ver>/model.onnx + tokenizer files, active.json
-Versioning; active.json holds version + SHA-256 per model
+`<model>/<filename>` for the guard, risk, and nli bundles plus tokenizer files, and `active.json` at the bucket root
+Versioning; active.json holds the version and each file's SHA-256 and size
 rag-web-assets
 built UI
 Unused locally
