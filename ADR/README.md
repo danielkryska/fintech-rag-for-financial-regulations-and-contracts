@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-The list of high-level architecture decisions for this project. Each ADR records one platform-agnostic decision, the options considered, the well-architected trade-offs, and the consequences accepted. ADR-0001–0021 and ADR-0024 are **Accepted** (ADR-0004 is superseded by ADR-0025); ADR-0022 is **Proposed** until EVAL-05 is measured; ADR-0023 is **Proposed** and records the local prototype profile; ADR-0025 is **Accepted** and supersedes ADR-0004's re-hydration location. Status, scope, deciders, and related requirements live in the ADR files.
+The list of high-level architecture decisions for this project. Each ADR records one platform-agnostic decision, the options considered, the well-architected trade-offs, and the consequences accepted. ADR-0001–0021 and ADR-0024 are **Accepted**, except ADR-0004, which is **Superseded by ADR-0025**; ADR-0022 is **Proposed** until EVAL-05 is measured; ADR-0023 is **Proposed** and records the local prototype profile; ADR-0025 is **Accepted** and supersedes ADR-0004's re-hydration location. Status, scope, deciders, and related requirements live in the ADR files.
 
 ADRs are for decisions that change the flow or create lasting commitment: retrieval architecture, grounding and citation model, tenancy and permissions, audit, evaluation, deployment topology class, a major library class, a SaaS category. Implementation detail and specific cloud service choices belong in the C4 drawings in [architecture/](../architecture/), not here.
 
