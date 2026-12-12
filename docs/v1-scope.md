@@ -39,7 +39,7 @@ capability can land without redesign, and the trigger that makes it worth buildi
 | Online evaluation: the 5% sampled judge and drift alerts | `deferred` | [ADR-0019](../ADR/0019-online-evaluation.md) | Feedback endpoint and table only | Production traffic exists |
 | Evaluation console SPA | `deferred` | [ADR-0018](../ADR/0018-offline-evaluation-harness-and-ci-regression-gate.md) | `make eval` plus a Markdown report | A non-engineer needs the boards |
 | Private tenants: a self-hosted model inside the VPC | `deferred` | [ADR-0001](../ADR/0001-llm-hosting-and-selection.md) | The routing table has the slot; local models already run through the same client | A no-egress tenant is contracted |
-| Blocking CI evaluation gate | `deferred` | [ADR-0018](../ADR/0018-offline-evaluation-harness-and-ci-regression-gate.md), [ADR-0023](../ADR/0023-local-prototype-profile.md) | `make eval` runs the gate locally; CI runs the evaluation code's unit tests | A hosted test environment exists |
+| Blocking CI evaluation gate | `deferred` | [ADR-0018](../ADR/0018-offline-evaluation-harness-and-ci-regression-gate.md), [ADR-0023](../ADR/0023-local-prototype-profile.md) | The planned `make eval` target (C7) will run the gate locally; until it lands, CI runs the evaluation code's unit tests only | A hosted test environment exists |
 | Latency gate: P95 time to first token ≤ 3 s | `deferred` | [ADR-0018](../ADR/0018-offline-evaluation-harness-and-ci-regression-gate.md) | Time to first token is measured and reported locally, never gated | Production-model measurements exist |
 | Glossary admin | `deferred` | — | The glossary table and the query-time acronym expansion in query preparation | A business owner maintains the glossary |
 | Manual review of ambiguous entity names | `deferred` | [ADR-0004](../ADR/0004-pii-redaction-and-rehydration.md) | A review placeholder in the PII Level 3 drawing; ambiguous names are counted in `inReview` | A review queue is needed |
@@ -109,13 +109,14 @@ treated as production.
 | CloudWatch persistence and alarms | Local metrics live in Prometheus and disappear with the stack | Metric retention in CloudWatch; each alarm fires once in a controlled test |
 | Production-model answer quality and latency | Local models are not production-representative; their values are reported, never gated | A production run of the golden set with faithfulness, answer relevancy, and context precision at or above threshold, and P95 time to first token ≤ 3 s |
 | The production evaluation service account | The local gate uses `eval-bot` and the local-only `rag-eval-user` password grant | The service account with role `ci-runner` authenticates without a password grant and runs the gate |
+| Production risk classification | The emulated musl Lambda cannot load onnxruntime, so every local query is standard and audited `risk-unavailable` with `MODEL_UNAVAILABLE` (ADR-0023) | The ONNX risk model loads from the classifier store; the audit records its version and reasons; the low tier is trusted only after the EVAL-05 measurement (ADR-0022) |
 | Backup and restore | Backup and disaster recovery are not run locally; the resource definitions exist only in the target | A restore drill from a snapshot within RPO ≤ 3 h and RTO ≤ 8 h (ADR-0021) |
 | Multi-region DR | The local profile is one region and has no passive copy | A failover to the passive in-boundary region with the restored keys and a recorded drill |
 
 ## Evaluation in v1
 
-The evaluation gate runs locally with `make eval` against the local stack, and the report template
-is in [the evaluation runbook](runbooks/evaluation.md). The must-pass metrics — recall, MRR, zero
+The evaluation gate is the C7 target: `make eval` (pending) will run it locally against the local
+stack, and the report template is in [the evaluation runbook](runbooks/evaluation.md). The must-pass metrics — recall, MRR, zero
 permission leaks, zero raw PII in answers, correct InsufficientContext cases, and contract tests —
 hold in every profile. The quality and latency gates are enforced only on production models: a local
 report marks those values "method validated; quality gate pending on production models

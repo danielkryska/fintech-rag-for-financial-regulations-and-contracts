@@ -70,7 +70,7 @@ Private, no logging of inputs
 Guard, risk and NLI classifiers
 ONNX Runtime on CPU, models in the S3 model store with active.json + SHA-256
 Same
-As in the level 3 drawings
+As in the level 3 drawings; the emulated musl Lambda cannot load onnxruntime, so the local tier is always standard and audited `risk-unavailable` with `MODEL_UNAVAILABLE`, while the ONNX path runs in production and in host unit tests (ADR-0023)
 Identity
 Keycloak ≥ 26.2 container, realm rag, standard token exchange (RFC 8693) for on-behalf-of tokens
 Corporate OIDC identity provider
@@ -106,10 +106,11 @@ Required by the CI section
 
 **LLM access:** the answer worker and the evaluation judge call the approved OpenAI-standard
 chat-completions endpoint(s); in the full-system target the answer model is DeepSeek and the judge
-is a different model family. Production uses a dedicated egress proxy/NAT restricted to those
-endpoints; local development uses Ollama with small models (for example `llama3.2:3b` for answers,
-a different family for the judge) on `localhost:11434` and needs no internet egress. This is the
-single documented internet-egress exception; no other component reaches the public internet.
+is a different model family. Production uses a dedicated egress proxy/NAT (one internet gateway
+and one NAT gateway per AZ) restricted to those endpoints; local development uses Ollama with small
+models (for example `qwen2.5:7b-instruct` for standard-tier answers and `llama3.2:3b` for low-tier answers, a different family for the judge) on
+`localhost:11434` and needs no internet egress. This is the single documented internet-egress
+exception; no other component reaches the public internet.
 
 **UI constraint:** the UI is ultra-simple — no client-side cache and no `localStorage`,
 `sessionStorage`, IndexedDB, Cache API, or service worker. Auth state may use the OIDC library's
@@ -135,7 +136,7 @@ Directory-driven entitlements
 Keycloak groups /acme/geneva, /acme/zurich and roles user, records-admin, engineer, ci-runner
 Directory sync
 Network enforcement
-VPC, private subnets, VPC endpoints, no NAT, private API
+VPC, private subnets, VPC endpoints, private API; the single production LLM egress exception is one internet gateway and one NAT gateway per AZ with public and private LLM egress subnets, allowing 443 only to the approved endpoints (ADR-0001)
 Terraform creates all of it, but the emulator doesn't enforce routing, security groups or endpoint policies
 Checked by TFLint rules and the C15 review; proved only on real AWS
 IAM enforcement
@@ -172,7 +173,7 @@ Feedback endpoint and table only (FR-08)
 Quality sampler
 Evaluation console
 Separate SPA
-make eval + Markdown report
+Planned `make eval` (C7 target) + Markdown report
 Console UI
 Private tenants (NFR-04)
 Self-hosted open-weight model in VPC
@@ -180,7 +181,7 @@ Not built; the model routing table has the slot
 SageMaker endpoint
 CI evaluation gate (EVAL-04, ADR-0018)
 Blocking gate in CI on every change
-The gate runs locally with make eval, because GitHub Actions has no stack. CI runs the evaluation code's unit tests only
+The gate will run locally with make eval (target pending, C7), because GitHub Actions has no stack. Until that target lands, CI runs the evaluation code's unit tests only
 ADR-0018 amendment (local realisation, ADR-0023)
 Latency (NFR-01)
 P95 time to first token ≤ 3 s

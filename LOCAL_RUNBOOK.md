@@ -92,8 +92,8 @@ The C5 path uses these stores and queues, created by `make tf-apply` in MiniStac
   with `active.json` and the per-file artifacts the NLI verifier loads when enabled.
   `make glossary-seed` writes the glossary fixture and `make classifier-publish` writes the model
   fixtures.
-- The local query-prep classifier runs the rules tier: the emulated Lambda is musl, which has no
-  onnxruntime wheel, so the risk model cannot load and each decision is audited as
+- The local query-prep classifier cannot run the risk model, because the emulated musl Lambda has
+  no onnxruntime wheel. Every decision is therefore tier **standard** and audited as
   `classifier_version=risk-unavailable` with the `MODEL_UNAVAILABLE` reason. Production loads the
   ONNX risk model from `rag-classifier-models`.
 
