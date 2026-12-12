@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import pytest
@@ -8,8 +9,10 @@ from pydantic import ValidationError
 from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
+from rag.context_builder.business import tier as evidence_tier
 from rag.contracts import dtos
 from rag.contracts.codegen import REPO_ROOT, load_schemas
+from rag.query_prep.business import risk_rules
 
 SCHEMAS = load_schemas()
 SCHEMA_REGISTRY = Registry().with_resources(
@@ -185,6 +188,56 @@ def test_answer_requested_carries_the_resolved_pii_block_and_citation_map() -> N
     assert answer.piiBlock == {"<Person_17>": "Synthetic Name"}
     assert answer.riskTier == "standard"
     assert answer.mode == "normal"
+
+
+def test_answer_requested_risk_reasons_fit_the_schema_item_constraint() -> None:
+    reasons_schema = SCHEMAS["answer-requested"]["properties"]["riskReasons"]["anyOf"][0]
+    item = reasons_schema["items"]
+    pattern = re.compile(item["pattern"])
+    risk_codes = {
+        risk_rules.ENTITY_PRESENT,
+        risk_rules.INJECTION_FLAG,
+        risk_rules.FOLLOW_UP,
+        risk_rules.MULTIPLE_SUBQUESTIONS,
+        risk_rules.INTENT_RISK,
+        risk_rules.LOOKUP_INTENT,
+        risk_rules.MODEL_UNAVAILABLE,
+        risk_rules.NO_LOW_SIGNAL,
+    }
+    evidence_reasons = {
+        evidence_tier.RERANK_NOT_APPLIED,
+        evidence_tier.RETRIEVAL_DEGRADED,
+        evidence_tier.LOW_TOP_SCORE,
+        evidence_tier.LOW_MARGIN,
+        evidence_tier.NON_GENERAL_CLASS,
+        evidence_tier.PLACEHOLDER_IN_PASSAGE,
+        "NO_SEARCH_INFO",
+    }
+    emitted = {
+        *risk_codes,
+        *evidence_reasons,
+        evidence_tier.STANDARD_PROVISIONAL,
+        evidence_tier.GENERAL_ONLY,
+    }
+
+    assert len(risk_codes) + len(evidence_reasons) <= reasons_schema["maxItems"]
+    for code in emitted:
+        assert pattern.fullmatch(code), code
+        assert len(code) <= item["maxLength"]
+
+    worst_case = {
+        **_example("answer-requested"),
+        "riskReasons": sorted(risk_codes | evidence_reasons),
+    }
+    assert not _schema_errors("answer-requested", worst_case)
+
+    dto_field = dtos.AnswerRequested.model_fields["riskReasons"]
+    assert any(
+        getattr(metadata, "max_length", None) == reasons_schema["maxItems"]
+        for metadata in dto_field.metadata
+    )
+    typescript = TS_PATH.read_text(encoding="utf-8")
+    assert "riskReasons?: string[] | null;" in typescript
 
 
 def test_answer_prompt_requires_the_rendered_system_instructions() -> None:

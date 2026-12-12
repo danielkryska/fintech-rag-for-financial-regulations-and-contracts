@@ -397,7 +397,7 @@ def test_a_classifier_hook_and_threshold_are_used() -> None:
     assert _result(unsure).provisionalTier.confidence == 0.4
 
 
-def test_a_classifier_failure_falls_back_to_the_rules_tier_with_a_reason() -> None:
+def test_a_classifier_failure_falls_back_to_standard_with_a_reason() -> None:
     class ExplodingClassifier:
         def __call__(self, question: str) -> tuple[str, float]:
             raise RuntimeError("model exploded")
@@ -407,10 +407,34 @@ def test_a_classifier_failure_falls_back_to_the_rules_tier_with_a_reason() -> No
     _run(state)
 
     result = _result(state)
-    assert result.provisionalTier.tier == "low"
-    assert result.provisionalTier.reasons == [MODEL_UNAVAILABLE, LOOKUP_INTENT]
+    assert result.provisionalTier.tier == "standard"
+    assert result.provisionalTier.reasons == [MODEL_UNAVAILABLE]
+    assert result.provisionalTier.confidence == 0.0
     assert state.audit.entries[0].classifier_version == "rules-v1"
     assert len(state.queue.messages) == 1
+
+
+def test_an_unavailable_model_records_its_version_and_standard_tier() -> None:
+    class UnavailableClassifier:
+        version = "risk-unavailable"
+
+        async def prepare(self) -> None:
+            return None
+
+        def __call__(self, question: str) -> tuple[str, float]:
+            raise RuntimeError("model not loaded")
+
+    state = harness(classifier=UnavailableClassifier())
+
+    _run(state)
+
+    result = _result(state)
+    assert result.provisionalTier.tier == "standard"
+    assert result.provisionalTier.reasons == [MODEL_UNAVAILABLE]
+    assert result.provisionalTier.classifierVersion == "risk-unavailable"
+    entry = state.audit.entries[0]
+    assert entry.classifier_version == "risk-unavailable"
+    assert entry.reason_codes == [MODEL_UNAVAILABLE]
 
 
 def test_a_prepared_audit_entry_records_the_classifier_version() -> None:

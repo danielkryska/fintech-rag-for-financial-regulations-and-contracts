@@ -71,6 +71,15 @@ def test_load_reads_and_verifies_the_requested_model() -> None:
     assert artifact.files["model.onnx"] == b"model-bytes"
 
 
+def test_active_version_reads_only_the_manifest() -> None:
+    client = FakeS3(_objects())
+
+    version = asyncio.run(_repository(client).active_version())
+
+    assert version == 3
+    assert client.calls == ["active.json"]
+
+
 def test_a_tampered_file_is_rejected() -> None:
     objects = _objects()
     objects["risk/model.onnx"] = b"tampered"

@@ -47,6 +47,10 @@ class ModelArtifactRepository:
             loaded[filename] = data
         return ModelArtifact(name=name, version=int(manifest["version"]), files=loaded)
 
+    async def active_version(self) -> int:
+        manifest = parse_active_manifest(await self._get(ACTIVE_MANIFEST))
+        return int(manifest["version"])
+
     async def _get(self, key: str) -> bytes:
         full_key = f"{self._prefix}/{key}" if self._prefix else key
         try:

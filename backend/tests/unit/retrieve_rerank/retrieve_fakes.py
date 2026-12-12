@@ -16,6 +16,7 @@ from rag.contracts.dtos import (
 from rag.embedding_worker.repositories.model_adapter import EmbeddingBatch
 from rag.retrieve_rerank.business.models import SearchHit
 from rag.retrieve_rerank.business.service import RetrievalService
+from rag.retrieve_rerank.repositories.llm import RewriteResult, RewriteUsage
 from rag.retrieve_rerank.uow import RetrieveUnitOfWork
 
 MSG_ID = "0192f3a4-5b6c-7d8e-9f00-112233445566"
@@ -194,16 +195,18 @@ class FakeRewriter:
         rewritten: str = "rewritten query",
         *,
         error: Exception | None = None,
+        usage: RewriteUsage | None = None,
     ) -> None:
         self.rewritten = rewritten
         self.error = error
+        self.usage = usage or RewriteUsage(7, 3, 0.0, True)
         self.calls: list[str] = []
 
-    async def rewrite(self, question: str) -> str:
+    async def rewrite(self, question: str) -> RewriteResult:
         self.calls.append(question)
         if self.error is not None:
             raise self.error
-        return self.rewritten
+        return RewriteResult(text=self.rewritten, usage=self.usage)
 
 
 class FakeEmbedder:

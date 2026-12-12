@@ -40,7 +40,7 @@ from rag.retrieve_rerank.business.thresholds import (
     top1_and_margin,
     with_rerank_scores,
 )
-from rag.retrieve_rerank.repositories.llm import QueryRewriter
+from rag.retrieve_rerank.repositories.llm import QueryRewriter, RewriteResult, RewriteUsage
 from rag.retrieve_rerank.repositories.queue import CONTEXT_BUILDER_QUEUE
 from rag.retrieve_rerank.repositories.rerank import RerankRepository
 from rag.retrieve_rerank.repositories.search import ChunkSearchRepository
@@ -193,16 +193,18 @@ class RetrievalService:
             dense_only_mode=self._dense_only,
         )
         rewritten = False
+        rewrite_usage: RewriteUsage | None = None
         if self._below_thresholds(result):
-            rewritten_query = await self._rewrite_query(job.standaloneQuestion)
-            if rewritten_query is not None:
+            rewrite_result = await self._rewrite_query(job.standaloneQuestion)
+            if rewrite_result is not None:
                 rewritten = True
+                rewrite_usage = rewrite_result.usage
                 result = await self._run_once(
                     job,
                     filters,
-                    bm25_query=rewritten_query,
-                    embedding_text=rewritten_query,
-                    rerank_query=rewritten_query,
+                    bm25_query=rewrite_result.text,
+                    embedding_text=rewrite_result.text,
+                    rerank_query=rewrite_result.text,
                     dense_only_mode=False,
                 )
         counts = {
@@ -213,6 +215,8 @@ class RetrievalService:
             "rerankApplied": 1 if result.rerank_state == "applied" else 0,
             "rerankFallback": 1 if result.rerank_state == "fallback" else 0,
         }
+        if rewrite_usage is not None:
+            counts.update(rewrite_usage.counts())
         if not result.selected:
             return _Outcome(
                 result=_context(
@@ -361,15 +365,18 @@ class RetrievalService:
             return list(fused), "fallback", ["RERANK_FALLBACK"]
         return with_rerank_scores(candidates, scores), "applied", []
 
-    async def _rewrite_query(self, question: str) -> str | None:
+    async def _rewrite_query(self, question: str) -> RewriteResult | None:
         if self._rewrite is None:
             return None
         try:
-            rewritten = (await self._rewrite.rewrite(question)).strip()
+            result = await self._rewrite.rewrite(question)
         except AppError as exc:
             logger.info("retrieve rewrite skipped code=%s", exc.code)
             return None
-        return rewritten[:2_000] or None
+        text = result.text.strip()[:2_000]
+        if not text:
+            return None
+        return RewriteResult(text=text, usage=result.usage)
 
     async def _embed(self, text: str) -> tuple[float, ...]:
         batch = await self._embedder.embed([text])

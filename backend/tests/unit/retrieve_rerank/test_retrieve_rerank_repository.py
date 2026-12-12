@@ -142,11 +142,18 @@ def test_build_rerank_repository_requires_a_tei_url() -> None:
     assert raised.value.code is ErrorCode.CONFIGURATION
 
 
-def _rewriter(client: FakeHttpClient) -> OpenAiQueryRewriter:
+def _rewriter(
+    client: FakeHttpClient,
+    *,
+    in_per_1k: float = 0.0,
+    out_per_1k: float = 0.0,
+) -> OpenAiQueryRewriter:
     return OpenAiQueryRewriter(
         base_url="http://llm:11434/v1",
         model="model",
         timeout_seconds=5.0,
+        in_per_1k=in_per_1k,
+        out_per_1k=out_per_1k,
         http_client=client,  # type: ignore[arg-type]
     )
 
@@ -158,12 +165,34 @@ def test_the_rewriter_posts_a_non_streaming_chat_completion() -> None:
 
     rewritten = asyncio.run(_rewriter(client).rewrite("show me the deadline"))
 
-    assert rewritten == "rewritten"
+    assert rewritten.text == "rewritten"
+    assert rewritten.usage.reported is False
+    assert rewritten.usage.tokens_in > 0
+    assert rewritten.usage.tokens_out > 0
     url, body, headers = client.calls[0]
     assert url == "http://llm:11434/v1/chat/completions"
     assert body["stream"] is False
     assert body["model"] == "model"
     assert headers == {"Content-Type": "application/json"}
+
+
+def test_the_rewriter_records_provider_usage_and_cost() -> None:
+    client = FakeHttpClient(
+        httpx.Response(
+            200,
+            json={
+                "choices": [{"message": {"content": "rewritten"}}],
+                "usage": {"prompt_tokens": 21, "completion_tokens": 5},
+            },
+        )
+    )
+
+    rewritten = asyncio.run(_rewriter(client, in_per_1k=1.0, out_per_1k=2.0).rewrite("question"))
+
+    assert rewritten.usage.reported is True
+    assert rewritten.usage.tokens_in == 21
+    assert rewritten.usage.tokens_out == 5
+    assert rewritten.usage.cost_usd == pytest.approx(0.031)
 
 
 def test_the_rewriter_server_error_is_transient() -> None:

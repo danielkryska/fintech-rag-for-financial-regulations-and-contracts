@@ -10,6 +10,7 @@ from rag.commons.settings import Settings
 from rag.query_prep import app as app_module
 from rag.query_prep.app import build_application
 from rag.query_prep.business.service import QueryPreparationService
+from rag.query_prep.repositories.risk_model import OnnxRiskClassifier
 
 
 def _settings(**overrides: object) -> Settings:
@@ -38,6 +39,12 @@ def test_the_classifier_hook_and_threshold_are_injected() -> None:
 
     assert application.worker._classifier is classifier
     assert application.worker._threshold == 0.7
+
+
+def test_an_empty_classifier_bucket_still_builds_the_risk_classifier() -> None:
+    application = build_application(_settings(classifier_model_bucket=""))
+
+    assert isinstance(application.worker._classifier, OnnxRiskClassifier)
 
 
 def test_the_glossary_loader_is_injected() -> None:

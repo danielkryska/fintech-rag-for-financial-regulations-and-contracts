@@ -7,7 +7,7 @@ from rag.commons.aws import AwsSessionFactory
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.settings import Settings
 from rag.query_prep.business.glossary import GlossaryLoader, GlossarySnapshot
-from rag.query_prep.business.risk_rules import Classifier, heuristic_classifier
+from rag.query_prep.business.risk_rules import Classifier
 from rag.query_prep.business.service import QueryPreparationService
 from rag.query_prep.repositories.audit import QueryPrepAuditRepository
 from rag.query_prep.repositories.glossary import GlossaryRepository
@@ -70,6 +70,4 @@ def build_application(
 
 
 def _build_classifier(settings: Settings) -> Classifier:
-    if not settings.classifier_model_bucket:
-        return heuristic_classifier
     return build_risk_classifier(settings)

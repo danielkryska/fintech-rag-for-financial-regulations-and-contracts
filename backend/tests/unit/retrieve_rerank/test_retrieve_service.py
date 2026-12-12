@@ -23,6 +23,7 @@ from retrieve_fakes import (
 
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.embedding_worker.repositories.model_adapter import EmbeddingBatch
+from rag.retrieve_rerank.repositories.llm import RewriteUsage
 
 C1 = "0000000000000001"
 C2 = "0000000000000002"
@@ -256,6 +257,42 @@ def test_below_thresholds_rewrites_once_and_searches_again() -> None:
         ["better query"],
     ]
     assert len(rerank.calls) == 2
+    counts = state.audit.entries[0].counts
+    assert counts["rewriteTokensIn"] == 7
+    assert counts["rewriteTokensOut"] == 3
+    assert counts["rewriteCostUsdMicros"] == 0
+    assert counts["rewriteUsageReported"] == 1
+
+
+def test_a_rewrite_without_provider_usage_records_the_cut() -> None:
+    rerank = FakeRerank(scores_by_call=[[0.1, 0.05], [0.8, 0.9]])
+    rewriter = FakeRewriter(
+        "better query",
+        usage=RewriteUsage(tokens_in=11, tokens_out=4, cost_usd=0.0025, reported=False),
+    )
+    state = harness(
+        search=FakeSearch(bm25_hits=[hit(C1, P1), hit(C2, P2)]),
+        rerank=rerank,
+        rewriter=rewriter,
+    )
+
+    _run(state)
+
+    counts = state.audit.entries[0].counts
+    assert counts["rewriteTokensIn"] == 11
+    assert counts["rewriteTokensOut"] == 4
+    assert counts["rewriteCostUsdMicros"] == 2500
+    assert counts["rewriteUsageReported"] == 0
+
+
+def test_no_rewrite_records_no_rewrite_usage() -> None:
+    state = _state_with(bm25=[hit(C1, P1)])
+
+    _run(state)
+
+    counts = state.audit.entries[0].counts
+    assert "rewriteTokensIn" not in counts
+    assert "rewriteUsageReported" not in counts
 
 
 def test_below_thresholds_after_one_rewrite_return_insufficient_context() -> None:

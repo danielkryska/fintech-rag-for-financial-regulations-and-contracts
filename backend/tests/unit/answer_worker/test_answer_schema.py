@@ -4,7 +4,7 @@ from rag.answer_worker.business.answer_schema import (
     parse_answer_payload,
     structured_output_instruction,
 )
-from rag.answer_worker.business.model_routing import attempt_models, model_for
+from rag.answer_worker.business.model_routing import attempt_models
 
 
 def test_a_valid_payload_is_parsed() -> None:
@@ -36,11 +36,6 @@ def test_the_instruction_lists_the_allowed_keys() -> None:
     assert '"segments"' in instruction
     assert '"citations"' in instruction
     assert "<Person_17>, <Date_3>" in instruction
-
-
-def test_model_routing_uses_the_tier_model() -> None:
-    assert model_for("low", standard_model="std", low_model="low") == "low"
-    assert model_for("standard", standard_model="std", low_model="low") == "std"
 
 
 def test_attempts_regenerate_once_and_a_low_tier_escalates() -> None:

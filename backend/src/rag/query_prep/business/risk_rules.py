@@ -77,11 +77,8 @@ def decide_tier(  # noqa: PLR0911, PLR0913 - one early return per risk signal
         return TierDecision("standard", (INTENT_RISK,), 0.9)
     try:
         tier, confidence = classifier(question)
-    except Exception:  # the model cannot run: keep the rules tier and record why
-        tier, confidence = heuristic_classifier(question)
-        if tier == "low" and confidence >= threshold:
-            return TierDecision("low", (MODEL_UNAVAILABLE, LOOKUP_INTENT), confidence)
-        return TierDecision("standard", (MODEL_UNAVAILABLE, NO_LOW_SIGNAL), confidence)
+    except Exception:  # the model cannot run: uncertainty never routes low
+        return TierDecision("standard", (MODEL_UNAVAILABLE,), 0.0)
     if tier == "low" and confidence >= threshold:
         return TierDecision("low", (LOOKUP_INTENT,), confidence)
     return TierDecision("standard", (NO_LOW_SIGNAL,), confidence)

@@ -3,13 +3,15 @@ from __future__ import annotations
 import asyncio
 import json
 
+import answer_llm_fakes as answer_llm_fakes_module
 import httpx
 import pytest
 from answer_fakes import make_ready
+from answer_llm_fakes import DeterministicChatClient
 
 from rag.answer_worker.business.models import ChatUsage
 from rag.answer_worker.repositories import llm as llm_module
-from rag.answer_worker.repositories.llm import DeterministicChatClient, OpenAIChatClient
+from rag.answer_worker.repositories.llm import OpenAIChatClient
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
 
 
@@ -39,7 +41,7 @@ def _collect(client, prompt=None, *, cancel_after: int | None = None):
 
 
 def test_the_deterministic_double_streams_a_structured_cited_answer(monkeypatch) -> None:
-    monkeypatch.setattr(llm_module, "count_tokens", lambda text: len(text.split()))
+    monkeypatch.setattr(answer_llm_fakes_module, "count_tokens", lambda text: len(text.split()))
     client = DeterministicChatClient(model_id="local-test-double")
 
     chunks, usage = _collect(client)
@@ -53,7 +55,7 @@ def test_the_deterministic_double_streams_a_structured_cited_answer(monkeypatch)
 
 
 def test_the_deterministic_double_honours_cancel(monkeypatch) -> None:
-    monkeypatch.setattr(llm_module, "count_tokens", lambda text: len(text.split()))
+    monkeypatch.setattr(answer_llm_fakes_module, "count_tokens", lambda text: len(text.split()))
     client = DeterministicChatClient()
 
     _, usage = _collect(client, cancel_after=0)

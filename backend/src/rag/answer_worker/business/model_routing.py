@@ -5,15 +5,6 @@ from typing import Literal
 RiskTier = Literal["low", "standard"]
 
 
-def model_for(
-    tier: RiskTier,
-    *,
-    standard_model: str | None,
-    low_model: str,
-) -> str | None:
-    return low_model if tier == "low" else standard_model
-
-
 def attempt_models(
     tier: RiskTier,
     *,
@@ -26,4 +17,4 @@ def attempt_models(
     return ((standard_model, False), (standard_model, False))
 
 
-__all__ = ["attempt_models", "model_for"]
+__all__ = ["attempt_models"]
