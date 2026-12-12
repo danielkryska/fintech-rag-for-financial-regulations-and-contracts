@@ -24,7 +24,7 @@ TF_ENV ?= envs/$(ENV)
 TF_ROOTS := network/$(TF_ENV) infrastructure/$(TF_ENV)
 TF_LOCAL_ENV := AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 AWS_EC2_METADATA_DISABLED=true TF_IN_AUTOMATION=1
 
-.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test ner-check tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png index-rebuild glossary-seed
+.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test ner-check tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png index-rebuild glossary-seed classifier-publish llm-secret
 
 help: ## Show the available targets.
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -107,6 +107,27 @@ glossary-seed: bootstrap check-poetry ## Seed the static glossary table from the
 		GLOSSARY_VERSION="$${GLOSSARY_VERSION:-1}" \
 		$(POETRY) run python scripts/seed_glossary.py
 
+classifier-publish: bootstrap check-poetry ## Publish the classifier fixtures to the local model store.
+	@set -e; set -a; . "$(ENV_FILE)"; set +a; \
+		cd backend && \
+		AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
+		AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 \
+		AWS_EC2_METADATA_DISABLED=true \
+		AWS_ENDPOINT_URL="$${AWS_ENDPOINT_URL:-http://localhost:4566}" \
+		$(POETRY) run python scripts/publish_models.py \
+			--source-dir tests/fixtures/classifier_models \
+			--bucket "$${CLASSIFIER_MODEL_BUCKET:-rag-classifier-models-local}" \
+			--version "$${CLASSIFIER_MODEL_VERSION:-1}"
+
+llm-secret: bootstrap check-poetry ## Write the local LLM API key into the MiniStack secret.
+	@set -e; set -a; . "$(ENV_FILE)"; set +a; \
+		cd backend && \
+		AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test \
+		AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 \
+		AWS_EC2_METADATA_DISABLED=true \
+		AWS_ENDPOINT_URL="$${AWS_ENDPOINT_URL:-http://localhost:4566}" \
+		$(POETRY) run python ../local/scripts/seed_llm_secret.py
+
 tf-check: ## Run terraform fmt/validate and tflint on both roots.
 	terraform fmt -check -recursive network infrastructure
 	@set -e; for d in $(TF_ROOTS); do \
@@ -153,7 +174,6 @@ tf-plan: bootstrap lambda-build ## Plan the infrastructure root with local TF_VA
 		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
 		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
 		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
-		TF_VAR_llm_api_key="$${LLM_API_KEY:-}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
@@ -165,7 +185,6 @@ tf-plan: bootstrap lambda-build ## Plan the infrastructure root with local TF_VA
 		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
 		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
 		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
-		TF_VAR_llm_api_key="$${LLM_API_KEY:-}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) plan -input=false
 
 tf-apply: bootstrap lambda-build ## Apply the infrastructure root with local TF_VAR secrets.
@@ -180,7 +199,6 @@ tf-apply: bootstrap lambda-build ## Apply the infrastructure root with local TF_
 		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
 		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
 		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
-		TF_VAR_llm_api_key="$${LLM_API_KEY:-}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) init -reconfigure -input=false; \
 		TF_VAR_keycloak_admin="$${KEYCLOAK_ADMIN:-admin}" \
 		TF_VAR_keycloak_admin_password="$${KEYCLOAK_ADMIN_PASSWORD:?missing}" \
@@ -192,7 +210,6 @@ tf-apply: bootstrap lambda-build ## Apply the infrastructure root with local TF_
 		TF_VAR_context_builder_client_secret="$${RAG_CONTEXT_BUILDER_CLIENT_SECRET:?missing}" \
 		TF_VAR_answer_client_secret="$${RAG_ANSWER_CLIENT_SECRET:?missing}" \
 		TF_VAR_valkey_password="$${VALKEY_PASSWORD:?missing}" \
-		TF_VAR_llm_api_key="$${LLM_API_KEY:-}" \
 		$(TF_LOCAL_ENV) terraform -chdir=infrastructure/$(TF_ENV) apply -auto-approve -input=false
 
 identity-check: ## Verify the Keycloak realm, users, clients, mappers, and token lifetimes.

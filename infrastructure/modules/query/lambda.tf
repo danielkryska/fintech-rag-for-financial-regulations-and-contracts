@@ -489,9 +489,8 @@ resource "aws_lambda_function" "retrieve" {
       RERANK_MODEL                 = local.rerank_model
       RERANK_BEDROCK_MODEL_ARN     = var.rerank_bedrock_model_arn
       RERANK_TIMEOUT_MS            = tostring(local.rerank_timeout_ms)
-      LLM_MODE                     = var.llm_mode
       LLM_BASE_URL                 = var.llm_base_url
-      LLM_API_KEY                  = var.llm_api_key
+      LLM_SECRET_ARN               = try(var.secret_arns["llm/api-key"], "")
       LLM_MODEL                    = var.llm_model
       LLM_TIMEOUT_SECONDS          = tostring(var.llm_timeout_seconds)
       OIDC_CLIENT_ID               = "rag-retrieve"

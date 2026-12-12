@@ -245,9 +245,7 @@ module "query" {
   classifier_model_bucket_arn = module.shared.classifier_models_bucket_arn
   classifier_model_prefix     = var.classifier_model_prefix
 
-  llm_mode              = var.llm_mode
   llm_base_url          = var.llm_base_url
-  llm_api_key           = var.llm_api_key
   llm_model             = var.llm_model
   llm_egress_subnet_ids = try(local.network.llm_egress_subnet_ids, [])
   llm_egress_cidrs      = var.llm_egress_cidrs
@@ -337,9 +335,7 @@ module "answer" {
   answer_client_secret = var.answer_client_secret
   secret_arns          = module.shared.secret_arns
 
-  llm_mode              = var.llm_mode
   llm_base_url          = var.llm_base_url
-  llm_api_key           = var.llm_api_key
   llm_model             = var.llm_model
   llm_low_model         = var.llm_low_model
   nli_verify_enabled    = var.nli_verify_enabled

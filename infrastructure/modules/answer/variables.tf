@@ -254,34 +254,16 @@ variable "cancel_ttl_seconds" {
   default     = 3600
 }
 
-variable "llm_mode" {
-  description = "LLM client mode: openai for the configured endpoint."
-  type        = string
-  default     = "openai"
-
-  validation {
-    condition     = contains(["test_double", "openai"], var.llm_mode)
-    error_message = "llm_mode must be test_double or openai."
-  }
-}
-
 variable "llm_base_url" {
   description = "OpenAI-standard chat-completions base URL."
   type        = string
   default     = "http://localhost:11434/v1"
 }
 
-variable "llm_api_key" {
-  description = "LLM API key; set out of band from rag/<env>/llm/api-key."
-  type        = string
-  sensitive   = true
-  default     = ""
-}
-
 variable "llm_model" {
   description = "Standard-tier LLM model id."
   type        = string
-  default     = "llama3.2:3b"
+  default     = "qwen2.5:7b-instruct"
 }
 
 variable "llm_low_model" {

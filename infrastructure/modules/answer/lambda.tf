@@ -26,9 +26,8 @@ locals {
     OIDC_CLIENT_SECRET          = var.answer_client_secret
     OIDC_AZP_ALLOWLIST          = "rag-context-builder"
     OIDC_JWKS_CACHE_SECONDS     = tostring(var.oidc_jwks_cache_seconds)
-    LLM_MODE                    = var.llm_mode
     LLM_BASE_URL                = var.llm_base_url
-    LLM_API_KEY                 = var.llm_api_key
+    LLM_SECRET_ARN              = try(var.secret_arns["llm/api-key"], "")
     LLM_MODEL                   = var.llm_model
     LLM_LOW_MODEL               = var.llm_low_model
     LLM_TIMEOUT_SECONDS         = tostring(var.llm_timeout_seconds)

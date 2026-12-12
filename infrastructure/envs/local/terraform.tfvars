@@ -45,9 +45,8 @@ secrets = {
 
 # The local profile calls host Ollama through the Docker host gateway and has no
 # internet egress; the deployed profile points the same client at DeepSeek.
-llm_mode         = "openai"
 llm_base_url     = "http://host.docker.internal:11434/v1"
-llm_model        = "llama3.2:3b"
+llm_model        = "qwen2.5:7b-instruct"
 llm_low_model    = "llama3.2:3b"
 llm_egress_cidrs = []
 
