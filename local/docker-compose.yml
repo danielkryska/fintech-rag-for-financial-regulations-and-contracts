@@ -140,11 +140,19 @@ services:
       - rag
 
   rerank:
-    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8.0
+    image: ghcr.io/huggingface/text-embeddings-inference:cpu-1.8.2
     container_name: rag-rerank
     restart: *restart
     # The reranker model is downloaded into the volume on first start.
-    command: ["--model-id", "BAAI/bge-reranker-v2-m3", "--port", "8080"]
+    command:
+      [
+        "--model-id",
+        "BAAI/bge-reranker-v2-m3",
+        "--port",
+        "8080",
+        "--max-batch-tokens",
+        "4096",
+      ]
     environment:
       HF_HOME: /data
     ports:
