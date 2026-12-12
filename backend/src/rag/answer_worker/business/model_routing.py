@@ -1,5 +1,3 @@
-"""Tier to model id: low uses the configured low-tier id, everything else the standard id."""
-
 from __future__ import annotations
 
 from typing import Literal

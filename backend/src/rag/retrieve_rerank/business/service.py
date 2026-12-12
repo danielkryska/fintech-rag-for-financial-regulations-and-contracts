@@ -20,6 +20,7 @@ from typing import Literal
 from rag.commons.auth import Claims
 from rag.commons.errors import AppError, ErrorCode, PermanentError, TransientError
 from rag.commons.messaging import IncomingMessage, OutgoingMessage, message_attributes
+from rag.commons.model_adapter import ModelAdapter
 from rag.commons.uow import AuditEntry
 from rag.contracts.dtos import (
     ContextRequested,
@@ -29,7 +30,6 @@ from rag.contracts.dtos import (
     SearchFilters,
     SearchInfo,
 )
-from rag.embedding_worker.repositories.model_adapter import ModelAdapter
 from rag.retrieve_rerank.business.filters import allowed_classes, build_filters
 from rag.retrieve_rerank.business.fusion import dense_only, fuse
 from rag.retrieve_rerank.business.models import FusedHit, SearchHit

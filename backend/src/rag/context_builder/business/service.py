@@ -64,6 +64,7 @@ class _Outcome:
     result: AnswerRequested
     counts: dict[str, int]
     reason: str | None
+    reasons: tuple[str, ...]
     audit_outcome: AuditOutcome
 
 
@@ -142,30 +143,36 @@ class ContextBuilderService:
         risk = risk_tier(job.provisionalTier)
         if job.outcome == "denied":
             reason = _require_reason(job)
+            reasons = _reason_codes(job, (reason,))
             return _Outcome(
                 result=self._answer(
                     job,
                     outcome="denied",
                     risk=risk,
+                    reasons=reasons,
                     reason_code=reason,
                     hint=job.hint,
                 ),
                 counts=_zero_counts(risk),
                 reason=reason,
+                reasons=reasons,
                 audit_outcome="denied",
             )
         if job.outcome == "insufficientContext":
             reason = _require_reason(job)
+            reasons = _reason_codes(job, (reason,))
             return _Outcome(
                 result=self._answer(
                     job,
                     outcome="insufficientContext",
                     risk=risk,
+                    reasons=reasons,
                     reason_code=reason,
                     hint=job.hint,
                 ),
                 counts=_zero_counts(risk),
                 reason=reason,
+                reasons=reasons,
                 audit_outcome="skipped",
             )
         return await self._build_ready(job, risk)
@@ -224,10 +231,12 @@ class ContextBuilderService:
             job.piiBlock,
             corpus_keys=corpus_keys,
         )
+        reasons = _reason_codes(job, final.reasons)
         result = self._answer(
             job,
             outcome="ready",
             risk=final.tier,
+            reasons=reasons,
             prompt=AnswerPrompt(
                 system=SYSTEM_INSTRUCTIONS,
                 question=job.standaloneQuestion,
@@ -248,7 +257,13 @@ class ContextBuilderService:
             "lowTier": 1 if final.tier == "low" else 0,
             "tierPromoted": 1 if final.promoted else 0,
         }
-        return _Outcome(result=result, counts=counts, reason=None, audit_outcome="ok")
+        return _Outcome(
+            result=result,
+            counts=counts,
+            reason=None,
+            reasons=reasons,
+            audit_outcome="ok",
+        )
 
     def _insufficient(
         self,
@@ -259,15 +274,18 @@ class ContextBuilderService:
     ) -> _Outcome:
         counts = _zero_counts(risk)
         counts["passagesIn"] = passages_in
+        reasons = _reason_codes(job, (reason,))
         return _Outcome(
             result=self._answer(
                 job,
                 outcome="insufficientContext",
                 risk=risk,
+                reasons=reasons,
                 reason_code=reason,
             ),
             counts=counts,
             reason=reason,
+            reasons=reasons,
             audit_outcome="skipped",
         )
 
@@ -277,6 +295,7 @@ class ContextBuilderService:
         *,
         outcome: Literal["ready", "insufficientContext", "denied"],
         risk: RiskTier,
+        reasons: tuple[str, ...],
         prompt: AnswerPrompt | None = None,
         citation_map: dict[str, str] | None = None,
         pii_block: dict[str, str] | None = None,
@@ -291,6 +310,11 @@ class ContextBuilderService:
             mode=job.mode,
             evaluation=job.evaluation,
             riskTier=risk,
+            riskReasons=list(reasons),
+            classifierVersion=job.provisionalTier.classifierVersion
+            if job.provisionalTier is not None
+            else None,
+            evidenceVersion=EVIDENCE_VERSION,
             privateTenant=self._private_tenant,
             prompt=prompt,
             citationMap=citation_map,
@@ -343,7 +367,20 @@ def _zero_counts(risk: RiskTier) -> dict[str, int]:
     }
 
 
+def _reason_codes(job: ContextRequested, extra: tuple[str, ...]) -> tuple[str, ...]:
+    codes: list[str] = []
+    if job.provisionalTier is not None:
+        codes.extend(job.provisionalTier.reasons)
+    for code in extra:
+        if code not in codes:
+            codes.append(code)
+    return tuple(codes)
+
+
 def _audit_entry(job: ContextRequested, outcome: _Outcome) -> AuditEntry:
+    versions = {"evidence": EVIDENCE_VERSION}
+    if job.provisionalTier is not None and job.provisionalTier.classifierVersion:
+        versions["risk"] = job.provisionalTier.classifierVersion
     return AuditEntry(
         tenant=job.tenant,
         stage=AUDIT_STAGE,
@@ -351,7 +388,9 @@ def _audit_entry(job: ContextRequested, outcome: _Outcome) -> AuditEntry:
         msg_id=job.msgId,
         actor_id=job.userId,
         reason_code=outcome.reason,
+        reason_codes=list(outcome.reasons),
         classifier_version=EVIDENCE_VERSION,
+        classifier_versions=versions,
         counts=dict(outcome.counts),
     )
 

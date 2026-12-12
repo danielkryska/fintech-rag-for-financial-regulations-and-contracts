@@ -9,7 +9,7 @@ from botocore.exceptions import ClientError
 
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.commons.model_manifest import build_active_manifest
-from rag.query_prep.repositories.model_store import ModelArtifactRepository
+from rag.commons.model_store import ModelArtifactRepository
 
 BUCKET = "rag-classifier-models"
 

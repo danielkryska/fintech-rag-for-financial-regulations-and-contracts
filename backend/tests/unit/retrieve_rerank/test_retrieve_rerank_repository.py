@@ -145,7 +145,6 @@ def test_build_rerank_repository_requires_a_tei_url() -> None:
 def _rewriter(client: FakeHttpClient) -> OpenAiQueryRewriter:
     return OpenAiQueryRewriter(
         base_url="http://llm:11434/v1",
-        api_key=None,
         model="model",
         timeout_seconds=5.0,
         http_client=client,  # type: ignore[arg-type]
@@ -181,12 +180,27 @@ def test_the_rewriter_malformed_response_is_transient() -> None:
         asyncio.run(_rewriter(client).rewrite("q"))
 
 
-def test_build_query_rewriter_is_off_for_the_test_double() -> None:
-    settings = _settings(llm_mode="test_double", llm_base_url="http://llm/v1")
-
-    assert build_query_rewriter(settings) is None
-    assert build_query_rewriter(_settings(llm_mode="openai", llm_base_url="")) is None
+def test_build_query_rewriter_requires_a_provider_and_a_base_url() -> None:
+    assert (
+        build_query_rewriter(_settings(rerank_provider="none", llm_base_url="http://llm/v1"))
+        is None
+    )
+    assert build_query_rewriter(_settings(rerank_provider="tei", llm_base_url="")) is None
     assert isinstance(
-        build_query_rewriter(_settings(llm_mode="openai", llm_base_url="http://llm/v1")),
+        build_query_rewriter(_settings(rerank_provider="tei", llm_base_url="http://llm/v1")),
         OpenAiQueryRewriter,
     )
+
+
+def test_build_query_rewriter_uses_the_secret_provider_when_configured() -> None:
+    rewriter = build_query_rewriter(
+        _settings(
+            rerank_provider="tei",
+            llm_base_url="http://llm/v1",
+            llm_secret_arn="arn:aws:secretsmanager:eu-central-1:1:secret:llm",
+        )
+    )
+
+    assert isinstance(rewriter, OpenAiQueryRewriter)
+    assert rewriter._api_key is None
+    assert rewriter._api_key_provider is not None

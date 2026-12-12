@@ -49,6 +49,9 @@ class AnswerAuditRecord(CamelModel):
     tokens_out: int = Field(ge=0)
     cost_usd: float | None = Field(default=None, ge=0)
     risk_tier: Literal["low", "standard"]
+    risk_reasons: list[str] = Field(default_factory=list, max_length=16)
+    classifier_version: str | None = Field(default=None, min_length=1, max_length=64)
+    evidence_version: str | None = Field(default=None, min_length=1, max_length=64)
     rehydrated: int = Field(ge=0)
     unknown_keys: int = Field(default=0, ge=0)
     escalated: int = Field(default=0, ge=0)

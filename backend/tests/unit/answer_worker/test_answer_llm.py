@@ -72,6 +72,45 @@ def _mock_client(body: str, status: int = 200) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.MockTransport(handler))
 
 
+def test_the_openai_client_reads_the_key_from_the_secret_provider() -> None:
+    seen: list[str | None] = []
+
+    async def provider() -> str:
+        return "from-secret"
+
+    async def no_cancel() -> bool:
+        return False
+
+    async def on_token(text: str) -> None:
+        return None
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers.get("authorization"))
+        return httpx.Response(
+            200,
+            text="data: [DONE]\n\n",
+            headers={"content-type": "text/event-stream"},
+        )
+
+    client = OpenAIChatClient(
+        base_url="http://llm/v1",
+        api_key_provider=provider,
+        model="model",
+        timeout_seconds=1.0,
+        http_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+    )
+
+    _run(
+        client.stream(
+            make_ready().prompt,
+            on_token=on_token,
+            should_cancel=no_cancel,
+        )
+    )
+
+    assert seen == ["Bearer from-secret"]
+
+
 def test_the_openai_client_streams_and_captures_usage() -> None:
     body = (
         'data: {"choices":[{"delta":{"content":"Hello "}}]}\n\n'

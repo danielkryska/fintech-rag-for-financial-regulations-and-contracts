@@ -160,6 +160,34 @@ def test_a_low_tier_stays_low_with_general_evidence() -> None:
     assert entry.counts["tierPromoted"] == 0
 
 
+def test_the_tier_reasons_and_versions_reach_the_answer_and_audit() -> None:
+    job = make_context(
+        provisionalTier=ProvisionalTier(
+            tier="low",
+            reasons=["LOOKUP_INTENT"],
+            confidence=0.82,
+            classifierVersion="risk-v7",
+        ),
+        search=_applied_search(),
+    )
+    items = [
+        chunk(C1, text="The deadline is 31 March.", doc_class="general"),
+        chunk(P1, parent_id=None, text="Deadline", section_path=("1 Introduction", "Deadline")),
+    ]
+    state = harness(chunks=FakeChunks(items), pii=FakePii({}))
+
+    _run(state, job)
+
+    result = _result(state)
+    assert result.riskTier == "low"
+    assert result.riskReasons == ["LOOKUP_INTENT", "GENERAL_ONLY"]
+    assert result.classifierVersion == "risk-v7"
+    assert result.evidenceVersion == "evidence-v1"
+    entry = state.audit.entries[0]
+    assert entry.reason_codes == ["LOOKUP_INTENT", "GENERAL_ONLY"]
+    assert entry.classifier_versions == {"risk": "risk-v7", "evidence": "evidence-v1"}
+
+
 def _applied_search() -> SearchInfo:
     return SearchInfo(
         filters=SearchFilters(

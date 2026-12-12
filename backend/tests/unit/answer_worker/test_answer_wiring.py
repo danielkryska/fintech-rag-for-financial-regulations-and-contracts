@@ -8,7 +8,7 @@ from answer_fakes import FakeLLM, FakeStream, make_claims
 from rag.answer_worker import app as app_module
 from rag.answer_worker.app import build_application
 from rag.answer_worker.business.service import AnswerService
-from rag.answer_worker.repositories.llm import DeterministicChatClient, OpenAIChatClient
+from rag.answer_worker.repositories.llm import OpenAIChatClient
 from rag.answer_worker.repositories.verify import NliVerifyRepository
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.settings import Settings
@@ -20,7 +20,6 @@ def _settings(**overrides: object) -> Settings:
         "answer_audience": "rag-answer",
         "audit_bucket": "rag-audit-test",
         "quota_table": "rag-quota-test",
-        "llm_mode": "test_double",
         "llm_model": "local-test-double",
     }
     values.update(overrides)
@@ -37,10 +36,10 @@ def test_build_application_wires_the_answer_worker() -> None:
     assert isinstance(application.worker, AnswerService)
 
 
-def test_the_test_double_is_selected_when_configured() -> None:
+def test_the_openai_client_is_the_default() -> None:
     application = build_application(_settings(), stream=FakeStream())
 
-    assert isinstance(application.worker._llm, DeterministicChatClient)
+    assert isinstance(application.worker._llm, OpenAIChatClient)
 
 
 def test_the_low_model_and_verifier_are_injected() -> None:
@@ -59,19 +58,22 @@ def test_verification_is_optional() -> None:
     assert application.worker._verifier is None
 
 
-def test_the_openai_client_is_selected_in_openai_mode() -> None:
+def test_the_openai_client_reads_the_key_from_the_secret_provider() -> None:
     application = build_application(
-        _settings(llm_mode="openai", llm_base_url="http://localhost:11434/v1"),
+        _settings(llm_secret_arn="arn:aws:secretsmanager:eu-central-1:1:secret:llm"),
         stream=FakeStream(),
     )
 
-    assert isinstance(application.worker._llm, OpenAIChatClient)
+    client = application.worker._llm
+    assert isinstance(client, OpenAIChatClient)
+    assert client._api_key is None
+    assert client._api_key_provider is not None
 
 
-def test_openai_mode_without_a_base_url_fails_closed() -> None:
+def test_a_missing_llm_base_url_fails_closed() -> None:
     with pytest.raises(PermanentError) as raised:
         build_application(
-            _settings(llm_mode="openai", llm_base_url=""),
+            _settings(llm_base_url=""),
             stream=FakeStream(),
         )
 

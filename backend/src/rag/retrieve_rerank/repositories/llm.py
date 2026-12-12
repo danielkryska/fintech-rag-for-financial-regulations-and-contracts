@@ -1,17 +1,13 @@
-"""One query rewrite through the same OpenAI-standard chat-completions protocol.
-
-The reranker calls this once when the rerank scores stay below the thresholds.
-It returns only the rewritten question; a provider failure is reported as an
-error so the service can stop at the insufficient-context fallback.
-"""
-
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx
 
+from rag.commons.aws import AwsSessionFactory
+from rag.commons.aws.secrets import SecretValueProvider
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.commons.settings import Settings
 
@@ -19,6 +15,7 @@ _HTTP_BAD_REQUEST = 400
 _HTTP_TOO_MANY_REQUESTS = 429
 _HTTP_SERVER_ERROR = 500
 _MAX_REWRITE_CHARS = 2_000
+ApiKeyProvider = Callable[[], Awaitable[str | None]]
 _SYSTEM = (
     "Rewrite the user's question into a short search query for a regulatory corpus. "
     "Keep every typed placeholder exactly as written. Return only the rewritten question."
@@ -31,17 +28,19 @@ class QueryRewriter(ABC):
 
 
 class OpenAiQueryRewriter(QueryRewriter):
-    def __init__(
+    def __init__(  # noqa: PLR0913 - one client's explicit configuration
         self,
         *,
         base_url: str,
-        api_key: str | None,
+        api_key: str | None = None,
+        api_key_provider: ApiKeyProvider | None = None,
         model: str,
         timeout_seconds: float,
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
+        self._api_key_provider = api_key_provider
         self._model = model
         self._timeout_seconds = timeout_seconds
         self._http_client = http_client
@@ -50,8 +49,9 @@ class OpenAiQueryRewriter(QueryRewriter):
         if not self._base_url:
             raise PermanentError(ErrorCode.CONFIGURATION, "the LLM base URL is not configured")
         headers = {"Content-Type": "application/json"}
-        if self._api_key:
-            headers["Authorization"] = f"Bearer {self._api_key}"
+        api_key = await self._resolve_api_key()
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
         body = {
             "model": self._model,
             "messages": [
@@ -86,20 +86,29 @@ class OpenAiQueryRewriter(QueryRewriter):
         text = _content(response)
         return text.strip()[:_MAX_REWRITE_CHARS]
 
+    async def _resolve_api_key(self) -> str | None:
+        if self._api_key is not None:
+            return self._api_key
+        if self._api_key_provider is None:
+            return None
+        return await self._api_key_provider()
+
 
 def build_query_rewriter(
     settings: Settings,
     *,
     http_client: httpx.AsyncClient | None = None,
 ) -> QueryRewriter | None:
-    if settings.rerank_provider == "none" or settings.llm_mode != "openai":
+    if settings.rerank_provider == "none" or not settings.llm_base_url:
         return None
-    if not settings.llm_base_url:
-        return None
-    api_key = settings.llm_api_key.get_secret_value() if settings.llm_api_key is not None else None
+    provider = (
+        SecretValueProvider(AwsSessionFactory(settings), settings.llm_secret_arn)
+        if settings.llm_secret_arn
+        else None
+    )
     return OpenAiQueryRewriter(
         base_url=settings.llm_base_url,
-        api_key=api_key,
+        api_key_provider=provider.get if provider is not None else None,
         model=settings.llm_model,
         timeout_seconds=settings.llm_timeout_seconds,
         http_client=http_client,

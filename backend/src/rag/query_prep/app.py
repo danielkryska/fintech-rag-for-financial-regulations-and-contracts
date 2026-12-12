@@ -12,6 +12,7 @@ from rag.query_prep.business.service import QueryPreparationService
 from rag.query_prep.repositories.audit import QueryPrepAuditRepository
 from rag.query_prep.repositories.glossary import GlossaryRepository
 from rag.query_prep.repositories.queue import RetrieveQueueRepository
+from rag.query_prep.repositories.risk_model import build_risk_classifier
 from rag.query_prep.uow import QueryPrepUnitOfWork
 
 
@@ -62,7 +63,13 @@ def build_application(
         verify_token,
         exchange_token,
         load_glossary=glossary,
-        classifier=classifier or heuristic_classifier,
+        classifier=classifier or _build_classifier(settings),
         threshold=settings.query_prep_tier_threshold,
     )
     return Application(worker=worker)
+
+
+def _build_classifier(settings: Settings) -> Classifier:
+    if not settings.classifier_model_bucket:
+        return heuristic_classifier
+    return build_risk_classifier(settings)

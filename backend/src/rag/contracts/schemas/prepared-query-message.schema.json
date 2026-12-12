@@ -271,7 +271,8 @@
         "reasons": [
           "ENTITY_PRESENT"
         ],
-        "confidence": 0.93
+        "confidence": 0.93,
+        "classifierVersion": null
       },
       "guard": {
         "label": "clean",

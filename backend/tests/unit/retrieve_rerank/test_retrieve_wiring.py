@@ -86,7 +86,6 @@ def test_the_rewriter_is_built_for_the_openai_mode() -> None:
         _settings(
             rerank_provider="tei",
             rerank_url="http://tei:8080",
-            llm_mode="openai",
             llm_base_url="http://llm:11434/v1",
         ),
         search=FakeSearch(),  # type: ignore[arg-type]

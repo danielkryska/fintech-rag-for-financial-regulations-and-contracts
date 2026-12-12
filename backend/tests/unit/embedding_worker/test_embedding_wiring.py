@@ -42,13 +42,13 @@ def test_settings_read_the_embedding_worker_environment() -> None:
     assert settings.embedding_cost_per_1k_tokens == 0.02
 
 
-def test_the_embedding_endpoint_falls_back_to_the_llm_settings() -> None:
+def test_the_embedding_endpoint_falls_back_only_to_the_llm_base_url() -> None:
     settings = Settings.from_env(
         {
             "LLM_BASE_URL": "http://localhost:11434/v1",
-            "LLM_API_KEY": "shared-key",
+            "LLM_API_KEY": "ignored-key",
         }
     )
 
     assert settings.embedding_base_url == "http://localhost:11434/v1"
-    assert settings.embedding_api_key == SecretStr("shared-key")
+    assert settings.embedding_api_key is None

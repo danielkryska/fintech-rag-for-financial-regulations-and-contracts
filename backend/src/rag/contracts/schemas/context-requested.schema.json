@@ -217,7 +217,8 @@
         "reasons": [
           "ENTITY_PRESENT"
         ],
-        "confidence": 0.93
+        "confidence": 0.93,
+        "classifierVersion": null
       },
       "standaloneQuestion": "When is the supplier not liable for <Person_17>?",
       "passages": [
@@ -281,7 +282,8 @@
         "reasons": [
           "ENTITY_PRESENT"
         ],
-        "confidence": 0.93
+        "confidence": 0.93,
+        "classifierVersion": null
       },
       "standaloneQuestion": null,
       "passages": null,

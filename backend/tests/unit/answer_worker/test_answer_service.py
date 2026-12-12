@@ -52,6 +52,26 @@ def test_a_low_tier_answer_is_buffered_validated_and_then_streamed() -> None:
     assert record.outcome == "ok"
 
 
+def test_the_answer_audit_records_the_tier_reasons_and_classifier_versions() -> None:
+    state = harness(llm=FakeLLM(chunk_size=5))
+
+    _run(
+        state,
+        make_ready(
+            riskTier="low",
+            riskReasons=["LOOKUP_INTENT"],
+            classifierVersion="risk-v7",
+            evidenceVersion="evidence-v1",
+        ),
+    )
+
+    record = state.audit.records[0]
+    assert record.risk_tier == "low"
+    assert record.risk_reasons == ["LOOKUP_INTENT"]
+    assert record.classifier_version == "risk-v7"
+    assert record.evidence_version == "evidence-v1"
+
+
 def test_a_low_tier_answer_that_fails_validation_escalates_once() -> None:
     llm = FakeLLM(
         text_by_model={"low-model": "No citation here"},

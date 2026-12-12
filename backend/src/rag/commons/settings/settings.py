@@ -55,7 +55,6 @@ DEFAULT_RETRIEVE_TOP_N = 5
 DEFAULT_ENTITY_BOOST = 0.01
 DEFAULT_ANSWER_AUDIENCE = "rag-answer"
 DEFAULT_PROMPT_BUDGET_TOKENS = 6_000
-DEFAULT_LLM_MODE: Literal["test_double", "openai"] = "openai"
 DEFAULT_LLM_BASE_URL = "http://localhost:11434/v1"
 DEFAULT_LLM_MODEL = "llama3.2:3b"
 DEFAULT_LLM_LOW_MODEL = "llama3.2:3b"
@@ -166,9 +165,8 @@ class Settings(BaseModel):
     prompt_budget_tokens: int = Field(default=DEFAULT_PROMPT_BUDGET_TOKENS, ge=1)
     private_tenant: bool = False
 
-    llm_mode: Literal["test_double", "openai"] = DEFAULT_LLM_MODE
     llm_base_url: str = DEFAULT_LLM_BASE_URL
-    llm_api_key: SecretStr | None = None
+    llm_secret_arn: str = ""
     llm_model: str = Field(default=DEFAULT_LLM_MODEL, min_length=1, max_length=128)
     llm_low_model: str = Field(default=DEFAULT_LLM_LOW_MODEL, min_length=1, max_length=128)
     min_top_score: float = Field(default=DEFAULT_MIN_TOP_SCORE, ge=0.0, le=1.0)
@@ -428,9 +426,8 @@ class Settings(BaseModel):
         put("answer_audience", "ANSWER_AUDIENCE")
         put("prompt_budget_tokens", "PROMPT_BUDGET_TOKENS")
         put("private_tenant", "PRIVATE_TENANT")
-        put("llm_mode", "LLM_MODE")
         put("llm_base_url", "LLM_BASE_URL")
-        put("llm_api_key", "LLM_API_KEY")
+        put("llm_secret_arn", "LLM_SECRET_ARN")
         put("llm_model", "LLM_MODEL")
         put("llm_low_model", "LLM_LOW_MODEL")
         put("min_top_score", "MIN_TOP_SCORE")
@@ -472,7 +469,7 @@ class Settings(BaseModel):
         put("embedding_queue_url", "EMBEDDING_QUEUE_URL")
         put("embedding_model", "EMBEDDING_MODEL")
         put("embedding_base_url", "EMBEDDING_BASE_URL", "LLM_BASE_URL")
-        put("embedding_api_key", "EMBEDDING_API_KEY", "LLM_API_KEY")
+        put("embedding_api_key", "EMBEDDING_API_KEY")
         put("embedding_timeout_seconds", "EMBEDDING_TIMEOUT_SECONDS")
         put("embedding_cost_per_1k_tokens", "EMBEDDING_COST_PER_1K_TOKENS")
         put("chunks_table", "CHUNKS_TABLE")

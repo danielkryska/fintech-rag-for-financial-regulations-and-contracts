@@ -1,10 +1,3 @@
-"""One OpenAI-standard chat-completions client, plus the deterministic C5 double.
-
-Both implement the same ``ChatClient`` streaming interface. The app selects the
-double with ``LLM_MODE=test_double`` (C5) and the OpenAI-standard client with
-``LLM_MODE=openai`` against Ollama or the approved endpoint (C6).
-"""
-
 from __future__ import annotations
 
 import json
@@ -22,6 +15,7 @@ from rag.contracts.dtos import AnswerPrompt
 
 TokenSink = Callable[[str], Awaitable[None]]
 CancelCheck = Callable[[], Awaitable[bool]]
+ApiKeyProvider = Callable[[], Awaitable[str | None]]
 
 _HTTP_BAD_REQUEST = 400
 _HTTP_TOO_MANY_REQUESTS = 429
@@ -45,7 +39,7 @@ class ChatClient(ABC):
 
 
 class DeterministicChatClient(ChatClient):
-    """Deterministic C5 test double: a short cited answer with the first placeholder."""
+    """Deterministic test double: a short cited answer with the first placeholder."""
 
     def __init__(
         self,
@@ -100,7 +94,8 @@ class OpenAIChatClient(ChatClient):
         self,
         *,
         base_url: str,
-        api_key: str | None,
+        api_key: str | None = None,
+        api_key_provider: ApiKeyProvider | None = None,
         model: str,
         timeout_seconds: float,
         in_per_1k: float = 0.0,
@@ -109,6 +104,7 @@ class OpenAIChatClient(ChatClient):
     ) -> None:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
+        self._api_key_provider = api_key_provider
         self._model = model
         self._timeout_seconds = timeout_seconds
         self._in_per_1k = in_per_1k
@@ -141,8 +137,9 @@ class OpenAIChatClient(ChatClient):
             "response_format": {"type": "json_object"},
         }
         headers = {"Content-Type": "application/json"}
-        if self._api_key:
-            headers["Authorization"] = f"Bearer {self._api_key}"
+        api_key = await self._resolve_api_key()
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
         url = f"{self._base_url}/chat/completions"
         answer_parts: list[str] = []
         usage: dict[str, Any] | None = None
@@ -197,6 +194,13 @@ class OpenAIChatClient(ChatClient):
             out_per_1k=self._out_per_1k,
         )
         return ChatUsage(tokens_in, tokens_out, selected, cost, cancelled=cancelled)
+
+    async def _resolve_api_key(self) -> str | None:
+        if self._api_key is not None:
+            return self._api_key
+        if self._api_key_provider is None:
+            return None
+        return await self._api_key_provider()
 
 
 def _raise_for_status(response: httpx.Response) -> None:

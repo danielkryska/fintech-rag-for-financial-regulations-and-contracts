@@ -83,12 +83,19 @@ def test_answer_verification_reads_the_environment() -> None:
     assert settings.classifier_model_prefix == "classifiers"
 
 
-def test_the_default_answer_mode_is_the_openai_client() -> None:
+def test_the_default_llm_client_settings_are_local_safe() -> None:
     settings = Settings.from_env({})
 
-    assert settings.llm_mode == "openai"
     assert settings.llm_model == "llama3.2:3b"
     assert settings.llm_base_url == "http://localhost:11434/v1"
+    assert settings.llm_secret_arn == ""
+
+
+def test_the_llm_key_is_not_read_from_the_environment() -> None:
+    settings = Settings.from_env({"LLM_API_KEY": "should-not-be-read"})
+
+    assert not hasattr(settings, "llm_api_key")
+    assert settings.llm_secret_arn == ""
 
 
 def test_rerank_tuning_reads_the_environment() -> None:
@@ -323,7 +330,7 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa
     assert defaults.answer_audience == "rag-answer"
     assert defaults.prompt_budget_tokens == 6_000
     assert defaults.private_tenant is False
-    assert defaults.llm_mode == "openai"
+    assert defaults.llm_secret_arn == ""
     assert defaults.llm_base_url == "http://localhost:11434/v1"
     assert defaults.llm_model == "llama3.2:3b"
     assert defaults.llm_timeout_seconds == 30.0
@@ -370,9 +377,8 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa
             "ANSWER_AUDIENCE": "rag-answer-local",
             "PROMPT_BUDGET_TOKENS": "5000",
             "PRIVATE_TENANT": "true",
-            "LLM_MODE": "openai",
             "LLM_BASE_URL": "http://ollama:11434/v1",
-            "LLM_API_KEY": "llm-secret",
+            "LLM_SECRET_ARN": "arn:aws:secretsmanager:eu-central-1:1:secret:llm",
             "LLM_MODEL": "qwen2.5:7b-instruct",
             "LLM_TIMEOUT_SECONDS": "45",
             "LLM_COST_IN_PER_1K": "0.001",
@@ -414,9 +420,8 @@ def test_bff_intake_settings_are_read_and_have_local_defaults() -> None:  # noqa
     assert settings.answer_audience == "rag-answer-local"
     assert settings.prompt_budget_tokens == 5_000
     assert settings.private_tenant is True
-    assert settings.llm_mode == "openai"
     assert settings.llm_base_url == "http://ollama:11434/v1"
-    assert settings.llm_api_key == SecretStr("llm-secret")
+    assert settings.llm_secret_arn == "arn:aws:secretsmanager:eu-central-1:1:secret:llm"
     assert settings.llm_model == "qwen2.5:7b-instruct"
     assert settings.llm_timeout_seconds == 45.0
     assert settings.llm_cost_in_per_1k == 0.001

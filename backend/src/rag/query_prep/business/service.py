@@ -152,6 +152,7 @@ class QueryPreparationService:
 
         standalone, follow_up = resolve_followup(guard.text, job.chatContext)
         snapshot = await self._load_glossary(acronym_candidates(standalone))
+        await self._prepare_classifier()
         tier = decide_tier(
             question=standalone,
             entity_count=len(job.entityIds),
@@ -161,18 +162,27 @@ class QueryPreparationService:
             threshold=self._threshold,
         )
         return _Prepared(
-            message=_prepared(job, standalone, guard, tier, snapshot),
+            message=_prepared(job, standalone, guard, tier, snapshot, self._classifier_version),
             reason=guard.reason_code,
             glossary_expansions=snapshot.expanded,
         )
 
+    async def _prepare_classifier(self) -> None:
+        prepare = getattr(self._classifier, "prepare", None)
+        if callable(prepare):
+            await prepare()
+            version = getattr(self._classifier, "version", None)
+            if isinstance(version, str):
+                self._classifier_version = version
 
-def _prepared(
+
+def _prepared(  # noqa: PLR0913, PLR0917 - one output message's explicit inputs
     job: QueryMessage,
     standalone: str,
     guard: GuardOutcome,
     tier: TierDecision,
     snapshot: GlossarySnapshot,
+    classifier_version: str,
 ) -> PreparedQueryMessage:
     try:
         return PreparedQueryMessage(
@@ -194,6 +204,7 @@ def _prepared(
                 tier=tier.tier,
                 reasons=list(tier.reasons),
                 confidence=tier.confidence,
+                classifierVersion=classifier_version,
             ),
             guard=GuardResult(label=guard.label, reasonCode=guard.reason_code),
         )
@@ -258,6 +269,7 @@ def _audit_entry(
         msg_id=job.msgId,
         actor_id=job.userId,
         reason_code=reason,
+        reason_codes=list(result.provisionalTier.reasons) if result.provisionalTier else [],
         glossary_version=result.glossaryVersion,
         classifier_version=classifier_version,
         counts=counts,

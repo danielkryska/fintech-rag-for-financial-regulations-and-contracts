@@ -397,7 +397,7 @@ def test_a_classifier_hook_and_threshold_are_used() -> None:
     assert _result(unsure).provisionalTier.confidence == 0.4
 
 
-def test_a_classifier_failure_falls_back_to_standard() -> None:
+def test_a_classifier_failure_falls_back_to_the_rules_tier_with_a_reason() -> None:
     class ExplodingClassifier:
         def __call__(self, question: str) -> tuple[str, float]:
             raise RuntimeError("model exploded")
@@ -407,8 +407,8 @@ def test_a_classifier_failure_falls_back_to_standard() -> None:
     _run(state)
 
     result = _result(state)
-    assert result.provisionalTier.tier == "standard"
-    assert result.provisionalTier.reasons == [MODEL_UNAVAILABLE]
+    assert result.provisionalTier.tier == "low"
+    assert result.provisionalTier.reasons == [MODEL_UNAVAILABLE, LOOKUP_INTENT]
     assert state.audit.entries[0].classifier_version == "rules-v1"
     assert len(state.queue.messages) == 1
 
@@ -419,6 +419,37 @@ def test_a_prepared_audit_entry_records_the_classifier_version() -> None:
     _run(state)
 
     assert state.audit.entries[0].classifier_version == "rules-v1"
+
+
+class VersionedClassifier:
+    def __init__(self) -> None:
+        self.prepared = 0
+        self.calls: list[str] = []
+
+    async def prepare(self) -> None:
+        self.prepared += 1
+
+    @property
+    def version(self) -> str:
+        return "risk-v9"
+
+    def __call__(self, question: str) -> tuple[str, float]:
+        self.calls.append(question)
+        return "low", 0.9
+
+
+def test_the_model_version_and_reason_codes_reach_the_audit_and_message() -> None:
+    classifier = VersionedClassifier()
+    state = harness(classifier=classifier)
+
+    _run(state)
+
+    result = _result(state)
+    assert classifier.prepared == 1
+    assert result.provisionalTier.classifierVersion == "risk-v9"
+    entry = state.audit.entries[0]
+    assert entry.classifier_version == "risk-v9"
+    assert entry.reason_codes == [LOOKUP_INTENT]
 
 
 def test_an_out_of_range_classifier_confidence_is_a_permanent_error() -> None:

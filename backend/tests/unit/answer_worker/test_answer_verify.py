@@ -3,10 +3,11 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+from rag.answer_worker.repositories import verify as verify_module
 from rag.answer_worker.repositories.verify import NliVerifyRepository, build_verify_repository
 from rag.commons.errors import ErrorCode, TransientError
+from rag.commons.model_store import ModelArtifact
 from rag.commons.settings import Settings
-from rag.query_prep.repositories.model_store import ModelArtifact
 
 
 class FakeArtifacts:
@@ -82,3 +83,34 @@ def test_empty_claims_or_passages_are_not_entailed() -> None:
 def test_the_verifier_is_optional_and_selectable() -> None:
     assert build_verify_repository(_settings(nli_verify_enabled=False)) is None
     assert isinstance(build_verify_repository(_settings()), NliVerifyRepository)
+
+
+def test_the_artifact_is_loaded_once_for_repeated_verifications() -> None:
+    artifacts = FakeArtifacts({"model.onnx": b"model"})
+
+    def runner(claims: Any, passages: Any, files: Any) -> str:
+        return "entailed"
+
+    repository = NliVerifyRepository(artifacts, runner=runner)  # type: ignore[arg-type]
+
+    assert asyncio.run(repository.verify(["claim"], ["passage"])) == "entailed"
+    assert asyncio.run(repository.verify(["claim"], ["passage"])) == "entailed"
+    assert artifacts.calls == ["nli"]
+
+
+def test_the_inference_session_is_built_once(monkeypatch) -> None:
+    built: list[dict[str, bytes]] = []
+
+    def build(files: dict[str, bytes]):
+        built.append(files)
+        return object()
+
+    monkeypatch.setattr(verify_module, "_build_runtime", build)
+    monkeypatch.setattr(verify_module, "_pair_entailed", lambda runtime, passage, claim: True)
+    repository = NliVerifyRepository(
+        FakeArtifacts({"model.onnx": b"model"}),  # type: ignore[arg-type]
+    )
+
+    assert asyncio.run(repository.verify(["claim"], ["passage"])) == "entailed"
+    assert asyncio.run(repository.verify(["claim"], ["passage"])) == "entailed"
+    assert len(built) == 1

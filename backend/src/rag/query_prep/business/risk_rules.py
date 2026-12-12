@@ -1,8 +1,7 @@
 """Stage-1 provisional risk tier: deterministic rules plus a classifier hook.
 
-The hook returns ``(tier, confidence)``; C6 replaces the heuristic with the ONNX
-risk classifier. Rules that prove a higher-risk intent always win over a
-low-tier classifier result.
+Rules that prove a higher-risk intent always win over a low-tier classifier
+result.
 """
 
 from __future__ import annotations
@@ -78,8 +77,11 @@ def decide_tier(  # noqa: PLR0911, PLR0913 - one early return per risk signal
         return TierDecision("standard", (INTENT_RISK,), 0.9)
     try:
         tier, confidence = classifier(question)
-    except Exception:  # the safe default is standard when the model cannot run
-        return TierDecision("standard", (MODEL_UNAVAILABLE,), 0.0)
+    except Exception:  # the model cannot run: keep the rules tier and record why
+        tier, confidence = heuristic_classifier(question)
+        if tier == "low" and confidence >= threshold:
+            return TierDecision("low", (MODEL_UNAVAILABLE, LOOKUP_INTENT), confidence)
+        return TierDecision("standard", (MODEL_UNAVAILABLE, NO_LOW_SIGNAL), confidence)
     if tier == "low" and confidence >= threshold:
         return TierDecision("low", (LOOKUP_INTENT,), confidence)
     return TierDecision("standard", (NO_LOW_SIGNAL,), confidence)

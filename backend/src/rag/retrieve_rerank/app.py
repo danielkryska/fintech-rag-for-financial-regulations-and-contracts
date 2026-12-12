@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from rag.commons.auth import AuthService, Claims
 from rag.commons.aws import AwsSessionFactory
 from rag.commons.errors import ErrorCode, PermanentError
+from rag.commons.model_adapter import ModelAdapter, build_model_adapter
 from rag.commons.settings import Settings
-from rag.embedding_worker.repositories.model_adapter import ModelAdapter, build_model_adapter
 from rag.retrieve_rerank.business.service import RetrievalService
 from rag.retrieve_rerank.repositories.audit import RetrievalAuditRepository
 from rag.retrieve_rerank.repositories.llm import QueryRewriter, build_query_rewriter
