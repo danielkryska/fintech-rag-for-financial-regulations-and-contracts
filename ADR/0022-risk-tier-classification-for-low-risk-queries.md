@@ -129,6 +129,7 @@ flowchart TD
 - **Positive:** the low tier is used only where the evidence supports it; misroutes are caught before streaming; every decision is auditable.
 - **Negative:** a document-class field to maintain at upload; a classifier model with its own store, labelled set, benchmark, release gate and retraining routine; escalations cost one extra generation.
 - **Follow-ups:** pick the classifier base model and threshold from a benchmark on the golden set (owner: offline evaluation ADR-0018); confirm with ADR-0013 whether the input classifier is a model and shares the registry; thresholds and the low-tier precision tolerance (owner: offline evaluation ADR-0018); per-tier online scoring (owner: ADR-0019); class defaults per document type (owner: records administration).
+- **Local realisation:** see ADR-0023 (local prototype profile). This decision is unchanged.
 
 ## Neglected
 
