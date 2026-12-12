@@ -80,7 +80,8 @@ The C5 path uses these stores and queues, created by `make tf-apply` in MiniStac
   reads.
 - S3 `rag-audit-local`: the WORM audit bucket. Each stage writes counts and codes under
   `audit/<tenant>/<yyyy>/<mm>/<dd>/<msgId>/<stage>/`; the final answer entry records the model,
-  prompt version, sources, tokens, cost, and tier.
+  prompt version, sources, tokens, cost, the tier and its reason codes, and the classifier and
+  evidence versions.
 - Five SQS FIFO queues, `rag-pii-hydration-local.fifo` → `rag-query-prep-local.fifo` →
   `rag-retrieve-local.fifo` → `rag-context-builder-local.fifo` → `rag-answer-local.fifo`, each with
   a matching `-dlq.fifo` and a redrive after three receives.

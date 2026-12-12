@@ -8,7 +8,7 @@ System-wide architecture overview for the Fintech RAG showcase. **ADRs are the s
 | --- | --- |
 | [REQUIREMENTS.md](REQUIREMENTS.md) | What the system must do; checked only when implemented and verified. |
 | [SECURITY.md](SECURITY.md) | The v1 security baseline: network, IAM, encryption, and application rules. |
-| [DECISIONS.md](DECISIONS.md) | v1 fixed implementation choices, scope cuts, and the open alignment item. |
+| [DECISIONS.md](DECISIONS.md) | v1 fixed implementation choices and scope cuts. |
 | [ADR/README.md](ADR/README.md) | Index of architecture decisions, one per file. |
 | [architecture/](architecture/) | C4 drawings and platform realisations (draw.io XML). The drawing standard lives in [.claude/commands/create-c4.md](.claude/commands/create-c4.md); the index is the table in [architecture/README.md](architecture/README.md). |
 
@@ -106,7 +106,7 @@ End-to-end business flows will be expressed in the confirmed C4 Level 2 slice dr
 6. An accepted ADR is immutable; change it only through a superseding ADR created by
    `/create-adr`. The single v1 exception is the alignment (A1–A18), applied through
    `/create-adr revise <A-row>` with a `Revised 2026-12 (v1 plan)` line; it corrects the recorded
-   ADRs to the v1 plan and does not invent a decision. C6 owns the DeepSeek row (A1).
+   ADRs to the v1 plan and does not invent a decision.
 
 If documents disagree, the ADR wins and the other document is corrected. If an ADR is wrong, stop and propose a superseding ADR.
 
@@ -167,7 +167,7 @@ backend/
     query_prep/              # glossary, guard rules, provisional risk tier (C6)
     retrieve_rerank/         # hybrid search, fusion, rerank, query rewrite (C6)
     context_builder/         # stage-2 evidence tier, citations, prompt budget (C6)
-    answer_worker/           # OpenAI-standard generation, citations, NLI verify (C5/C6)
+    answer_worker/           # OpenAI-standard generation, citations, NLI verify seam (NOT_READY, C5/C6)
     # the evaluation slice lands by chunk with the same slice + layer shape;
     # commons/ and contracts/ are shared
   scripts/   build_golden_set.py  train_risk_classifier.py  export_onnx_models.py  publish_models.py  seed_glossary.py  seed_golden_set.py

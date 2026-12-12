@@ -18,8 +18,9 @@ template below.
 | local prototype | operator | `make eval` against the local stack; the runner consumes `eval.run.requested` and writes the report | `reports/eval/<runId>.md` |
 
 Until a hosted test environment exists, the gate runs locally with `make eval`; CI keeps the
-evaluation code's unit tests only (ADR-0023, DECISIONS A14). The local run uses the same golden
-set, metrics, report, and ablation manifest as production (ADR-0023); only the models and the
+evaluation code's unit tests only (ADR-0023; DECISIONS, CI evaluation gate). The local run uses
+the same golden set, metrics, report, and ablation manifest as production (ADR-0023); only the
+models and the
 hardware differ.
 
 ### Golden-set version pin

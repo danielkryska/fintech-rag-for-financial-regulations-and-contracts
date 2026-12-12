@@ -43,7 +43,7 @@ test -d architecture && test ! -d c4-architecture && test ! -d ARCHITECTURE
    and CI/test fixtures.
 3. `REQUIREMENTS.md` — what must be true.
 4. `SECURITY.md` — the v1 security baseline.
-5. `DECISIONS.md` — v1 fixed implementation choices, scope cuts, and the open alignment item. ADRs win over this file; it never edits an accepted decision.
+5. `DECISIONS.md` — v1 fixed implementation choices and scope cuts. ADRs win over this file; it never edits an accepted decision.
 6. `.claude/commands/create-c4.md` — the canonical C4 drawing standard.
 7. `README.md` — landing page; `architecture/README.md` — the C4 index table.
 8. Subfolder READMEs — local layout and scope.
@@ -91,7 +91,7 @@ If two sources disagree, the ADR wins and the lower source is corrected. If the 
 | DOC-26 | `PLAN.md`, if present, is a local gitignored pointer, not a duplicate: it links to the local plan and contains no chunk scope, no store configuration, and no decision text. It is not linked from tracked Markdown. |
 | DOC-27 | The ultra-simple UI constraint is stated in `AGENTS.md` and `.claude/agents/frontend-dev.md`; when the local UI chunks (`chunk-01`, `chunk-02`, `chunk-05`, `chunk-07`) exist, they also state it. No client-side cache and no `localStorage`, `sessionStorage`, IndexedDB, Cache API, or service worker; auth may use the OIDC library's in-memory store or an HttpOnly auth cookie. No plan or agent introduces another persistence mechanism. |
 | DOC-30 | `PLAN.md` and `docs/plans/` are in `.gitignore`; no tracked Markdown links to either. The committed reference is `ARCHITECTURE.md`, `SECURITY.md`, and `DECISIONS.md`. |
-| DOC-31 | `ARCHITECTURE.md` contains the v1 repository layout, store configuration, and CI/test fixtures; `SECURITY.md` contains the security baseline; `DECISIONS.md` contains the fixed decisions, scope cuts, and the open alignment item. Each names its authoritative ADRs and does not replace them. |
+| DOC-31 | `ARCHITECTURE.md` contains the v1 repository layout, store configuration, and CI/test fixtures; `SECURITY.md` contains the security baseline; `DECISIONS.md` contains the fixed decisions and scope cuts. Each names its authoritative ADRs and does not replace them. |
 | DOC-28 | Agent and command skill references use the manifest-name prefix `superpowers:<skill>` and name one of the plugin's skills: `using-superpowers`, `writing-plans`, `executing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `requesting-code-review`, `receiving-code-review`, `dispatching-parallel-agents`, `subagent-driven-development`, `using-git-worktrees`, `finishing-a-development-branch`, `writing-skills`. The plugin id `superpowers@local` is only the enablement key in `.claude/settings.json`, not a skill prefix. No agent invents a skill. |
 | DOC-29 | `.claude/settings.json` enables `superpowers@local`, and `AGENTS.md` documents the local marketplace path and the exact skill namespace. The marketplace folder exists at the documented path with `.claude-plugin/marketplace.json` and `superpowers/.claude-plugin/plugin.json`. |
 

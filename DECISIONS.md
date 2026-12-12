@@ -70,7 +70,7 @@ Private, no logging of inputs
 Guard, risk and NLI classifiers
 ONNX Runtime on CPU, models in the S3 model store with active.json + SHA-256
 Same
-As in the level 3 drawings; the emulated musl Lambda cannot load onnxruntime, so the local tier is always standard and audited `risk-unavailable` with `MODEL_UNAVAILABLE`, while the ONNX path runs in production and in host unit tests (ADR-0023)
+As in the level 3 drawings. The risk classifier's ONNX path runs in production and in host unit tests; the emulated musl Lambda cannot load onnxruntime, so the local tier is always standard and audited `risk-unavailable` with `MODEL_UNAVAILABLE` (ADR-0023). The guard runs its rule pre-filter; the ONNX guard and NLI artifacts are not built in v1.
 Identity
 Keycloak ≥ 26.2 container, realm rag, standard token exchange (RFC 8693) for on-behalf-of tokens
 Corporate OIDC identity provider
@@ -104,11 +104,12 @@ ruff + mypy (strict) + pytest for Python; ESLint + tsc --noEmit + Vitest for UI;
 Same
 Required by the CI section
 
-**LLM access:** the answer worker and the evaluation judge call the approved OpenAI-standard
-chat-completions endpoint(s); in the full-system target the answer model is DeepSeek and the judge
-is a different model family. Production uses a dedicated egress proxy/NAT (one internet gateway
-and one NAT gateway per AZ) restricted to those endpoints; local development uses Ollama with small
-models (for example `qwen2.5:7b-instruct` for standard-tier answers and `llama3.2:3b` for low-tier answers, a different family for the judge) on
+**LLM access:** the answer worker, the retrieve-rerank worker's single query rewrite, and the
+evaluation judge call the approved OpenAI-standard chat-completions endpoint(s); in the full-system
+target the answer model is DeepSeek and the judge is a different model family. Production uses a
+dedicated NAT egress (one internet gateway and one NAT gateway per AZ) restricted to those
+endpoints; local development uses Ollama with small models (for example `qwen2.5:7b-instruct` for
+standard-tier answers and `llama3.2:3b` for low-tier answers, a different family for the judge) on
 `localhost:11434` and needs no internet egress. This is the single documented internet-egress
 exception; no other component reaches the public internet.
 
