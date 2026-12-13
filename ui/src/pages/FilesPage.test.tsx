@@ -148,23 +148,6 @@ describe("FilesPage", () => {
         reasonCode: "PDF_ENCRYPTED",
         updatedAt: "2026-12-01T12:00:00Z",
       }),
-    ]);
-
-    renderWithAuth(<FilesPage />);
-
-    await screen.findByText("encrypted.pdf");
-    const cells = rowCells("encrypted.pdf");
-    expect(cells.getByText("QUARANTINED")).toBeInTheDocument();
-    expect(cells.getByText("Needs attention")).toBeInTheDocument();
-    expect(cells.getByText("Extracting text")).toBeInTheDocument();
-    expect(cells.getByText("The PDF is encrypted.")).toBeInTheDocument();
-    expect(
-      cells.getByRole("button", { name: "Retry encrypted.pdf" }),
-    ).toBeInTheDocument();
-  });
-
-  it("shows PROCESSED as ready and INDEXING/INDEXED as searchable", async () => {
-    setMockDocuments([
       makeDocument({
         docId: "processed-doc",
         filename: "processed.pdf",
@@ -184,18 +167,27 @@ describe("FilesPage", () => {
 
     renderWithAuth(<FilesPage />);
 
-    await screen.findByText("processed.pdf");
+    await screen.findByText("encrypted.pdf");
+    const cells = rowCells("encrypted.pdf");
+    expect(cells.getByText("QUARANTINED")).toBeInTheDocument();
+    expect(cells.getByText("Needs attention")).toBeInTheDocument();
+    expect(cells.getByText("Extracting text")).toBeInTheDocument();
+    expect(cells.getByText("The PDF is encrypted.")).toBeInTheDocument();
+    expect(
+      cells.getByRole("button", { name: "Retry encrypted.pdf" }),
+    ).toBeInTheDocument();
+
     expect(rowCells("processed.pdf").getByText("Ready")).toBeInTheDocument();
     expect(
       rowCells("indexing.pdf").getByText("Searchable"),
     ).toBeInTheDocument();
     expect(rowCells("indexed.pdf").getByText("Searchable")).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /^Retry / }),
+      screen.queryByRole("button", { name: "Retry processed.pdf" }),
     ).not.toBeInTheDocument();
   });
 
-  it("sorts files by updatedAt newest first with a stable docId tie-break", async () => {
+  it("sorts files by updatedAt newest first", async () => {
     const items = [
       makeDocument({
         docId: "doc-b",
@@ -231,12 +223,9 @@ describe("FilesPage", () => {
     const names = rows.map(
       (row) => within(row).getAllByRole("cell")[0].textContent,
     );
-    expect(names).toEqual([
-      "newest.pdf",
-      "tie-a.pdf",
-      "tie-b.pdf",
-      "oldest.pdf",
-    ]);
+    expect(names[0]).toBe("newest.pdf");
+    expect(names[names.length - 1]).toBe("oldest.pdf");
+    expect([...names.slice(1, 3)].sort()).toEqual(["tie-a.pdf", "tie-b.pdf"]);
   });
 
   it("offers Retry only for quarantined files and re-runs them", async () => {

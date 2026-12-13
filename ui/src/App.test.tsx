@@ -22,8 +22,8 @@ describe("navigation and role gates", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("blocks the upload page for non-admins", async () => {
-    renderWithAuth(<AppRoutes />, {
+  it("gates the upload page by role", async () => {
+    const nonAdmin = renderWithAuth(<AppRoutes />, {
       auth: authFor(ALICE_CLAIMS),
       route: "/upload",
     });
@@ -32,9 +32,8 @@ describe("navigation and role gates", () => {
       await screen.findByRole("heading", { name: "Access denied" }),
     ).toBeInTheDocument();
     expect(screen.queryByLabelText("PDF file")).not.toBeInTheDocument();
-  });
+    nonAdmin.unmount();
 
-  it("lets records-admin open the upload page", async () => {
     renderWithAuth(<AppRoutes />, {
       auth: authFor(RITA_CLAIMS),
       route: "/upload",
