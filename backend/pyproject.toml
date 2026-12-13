@@ -81,4 +81,5 @@ testpaths = ["tests"]
 pythonpath = ["src"]
 markers = [
     "integration: needs the local stack (MiniStack, Keycloak, OpenSearch, OTel)",
+    "smoke: fast end-to-end subset of integration",
 ]

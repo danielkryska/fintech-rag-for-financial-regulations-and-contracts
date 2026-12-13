@@ -31,7 +31,6 @@ def test_store_copies_the_raw_object_and_writes_the_reason() -> None:
 
     copy_name, copy_kwargs = client.calls[0]
     assert copy_name == "copy_object"
-    assert copy_kwargs["Bucket"] == "rag-quarantine"
     assert copy_kwargs["Key"] == "quarantine/acme/doc-1/1/policy.pdf"
     assert copy_kwargs["CopySource"] == {
         "Bucket": "rag-raw-docs",

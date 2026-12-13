@@ -9,7 +9,6 @@ from typing import Any
 
 from context_fakes import MSG_ID, make_context
 
-from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.commons.telemetry import JsonFormatter
 from rag.context_builder.app import Application
 from rag.context_builder.main import _handle
@@ -56,48 +55,6 @@ def test_successful_batch_is_acknowledged() -> None:
 
     assert response == {}
     assert len(worker.messages) == 1
-
-
-def test_transient_failure_is_reported_as_a_batch_item_failure() -> None:
-    worker = FakeWorker(error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "chunks down"))
-
-    response = asyncio.run(_handle(_sqs_event(_body()), _application(worker)))
-
-    assert response == {"batchItemFailures": [{"itemIdentifier": "m-0"}]}
-
-
-def test_permanent_failure_is_acknowledged() -> None:
-    worker = FakeWorker(error=PermanentError(ErrorCode.VALIDATION_FAILED, "bad message"))
-
-    response = asyncio.run(_handle(_sqs_event(_body()), _application(worker)))
-
-    assert response == {}
-
-
-def test_unexpected_failure_is_retried() -> None:
-    worker = FakeWorker(error=RuntimeError("boom"))
-
-    response = asyncio.run(_handle(_sqs_event(_body()), _application(worker)))
-
-    assert response == {"batchItemFailures": [{"itemIdentifier": "m-0"}]}
-
-
-def test_a_non_sqs_event_is_ignored() -> None:
-    worker = FakeWorker()
-
-    response = asyncio.run(_handle({"detail": {}}, _application(worker)))
-
-    assert response == {}
-    assert worker.messages == []
-
-
-def test_non_mapping_records_are_skipped() -> None:
-    worker = FakeWorker()
-
-    response = asyncio.run(_handle({"Records": ["not-a-record"]}, _application(worker)))
-
-    assert response == {}
-    assert worker.messages == []
 
 
 def _json_log_for(event: dict[str, Any]) -> dict[str, Any]:

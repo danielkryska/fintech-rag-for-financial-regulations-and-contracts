@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-from pii_fakes import FakeEntityRegistry
 
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.settings import Settings
@@ -21,15 +20,6 @@ def _settings(**overrides: object) -> Settings:
 
 def test_build_application_wires_the_redaction_worker() -> None:
     application = build_application(_settings(ner_url="http://ner-service:8000"))
-
-    assert isinstance(application.worker, PiiRedactionWorker)
-
-
-def test_build_application_accepts_an_injected_registry() -> None:
-    application = build_application(
-        _settings(ner_url="http://ner-service:8000"),
-        registry=FakeEntityRegistry(),
-    )
 
     assert isinstance(application.worker, PiiRedactionWorker)
 

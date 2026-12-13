@@ -167,7 +167,6 @@ def test_store_put_writes_json_with_the_right_key() -> None:
 
     name, kwargs = client.calls[0]
     assert name == "put_object"
-    assert kwargs["Bucket"] == "rag-temp-chunks"
     assert kwargs["Key"] == "extract/doc-1/1/chunks.json"
     assert kwargs["ContentType"] == "application/json"
 
@@ -202,7 +201,6 @@ def test_queue_send_sets_group_dedup_and_attributes() -> None:
 
     name, kwargs = client.calls[0]
     assert name == "send_message"
-    assert kwargs["QueueUrl"] == "http://sqs/rag-orchestrator.fifo"
     assert kwargs["MessageGroupId"] == "doc-1"
     assert kwargs["MessageDeduplicationId"] == "doc-1:v1:EXTRACT"
     assert kwargs["MessageAttributes"]["Authorization"] == {

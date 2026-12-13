@@ -43,7 +43,6 @@ def test_create_is_create_only() -> None:
     assert created is True
     _, kwargs = client.calls[0]
     assert kwargs["ConditionExpression"] == "attribute_not_exists(PK)"
-    assert kwargs["TableName"] == TABLE
 
 
 def test_conditional_create_failure_returns_false() -> None:

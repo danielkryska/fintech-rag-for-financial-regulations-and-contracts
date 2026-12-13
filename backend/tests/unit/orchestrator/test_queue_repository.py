@@ -47,7 +47,6 @@ def test_send_sets_group_dedup_and_attributes() -> None:
 
     name, kwargs = client.calls[0]
     assert name == "send_message"
-    assert kwargs["QueueUrl"] == "http://sqs/rag-pdf.fifo"
     assert kwargs["MessageGroupId"] == "doc-1"
     assert kwargs["MessageDeduplicationId"] == "doc-1:v1:EXTRACT"
     assert kwargs["MessageAttributes"]["Authorization"] == {

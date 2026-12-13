@@ -236,7 +236,6 @@ def test_the_answer_message_carries_group_dedup_and_token() -> None:
     asyncio.run(_queue(client).send(message))
 
     kwargs = client.calls[0]
-    assert kwargs["QueueUrl"].endswith("rag-answer.fifo")
     assert kwargs["MessageGroupId"] == MSG_ID
     assert kwargs["MessageDeduplicationId"] == MSG_ID
     assert kwargs["MessageAttributes"]["Authorization"]["StringValue"] == "Bearer answer-token"

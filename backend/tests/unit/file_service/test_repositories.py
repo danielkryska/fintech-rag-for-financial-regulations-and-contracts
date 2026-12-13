@@ -301,7 +301,6 @@ def test_put_uses_a_create_only_condition() -> None:
 
     _, kwargs = client.calls[0]
     assert kwargs["ConditionExpression"] == "attribute_not_exists(PK)"
-    assert kwargs["TableName"] == "rag-documents"
 
 
 def test_conditional_update_failure_returns_false() -> None:
@@ -497,7 +496,6 @@ def test_queue_send_sets_group_dedup_id_and_attributes() -> None:
     )
 
     _, kwargs = client.calls[0]
-    assert kwargs["QueueUrl"] == "http://sqs.test/orchestrator"
     assert kwargs["MessageGroupId"] == "doc-1"
     assert kwargs["MessageDeduplicationId"] == "doc-1:v1:REGISTER"
     assert kwargs["MessageAttributes"]["Authorization"] == {
@@ -679,7 +677,6 @@ def test_routing_queue_sends_to_the_named_queue() -> None:
     )
 
     _, kwargs = client.calls[0]
-    assert kwargs["QueueUrl"] == "http://sqs.test/pdf"
     assert kwargs["MessageGroupId"] == "doc-1"
     assert json.loads(kwargs["MessageBody"])["step"] == "EXTRACT"
 

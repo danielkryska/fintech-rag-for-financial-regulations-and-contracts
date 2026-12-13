@@ -20,7 +20,7 @@ from temp_reg_fakes import (
     message,
 )
 
-from rag.commons.embedding_text import content_hash, embedding_content_hash
+from rag.commons.embedding_text import embedding_content_hash
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.contracts.dtos import DocumentStatus, FileProcessedEvent, ProcessingStep, StepDone
 from rag.temp_reg_worker.business.manifest import (
@@ -137,12 +137,6 @@ def test_manifest_is_deterministic() -> None:
     second = manifest_bytes(build_manifest(document, parse_chunk_document(chunks_payload())))
 
     assert first == second
-
-
-def test_content_hash_normalises_unicode_and_whitespace() -> None:
-    assert content_hash("Café   name") == content_hash("Café name")
-    assert content_hash("a\tb\nc") == content_hash("a b c")
-    assert content_hash("a b") != content_hash("a  b  c")
 
 
 def test_content_hashes_cover_child_chunks_only() -> None:

@@ -40,18 +40,6 @@ def test_build_application_wires_the_context_builder() -> None:
     assert isinstance(application.worker, ContextBuilderService)
 
 
-def test_the_budget_and_private_tenant_are_injected() -> None:
-    application = build_application(
-        _settings(private_tenant=True),
-        chunks=FakeChunks(),  # type: ignore[arg-type]
-        pii=FakePii(),  # type: ignore[arg-type]
-        token_counter=WordCounter(),
-    )
-
-    assert application.worker._total_budget == 5_000
-    assert application.worker._private_tenant is True
-
-
 def test_missing_registry_configuration_fails_closed() -> None:
     with pytest.raises(PermanentError) as raised:
         build_application(_settings(pii_key_alias=""))

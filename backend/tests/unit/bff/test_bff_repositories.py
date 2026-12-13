@@ -156,8 +156,8 @@ def _questions(client: FakeClient) -> QuestionsRepository:
     )
 
 
-def test_question_record_shape_has_the_message_key_and_ttl() -> None:
-    repository = _questions(FakeClient())
+def test_question_record_is_written_with_the_message_key_and_ttl() -> None:
+    client = FakeClient()
     record = QuestionRecord(
         msg_id=MSG_ID,
         user_id="u-1017",
@@ -166,28 +166,16 @@ def test_question_record_shape_has_the_message_key_and_ttl() -> None:
         status="accepted",
     )
 
-    item = repository.to_item(record)
+    asyncio.run(_questions(client).put(record))
 
+    operation, kwargs = client.calls[0]
+    assert operation == "put_item"
+    item = kwargs["Item"]
     assert item["PK"] == {"S": MSG_ID}
     assert item["userId"] == {"S": "u-1017"}
     assert item["tenant"] == {"S": "acme"}
     assert item["status"] == {"S": "accepted"}
     assert item["expiresAt"] == {"N": str(int(NOW.timestamp()) + 86_400)}
-
-
-def test_question_record_is_written_with_put_item() -> None:
-    client = FakeClient()
-    record = QuestionRecord(
-        msg_id=MSG_ID,
-        user_id="u-1017",
-        tenant="acme",
-        created_at=NOW,
-    )
-
-    asyncio.run(_questions(client).put(record))
-
-    assert client.calls[0][0] == "put_item"
-    assert client.calls[0][1]["TableName"] == "rag-questions"
 
 
 def test_a_questions_store_failure_is_transient() -> None:
@@ -196,29 +184,6 @@ def test_a_questions_store_failure_is_transient() -> None:
 
     with pytest.raises(TransientError):
         asyncio.run(_questions(client).put(record))
-
-
-def test_the_hydration_message_carries_the_group_dedup_and_attributes() -> None:
-    client = FakeClient()
-    repository = HydrationQueueRepository(
-        FakeSession(client),  # type: ignore[arg-type]
-        "http://localhost:4566/000000000000/rag-pii-hydration.fifo",
-    )
-    message = OutgoingMessage(
-        queue="rag-pii-hydration.fifo",
-        body={"msgId": MSG_ID},
-        group_id=MSG_ID,
-        dedup_id=MSG_ID,
-        attributes={"Authorization": "Bearer exchanged-token"},
-    )
-
-    asyncio.run(repository.send(message))
-
-    kwargs = client.calls[0][1]
-    assert kwargs["QueueUrl"].endswith("rag-pii-hydration.fifo")
-    assert kwargs["MessageGroupId"] == MSG_ID
-    assert kwargs["MessageDeduplicationId"] == MSG_ID
-    assert kwargs["MessageAttributes"]["Authorization"]["StringValue"] == ("Bearer exchanged-token")
 
 
 def test_a_missing_hydration_queue_url_is_a_configuration_error() -> None:

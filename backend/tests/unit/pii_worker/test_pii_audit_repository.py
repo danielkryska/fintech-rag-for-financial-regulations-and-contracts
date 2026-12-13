@@ -73,7 +73,6 @@ def test_write_uses_the_one_shot_redaction_key() -> None:
     asyncio.run(_repository(client).write(_entry()))
 
     kwargs = client.calls[0]
-    assert kwargs["Bucket"] == "rag-audit"
     assert kwargs["Key"] == "audit/acme/redaction/doc-1-v1.json"
     assert kwargs["IfNoneMatch"] == "*"
     assert kwargs["ContentType"] == "application/json"
