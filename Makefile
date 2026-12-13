@@ -24,7 +24,7 @@ TF_ENV ?= envs/$(ENV)
 TF_ROOTS := network/$(TF_ENV) infrastructure/$(TF_ENV)
 TF_LOCAL_ENV := AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_REGION=eu-central-1 AWS_DEFAULT_REGION=eu-central-1 AWS_EC2_METADATA_DISABLED=true TF_IN_AUTOMATION=1
 
-.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test ner-check tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png index-rebuild glossary-seed classifier-publish llm-secret
+.PHONY: help bootstrap up down ps logs compose-check check-poetry contracts fixtures lint test smoke ner-check tf-check tf-bootstrap tf-network tf-plan tf-apply identity-check lambda-build drawings-png index-rebuild glossary-seed classifier-publish llm-secret
 
 help: ## Show the available targets.
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-16s %s\n", $$1, $$2}'
@@ -71,6 +71,9 @@ lint: check-poetry ## Run backend and UI lint and type checks.
 test: check-poetry ## Run backend unit tests (integration and UI excluded unless present).
 	cd backend && "$(POETRY)" run pytest -m "not integration"
 	@if [ -f ui/package.json ]; then cd ui && npm test -- --run; else echo "ui/package.json not present yet; skipping UI tests"; fi
+
+smoke: check-poetry ## Run the fast smoke subset of the integration tests.
+	cd backend && "$(POETRY)" run pytest -m smoke -q -rs
 
 ner-check: ## Lint and test the local NER service in its own virtualenv.
 	@if [ ! -x local/ner-service/.venv/Scripts/python.exe ] && [ ! -x local/ner-service/.venv/bin/python ]; then \
