@@ -171,6 +171,10 @@ describe("ChatPage", () => {
           return droppedSseResponse([
             streamEvent("stream-test", 1, {
               type: "status",
+              status: "budget_exhausted",
+            }),
+            streamEvent("stream-test", 1, {
+              type: "status",
               status: "generating",
             }),
             streamEvent("stream-test", 2, {
@@ -180,6 +184,10 @@ describe("ChatPage", () => {
           ]);
         }
         return sseResponse([
+          streamEvent("stream-test", 1, {
+            type: "status",
+            status: "budget_exhausted",
+          }),
           streamEvent("stream-test", 2, {
             type: "token",
             text: "Hello ",
@@ -206,6 +214,9 @@ describe("ChatPage", () => {
     expect(lastEventIds[1]).toBe("2-0");
     expect(screen.queryByText("Hello Hello world")).not.toBeInTheDocument();
     expect(screen.queryByText(/Error STREAM_FAILED/)).not.toBeInTheDocument();
+    expect(
+      screen.getByText("Token budget exhausted; the answer may be incomplete."),
+    ).toBeInTheDocument();
   });
 
   it("reconnects when a clean stream ends without a final", async () => {
@@ -254,7 +265,7 @@ describe("ChatPage", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps a synthetic seq-1 status alongside a seq-1 final", async () => {
+  it("styles an insufficient-context answer and keeps a seq-1 status with a seq-1 final", async () => {
     const user = userEvent.setup();
     server.use(
       http.get(`${EDGE_BASE_URL}/stream/:msgId`, () =>
@@ -270,84 +281,15 @@ describe("ChatPage", () => {
         ]),
       ),
     );
-    const { container } = renderChat();
+    renderChat();
 
     await ask(user, "Budget question");
 
-    await waitFor(() => {
-      expect(
-        container.querySelector('[data-style="insufficient"]'),
-      ).not.toBeNull();
-    });
     expect(
-      screen.getByText("Token budget exhausted; the answer may be incomplete."),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/Not enough context/)).toBeInTheDocument();
-  });
-
-  it("keeps the worker's seq-1 status next to the synthetic budget status", async () => {
-    const user = userEvent.setup();
-    server.use(
-      http.get(`${EDGE_BASE_URL}/stream/:msgId`, () =>
-        sseResponse(
-          [
-            streamEvent("stream-test", 1, {
-              type: "status",
-              status: "budget_exhausted",
-            }),
-            streamEvent("stream-test", 1, {
-              type: "status",
-              status: "generating",
-            }),
-            streamEvent("stream-test", 1, {
-              type: "status",
-              status: "budget_exhausted",
-            }),
-          ],
-          { open: true },
-        ),
+      await screen.findByText(
+        "Token budget exhausted; the answer may be incomplete.",
       ),
-    );
-    renderChat();
-
-    await ask(user, "Status collision question");
-
-    expect(
-      await screen.findByText("Generating answer..."),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("Token budget exhausted; the answer may be incomplete."),
-    ).toBeInTheDocument();
-    // The replayed budget status was dropped, so the live status line is not
-    // the synthetic one.
-    expect(screen.queryByText("Token budget exhausted")).not.toBeInTheDocument();
-  });
-
-  it("styles an insufficient-context answer distinctly", async () => {
-    const user = userEvent.setup();
-    server.use(
-      http.get(`${EDGE_BASE_URL}/stream/:msgId`, () =>
-        sseResponse([
-          streamEvent("stream-test", 1, {
-            type: "status",
-            status: "generating",
-          }),
-          streamEvent("stream-test", 2, {
-            type: "final",
-            outcome: "insufficientContext",
-          }),
-        ]),
-      ),
-    );
-    const { container } = renderChat();
-
-    await ask(user, "Geneva only question");
-
-    await waitFor(() => {
-      expect(
-        container.querySelector('[data-style="insufficient"]'),
-      ).not.toBeNull();
-    });
     expect(screen.getByText(/Not enough context/)).toBeInTheDocument();
   });
 

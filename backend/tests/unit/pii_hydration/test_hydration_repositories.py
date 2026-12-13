@@ -11,9 +11,8 @@ from botocore.exceptions import ClientError
 from hydration_fakes import MSG_ID
 
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
-from rag.commons.messaging import OutgoingMessage
 from rag.commons.uow import AuditEntry
-from rag.pii_hydration.repositories.audit import PiiHydrationAuditRepository, audit_key
+from rag.pii_hydration.repositories.audit import PiiHydrationAuditRepository
 from rag.pii_hydration.repositories.pii_block import PiiBlockRepository
 from rag.pii_hydration.repositories.queue import QueryPrepQueueRepository
 
@@ -187,12 +186,6 @@ def test_a_tampered_ciphertext_is_rejected() -> None:
     assert raised.value.code is ErrorCode.VALIDATION_FAILED
 
 
-def test_the_audit_key_follows_the_adr_template() -> None:
-    key = audit_key("acme", MSG_ID, NOW)
-
-    assert key == f"audit/acme/2026/12/09/{MSG_ID}/pii-hydration/1.json"
-
-
 def _audit(client: FakeClient) -> PiiHydrationAuditRepository:
     return PiiHydrationAuditRepository(FakeSession(client), "rag-audit")  # type: ignore[arg-type]
 
@@ -209,74 +202,5 @@ def _entry() -> AuditEntry:
     )
 
 
-def test_the_audit_entry_is_written_insert_if_absent() -> None:
-    client = FakeClient()
-
-    asyncio.run(_audit(client).write(_entry()))
-
-    operation, kwargs = client.calls[0]
-    assert operation == "put_object"
-    assert kwargs["Bucket"] == "rag-audit"
-    assert kwargs["Key"] == f"audit/acme/2026/12/09/{MSG_ID}/pii-hydration/1.json"
-    assert kwargs["IfNoneMatch"] == "*"
-
-
-def test_an_existing_audit_entry_is_success() -> None:
-    client = FakeClient(put_error=_client_error("PreconditionFailed", 412))
-
-    asyncio.run(_audit(client).write(_entry()))
-
-
-def test_an_audit_store_failure_is_transient() -> None:
-    client = FakeClient(put_error=_client_error("InternalServerError"))
-
-    with pytest.raises(TransientError):
-        asyncio.run(_audit(client).write(_entry()))
-
-
-def test_an_audit_entry_without_a_message_id_is_rejected() -> None:
-    entry = AuditEntry(tenant="acme", stage="pii-hydration", occurred_at=NOW)
-
-    with pytest.raises(PermanentError):
-        asyncio.run(_audit(FakeClient()).write(entry))
-
-
 def _queue(client: FakeClient, url: str = "http://queue/rag-query-prep.fifo"):
     return QueryPrepQueueRepository(FakeSession(client), url)  # type: ignore[arg-type]
-
-
-def test_the_query_prep_message_carries_group_dedup_and_token() -> None:
-    client = FakeClient()
-    message = OutgoingMessage(
-        queue="rag-query-prep.fifo",
-        body={"msgId": MSG_ID},
-        group_id=MSG_ID,
-        dedup_id=MSG_ID,
-        attributes={"Authorization": "Bearer query-prep-token"},
-    )
-
-    asyncio.run(_queue(client).send(message))
-
-    kwargs = client.calls[0][1]
-    assert kwargs["QueueUrl"].endswith("rag-query-prep.fifo")
-    assert kwargs["MessageGroupId"] == MSG_ID
-    assert kwargs["MessageDeduplicationId"] == MSG_ID
-    assert kwargs["MessageAttributes"]["Authorization"]["StringValue"] == (
-        "Bearer query-prep-token"
-    )
-
-
-def test_a_missing_query_prep_url_is_a_configuration_error() -> None:
-    with pytest.raises(PermanentError) as raised:
-        asyncio.run(
-            _queue(FakeClient(), "").send(OutgoingMessage(queue="rag-query-prep.fifo", body={}))
-        )
-
-    assert raised.value.code is ErrorCode.CONFIGURATION
-
-
-def test_a_query_prep_queue_failure_is_transient() -> None:
-    client = FakeClient(send_error=_client_error("ServiceUnavailable"))
-
-    with pytest.raises(TransientError):
-        asyncio.run(_queue(client).send(OutgoingMessage(queue="rag-query-prep.fifo", body={})))

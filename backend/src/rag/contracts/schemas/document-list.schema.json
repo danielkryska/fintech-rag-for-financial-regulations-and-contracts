@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://rag.local/contracts/document-list.schema.json",
   "title": "DocumentList",
-  "description": "A page of document records visible to the caller after tenant and ACL filtering.",
   "type": "object",
   "additionalProperties": false,
   "required": [

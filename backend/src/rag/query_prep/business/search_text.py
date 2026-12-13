@@ -1,11 +1,3 @@
-"""Deterministic search texts for the two retrieval paths.
-
-The BM25 text is a keyword bag over the standalone question plus the glossary
-definitions of any acronym it contains; the embedding text expands each found
-acronym inline as ``ACR (definition)``. Both preserve the typed placeholders so
-retrieval matches corpus placeholders.
-"""
-
 from __future__ import annotations
 
 import re

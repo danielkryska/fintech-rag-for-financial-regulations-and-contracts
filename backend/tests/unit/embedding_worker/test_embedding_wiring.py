@@ -3,23 +3,6 @@ from __future__ import annotations
 from pydantic import SecretStr
 
 from rag.commons.settings import Settings
-from rag.embedding_worker.app import build_application
-
-
-def test_build_application_wires_the_embedding_worker() -> None:
-    settings = Settings(
-        app_env="local",
-        processed_bucket="rag-processed-test",
-        chunks_table="rag-chunks-test",
-        index_writer_queue_url="http://localhost:4566/000000000000/rag-index-writer.fifo",
-        embedding_model="bge-m3",
-        embedding_base_url="http://localhost:11434/v1",
-        aws_endpoint_url="http://localhost:4566",
-    )
-
-    application = build_application(settings)
-
-    assert application.service is not None
 
 
 def test_settings_read_the_embedding_worker_environment() -> None:

@@ -110,7 +110,7 @@ class BedrockRerankRepository(RerankRepository):
         try:
             async with self._session.client("bedrock-agent-runtime") as client:
                 response = await client.rerank(**request)
-        except Exception as exc:  # the SDK raises provider-specific errors
+        except Exception as exc:
             raise _reranker_unavailable(exc) from exc
         return _align_scores(response, len(passages))
 

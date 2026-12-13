@@ -1,10 +1,4 @@
-"""Child and parent assembly with the entitlement re-check.
-
-Each ranked passage resolves its child chunk (required) and its parent section
-header (optional). A child from another tenant is a fail-closed error; a child
-whose ACL groups do not intersect the caller's groups is dropped. Duplicate
-chunks and duplicate parents are removed, keeping the higher-ranked passage.
-"""
+"""Child and parent assembly; a cross-tenant child fails closed."""
 
 from __future__ import annotations
 

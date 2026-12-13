@@ -1,12 +1,4 @@
-"""Retry service: reset a quarantined processing record and re-enqueue its step.
-
-The orchestrator quarantines every failed step in ``rag-temp-meta`` and clears
-``currentStep``. Retry therefore derives the failed step from ``completedSteps``
-(the first step that did not complete), resets the record to that step with a
-conditional write, resets the ``rag-documents`` mirror, and enqueues the step's
-job with a retry-suffixed deduplication id. A retry that arrives while the step
-is already in progress is an idempotent no-op.
-"""
+"""Retry a quarantined step with a conditional reset and a retry-suffixed dedup id."""
 
 from __future__ import annotations
 

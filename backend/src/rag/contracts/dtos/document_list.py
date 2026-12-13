@@ -8,8 +8,6 @@ from rag.contracts.dtos.document_get import DocumentGet
 
 
 class DocumentList(BaseModel):
-    """A page of document records visible to the caller after tenant and ACL filtering."""
-
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     items: list[DocumentGet]

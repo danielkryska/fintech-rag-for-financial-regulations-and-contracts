@@ -1,5 +1,3 @@
-"""The only placeholder keys the generated answer may contain."""
-
 from __future__ import annotations
 
 import re

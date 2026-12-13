@@ -191,10 +191,6 @@ export const handlers = [
     },
   ),
 
-  // The presigned PUT target. Registration is emulated by checking the signed
-  // x-amz-meta-sha256 against the declared hash, then flipping the record from
-  // UPLOADING to REGISTERED, as the file-registration worker does. A missing or
-  // mismatched header fails closed, matching S3 plus the real consumer.
   http.put(`${window.location.origin}/mock-uploads/:docId`, ({ request, params }) => {
     const result = registerMockUpload(
       String(params.docId),

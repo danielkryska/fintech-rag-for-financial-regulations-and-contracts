@@ -1,11 +1,4 @@
-"""Business logic: redact one question and hand it to query preparation.
-
-Known corpus names resolve to their corpus placeholders; every other mention
-gets a message-scoped temporary key whose value travels only in the encrypted
-PII block. An ambiguous corpus match is treated as temporary rather than
-guessed. The service stages a counts-only audit entry and the redacted
-``QueryMessage``, then commits one unit of work.
-"""
+"""Redact one question; an ambiguous corpus match stays temporary rather than guessed."""
 
 from __future__ import annotations
 

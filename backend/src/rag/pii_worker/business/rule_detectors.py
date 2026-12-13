@@ -1,5 +1,3 @@
-"""Deterministic detectors for structured personal identifiers."""
-
 from __future__ import annotations
 
 import re

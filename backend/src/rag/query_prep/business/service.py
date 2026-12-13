@@ -1,12 +1,3 @@
-"""Business logic: turn a redacted query into a prepared or denied query.
-
-The service verifies the hop token and its identity match, applies the cheap
-entitlement and limit checks, runs deterministic guard rules, resolves a
-follow-up into a standalone question, expands glossary acronyms for the two
-retrieval texts, assigns the provisional tier, and stages one counts-only audit
-entry plus the outbound message in a unit of work.
-"""
-
 from __future__ import annotations
 
 import logging

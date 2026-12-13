@@ -6,8 +6,6 @@ from enum import StrEnum
 
 
 class StreamOutcome(StrEnum):
-    """Final outcome reported on a final stream event."""
-
     answered = "answered"
     retrievalOnly = "retrievalOnly"
     insufficientContext = "insufficientContext"

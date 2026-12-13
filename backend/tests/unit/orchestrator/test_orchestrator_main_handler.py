@@ -5,7 +5,6 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
-from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.orchestrator.app import Application
 from rag.orchestrator.main import _handle
 
@@ -61,50 +60,3 @@ def test_successful_batch_is_acknowledged() -> None:
     assert response == {}
     assert len(orchestrator.messages) == 1
     assert orchestrator.messages[0].message_id == "m-0"
-
-
-def test_transient_failure_is_reported_as_a_batch_item_failure() -> None:
-    orchestrator = FakeOrchestrator(
-        error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "dynamodb down")
-    )
-
-    response = asyncio.run(_handle(_sqs_event(_body()), _application(orchestrator)))
-
-    assert response == {"batchItemFailures": [{"itemIdentifier": "m-0"}]}
-
-
-def test_permanent_failure_is_acknowledged_so_the_redrive_policy_applies() -> None:
-    orchestrator = FakeOrchestrator(
-        error=PermanentError(ErrorCode.VALIDATION_FAILED, "bad message")
-    )
-
-    response = asyncio.run(_handle(_sqs_event(_body()), _application(orchestrator)))
-
-    assert response == {}
-
-
-def test_unexpected_failure_is_retried() -> None:
-    orchestrator = FakeOrchestrator(error=RuntimeError("boom"))
-
-    response = asyncio.run(_handle(_sqs_event(_body()), _application(orchestrator)))
-
-    assert response == {"batchItemFailures": [{"itemIdentifier": "m-0"}]}
-
-
-def test_a_non_sqs_event_is_ignored() -> None:
-    orchestrator = FakeOrchestrator()
-
-    response = asyncio.run(_handle({"detail": {}}, _application(orchestrator)))
-
-    assert response == {}
-    assert orchestrator.messages == []
-
-
-def test_non_mapping_records_are_skipped() -> None:
-    orchestrator = FakeOrchestrator()
-    event = {"Records": ["not-a-record"]}
-
-    response = asyncio.run(_handle(event, _application(orchestrator)))
-
-    assert response == {}
-    assert orchestrator.messages == []

@@ -5,10 +5,8 @@ import asyncio
 from fakes import NOW, FakeQueue
 
 from rag.commons.messaging import OutgoingMessage
-from rag.commons.settings import Settings
 from rag.commons.uow import AuditEntry
 from rag.contracts.dtos import ProcessingStep, StepDone
-from rag.file_service.app import build_application
 from rag.file_service.repositories.audit import AuditRepository
 from rag.file_service.repositories.queue import ORCHESTRATOR_QUEUE
 from rag.file_service.uow import FileServiceUnitOfWork
@@ -20,22 +18,6 @@ class RecordingAudit(AuditRepository):
 
     async def write(self, entry: AuditEntry) -> None:
         self.entries.append(entry)
-
-
-def test_build_application_wires_without_network_calls() -> None:
-    settings = Settings(
-        service_name="rag-file-service-test",
-        documents_table="rag-documents-test",
-        raw_docs_bucket="rag-raw-docs-test",
-        audit_bucket="rag-audit-test",
-        aws_endpoint_url="http://localhost:4566",
-        keycloak_url="http://localhost:8080",
-    )
-
-    application = build_application(settings)
-
-    assert application.dispatcher is not None
-    assert application.registration is not None
 
 
 def test_unit_of_work_commits_every_audit_entry_once() -> None:

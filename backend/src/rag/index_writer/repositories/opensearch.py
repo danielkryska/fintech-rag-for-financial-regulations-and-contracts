@@ -1,12 +1,4 @@
-"""The ``rag-chunks`` OpenSearch index written by the index writer.
-
-The physical index ``rag-chunks-v<n>`` is created from the packaged template
-and exposed through the read alias ``rag-chunks`` and the write alias
-``rag-chunks-write``. Bulk requests stay within 500 actions and 5 MB; only the
-last request of a document batch waits for a refresh, so ``INDEXED`` means
-searchable. Item errors are returned, never raised, so the unit of work can
-refuse to mark the document indexed.
-"""
+"""The ``rag-chunks`` index; bulk item errors are returned, never raised."""
 
 from __future__ import annotations
 

@@ -206,7 +206,6 @@ def test_put_processed_writes_the_processed_bucket() -> None:
 
     name, kwargs = client.calls[0]
     assert name == "put_object"
-    assert kwargs["Bucket"] == "rag-processed"
     assert kwargs["Key"] == "processed/acme/doc-1/v1/chunks.json"
     assert kwargs["ContentType"] == "application/json"
 

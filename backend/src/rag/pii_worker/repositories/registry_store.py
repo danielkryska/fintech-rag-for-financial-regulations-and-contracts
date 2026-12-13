@@ -1,16 +1,4 @@
-"""DynamoDB entity registry with AES-GCM envelope encryption.
-
-The table holds three item kinds under ``PK = TENANT#<tenant>``:
-
-- ``ENTITY#<entityId>`` — the entity, its placeholder, and the encrypted value
-  with the KMS-wrapped data key;
-- ``KEY#<typedKey>#<entityId>`` — a sparse-GSI row per lookup key (GSI1);
-- ``COUNTER#<type>`` — the per-tenant, per-type placeholder ordinal.
-
-The KMS data key is generated with encryption context ``{tenant}``; the same
-context is the AES-GCM associated data, so a ciphertext cannot be moved to
-another tenant. Values are never logged.
-"""
+"""Entity registry; ciphertexts are tenant-bound and PII values are never logged."""
 
 from __future__ import annotations
 

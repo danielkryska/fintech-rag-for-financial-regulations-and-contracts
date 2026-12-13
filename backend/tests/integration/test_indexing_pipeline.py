@@ -319,6 +319,7 @@ def _embedding_run(
     raise AssertionError(f"no embedding run log for {doc_id} within {timeout:.0f}s")
 
 
+@pytest.mark.smoke
 def test_golden_pdf_reaches_indexed_and_is_searchable_by_bm25_and_knn(stack: Stack) -> None:
     marker = uuid4().hex[:12]
     doc_id: str | None = None

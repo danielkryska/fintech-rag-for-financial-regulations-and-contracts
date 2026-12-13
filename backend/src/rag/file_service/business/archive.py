@@ -1,9 +1,4 @@
-"""Archive service: set the archive flag and write the audit entry (ADR-0006).
-
-Nothing is deleted. The record and the raw object stay in place; the metadata
-record gains ``archived = true`` and an ``archivedAt`` timestamp, and the move is
-audited with the caller's reason code.
-"""
+"""Archive service; nothing is deleted, only the archive flag and audit are written."""
 
 from __future__ import annotations
 

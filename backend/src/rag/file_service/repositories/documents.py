@@ -1,9 +1,4 @@
-"""DynamoDB repository for document metadata (the source of truth).
-
-The table stores ``PK = docId`` and ``SK = v<version>`` with a ``GSI1`` of
-``tenant``/``updatedAt``. There is deliberately no ``DeleteItem``: archival sets
-a flag (ADR-0006). All writes are idempotent or conditional.
-"""
+"""Document metadata in DynamoDB, ``PK = docId``, ``SK = v<version>``; no delete item."""
 
 from __future__ import annotations
 

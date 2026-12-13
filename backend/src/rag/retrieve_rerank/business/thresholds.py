@@ -1,10 +1,3 @@
-"""Rerank score handling: replace fused scores, sort, and the threshold gate.
-
-The reranker scores the top-20 fused candidates. A successful score replaces
-the fused score so the passage order and the audit's top-1/margin describe the
-reranked list; a timeout keeps the fused order and is recorded as a fallback.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

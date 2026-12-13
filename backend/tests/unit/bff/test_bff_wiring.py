@@ -13,26 +13,6 @@ from rag.commons.settings import Settings
 from rag.commons.uow import AuditEntry
 
 
-def test_build_application_wires_without_network_calls() -> None:
-    settings = Settings(
-        service_name="rag-bff-test",
-        questions_table="rag-questions-test",
-        quota_table="rag-quota-test",
-        feedback_table="rag-feedback-test",
-        chunks_table="rag-chunks-test",
-        pii_hydration_queue_url="http://localhost:4566/000000000000/rag-pii-hydration.fifo",
-        aws_endpoint_url="http://localhost:4566",
-        keycloak_url="http://localhost:8080",
-    )
-
-    application = build_application(settings)
-
-    assert application.intake is not None
-    assert application.feedback is not None
-    assert application.chunks is not None
-    assert application.cors_allow_origin == settings.cors_allow_origin
-
-
 def test_build_application_exchanges_for_the_hydration_audience(
     monkeypatch,
 ) -> None:

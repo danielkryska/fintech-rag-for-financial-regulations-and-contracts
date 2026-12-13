@@ -11,7 +11,6 @@ def attempt_models(
     standard_model: str | None,
     low_model: str,
 ) -> tuple[tuple[str | None, bool], ...]:
-    """The first attempt and the single retry; a low tier escalates to standard."""
     if tier == "low":
         return ((low_model, False), (standard_model, True))
     return ((standard_model, False), (standard_model, False))

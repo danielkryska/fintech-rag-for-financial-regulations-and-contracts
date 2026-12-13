@@ -1,9 +1,4 @@
-"""Read and verify the published classifier bundle from ``rag-classifier-models``.
-
-One ``active.json`` names the models and the SHA-256 of every file. The reader
-downloads only the requested model and refuses a file whose size or hash does
-not match, so a half-published release cannot be loaded.
-"""
+"""Verify the classifier bundle; a half-published release cannot load."""
 
 from __future__ import annotations
 

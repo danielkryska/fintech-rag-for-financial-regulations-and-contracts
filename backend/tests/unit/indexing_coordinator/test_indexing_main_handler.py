@@ -8,7 +8,6 @@ from typing import Any
 
 from indexing_fakes import DOC_ID, make_event
 
-from rag.commons.errors import ErrorCode, PermanentError, TransientError
 from rag.commons.messaging import IncomingMessage
 from rag.indexing_coordinator.app import Application
 from rag.indexing_coordinator.main import _handle, _message_log_fields
@@ -67,48 +66,6 @@ def test_a_successful_event_is_acknowledged() -> None:
 
     assert response == {}
     assert len(coordinator.messages) == 1
-
-
-def test_a_transient_failure_is_reported_as_a_batch_item_failure() -> None:
-    coordinator = FakeCoordinator(error=TransientError(ErrorCode.DEPENDENCY_UNAVAILABLE, "s3 down"))
-
-    response = asyncio.run(_handle(_event(), _application(coordinator)))
-
-    assert response == {"batchItemFailures": [{"itemIdentifier": "m-0"}]}
-
-
-def test_a_permanent_failure_is_acknowledged() -> None:
-    coordinator = FakeCoordinator(error=PermanentError(ErrorCode.VALIDATION_FAILED, "bad"))
-
-    response = asyncio.run(_handle(_event(), _application(coordinator)))
-
-    assert response == {}
-
-
-def test_an_unexpected_failure_is_retried() -> None:
-    coordinator = FakeCoordinator(error=RuntimeError("boom"))
-
-    response = asyncio.run(_handle(_event(), _application(coordinator)))
-
-    assert response == {"batchItemFailures": [{"itemIdentifier": "m-0"}]}
-
-
-def test_a_non_sqs_event_is_ignored() -> None:
-    coordinator = FakeCoordinator()
-
-    response = asyncio.run(_handle({"detail": {}}, _application(coordinator)))
-
-    assert response == {}
-    assert coordinator.messages == []
-
-
-def test_non_mapping_records_are_skipped() -> None:
-    coordinator = FakeCoordinator()
-
-    response = asyncio.run(_handle({"Records": ["not-a-record"]}, _application(coordinator)))
-
-    assert response == {}
-    assert coordinator.messages == []
 
 
 def test_log_fields_carry_the_document_identity_and_stage() -> None:

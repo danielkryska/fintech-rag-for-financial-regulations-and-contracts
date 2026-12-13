@@ -1,10 +1,4 @@
-"""The index writer service: one IndexWriteJob per message.
-
-The writer validates the job against the manifest and the chunk document,
-reads each child's cached vector, stages the chunk items and index actions, and
-lets the unit of work commit them. The last batch also refreshes, cleans old
-versions, and sets INDEXED only when every write was clean.
-"""
+"""Index writer; sets INDEXED only when every write was clean."""
 
 from __future__ import annotations
 

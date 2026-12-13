@@ -1,9 +1,4 @@
-"""Read the processed-store manifest for one indexed document version.
-
-A metadata edit that changes the ACL or class has to re-index an already
-INDEXED document, and the coordinator validates the event against the manifest
-chunk count. The manifest is the authoritative source for that count.
-"""
+"""Read the processed manifest; its chunk count is authoritative."""
 
 from __future__ import annotations
 

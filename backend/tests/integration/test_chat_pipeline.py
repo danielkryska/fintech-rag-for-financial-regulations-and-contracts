@@ -231,6 +231,7 @@ def _cancel(edge_base: str, token: str, msg_id: str) -> None:
     assert response.status_code == 202, response.text
 
 
+@pytest.mark.smoke
 def test_alice_asks_with_a_selected_geneva_file_and_gets_a_cited_answer(
     stack: Stack,
     edge_base: str,
@@ -251,6 +252,7 @@ def test_alice_asks_with_a_selected_geneva_file_and_gets_a_cited_answer(
     assert _final(events)["outcome"] == "answered"
 
 
+@pytest.mark.smoke
 def test_bob_cannot_use_a_geneva_only_file_and_gets_insufficient_context(
     stack: Stack,
     edge_base: str,
@@ -270,6 +272,7 @@ def test_bob_cannot_use_a_geneva_only_file_and_gets_insufficient_context(
     assert _answer_audit(stack, accepted["msgId"])["reasonCode"] == "NO_PASSAGES"
 
 
+@pytest.mark.smoke
 def test_stop_cancels_the_stream(stack: Stack, edge_base: str) -> None:
     doc_id = _upload_indexed(stack)
     try:
@@ -323,6 +326,7 @@ def test_the_golden_question_expands_the_glossary_reranks_and_cites(
     assert retrieval["counts"]["passages"] >= 1
 
 
+@pytest.mark.smoke
 def test_an_injected_reranker_timeout_answers_from_fused_order(
     stack: Stack,
     edge_base: str,

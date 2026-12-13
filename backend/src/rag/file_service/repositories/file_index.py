@@ -1,15 +1,4 @@
-"""OpenSearch repository for the ``rag-files`` file-name index.
-
-The index is a candidate generator, never a source of truth: DynamoDB records
-are re-read and re-filtered by the service. Documents are identified by
-``docId`` so create, rename, status changes, and archival are idempotent
-overwrites; archival sets ``archived = true`` and never deletes the index entry.
-
-The index is created lazily and idempotently. ``OPENSEARCH_URL``/``FILE_INDEX_NAME``
-come from settings. Locally the security plugin is disabled; a deployed domain
-that enables IAM or fine-grained auth needs request signing, which is a step-9
-infrastructure decision.
-"""
+"""``rag-files`` index; a candidate generator, never a source of truth."""
 
 from __future__ import annotations
 

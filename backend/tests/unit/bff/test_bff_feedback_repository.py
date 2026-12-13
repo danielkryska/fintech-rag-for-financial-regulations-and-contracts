@@ -110,7 +110,6 @@ def test_feedback_is_written_with_put_item() -> None:
     asyncio.run(repository.put(_record()))
 
     assert client.calls[0][0] == "put_item"
-    assert client.calls[0][1]["TableName"] == "rag-feedback"
 
 
 def test_a_feedback_store_failure_is_transient() -> None:

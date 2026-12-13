@@ -1,12 +1,3 @@
-"""Prompt token budget: system, question/context, and the passage remainder.
-
-The allocation follows the chunk: ``PROMPT_BUDGET_TOKENS`` (6,000 by default)
-with 600 reserved for the system instructions and 600 for the question, leaving
-the rest for passages. A question that overruns its allocation reduces the
-passage budget; it is never truncated. Passages are added in rank order and the
-lower-ranked remainder is dropped once the budget is exhausted.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence

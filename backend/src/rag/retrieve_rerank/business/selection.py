@@ -1,5 +1,3 @@
-"""Top-20 candidates, the best chunk per parent section, then RETRIEVE_TOP_N."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

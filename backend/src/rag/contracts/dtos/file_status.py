@@ -6,8 +6,6 @@ from enum import StrEnum
 
 
 class FileStatus(StrEnum):
-    """Lifecycle status of a document version in the processing pipeline."""
-
     UPLOADING = "UPLOADING"
     REGISTERED = "REGISTERED"
     EXTRACTING = "EXTRACTING"

@@ -1,15 +1,4 @@
-"""Representation: the Lambda entry point for the file service.
-
-One warm process serves both event sources: API Gateway proxy requests for the
-files routes and the ``rag-file-reg`` SQS batch. Handler contract for the
-infrastructure step:
-
-    rag.file_service.main.lambda_handler
-
-Logs carry document metadata (ids, names, sizes, tenant, stage) and codes only;
-the token, request body, and document content are never logged. The metadata is
-bound at this handler boundary and rendered by the shared JSON formatter.
-"""
+"""Lambda entry point for the file service; never log the token, body, or content."""
 
 from __future__ import annotations
 
@@ -121,7 +110,7 @@ async def _handle_sqs(
                 )
                 if exc.is_transient:
                     failures.append({"itemIdentifier": message.message_id})
-            except Exception:  # an unexpected failure is retried, then redriven to the DLQ
+            except Exception:
                 logger.error(
                     "registration message_id=%s outcome=retry code=INTERNAL latency_ms=%.2f",
                     message.message_id,

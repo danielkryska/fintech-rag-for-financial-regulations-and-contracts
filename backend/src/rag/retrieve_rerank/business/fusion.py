@@ -1,10 +1,3 @@
-"""Reciprocal-rank fusion plus the entity boost.
-
-Each retriever contributes ``1 / (k + rank)`` for a chunk (k = 60); a chunk
-present in both lists keeps the sum. Every entity id shared with the query adds
-``ENTITY_BOOST``. Ties break on the chunk id so the result is deterministic.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

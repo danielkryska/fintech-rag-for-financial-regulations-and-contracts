@@ -1,11 +1,4 @@
-"""Query-time entitlement resolution, fail-closed and cached for at most 60 s.
-
-The signed ``groups``/``roles`` claims forwarded by the authorizer are never used
-for an access decision. The resolver reads the caller's directory record on a
-cache miss, derives the tenant from the directory group paths, and returns
-:class:`~rag.commons.auth.Entitlements`. Any failure or an empty group set is a
-closed door (ADR-0011, FR-04).
-"""
+"""Query-time entitlement resolution, fail-closed and cached for at most 60 s."""
 
 from __future__ import annotations
 

@@ -116,6 +116,9 @@ exception; no other component reaches the public internet.
 **UI constraint:** the UI is ultra-simple — no client-side cache and no `localStorage`,
 `sessionStorage`, IndexedDB, Cache API, or service worker. Auth state may use the OIDC library's
 in-memory store or an HttpOnly auth cookie; nothing else persists. React state is in memory only.
+The OIDC library's `InMemoryWebStorage` holds tokens and PKCE state; the popup callback and the
+silent-renew iframe notify the opener or parent, which never navigates, so both flows work from
+memory and no browser store is touched.
 
 ## Scope cuts and simplifications
 

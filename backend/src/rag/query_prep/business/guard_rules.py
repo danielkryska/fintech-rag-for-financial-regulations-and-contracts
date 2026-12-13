@@ -1,10 +1,3 @@
-"""Deterministic input guard rules.
-
-Instruction fragments that can be removed are stripped and the question
-continues; system-prompt extraction, role-play, and encoded-instruction runs
-block the question. C6 replaces the classifier layer, not these rules.
-"""
-
 from __future__ import annotations
 
 import re

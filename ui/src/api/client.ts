@@ -26,16 +26,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 async function readErrorMessage(response: Response): Promise<string> {
   const text = await response.text().catch(() => "");
   if (text) {
+    let parsed: unknown;
     try {
-      const parsed: unknown = JSON.parse(text);
-      if (isRecord(parsed)) {
-        const message = parsed.message ?? parsed.error;
-        if (typeof message === "string" && message.length > 0) {
-          return message;
-        }
-      }
+      parsed = JSON.parse(text);
     } catch {
-      // The body was not JSON; fall through to the plain text.
+      parsed = null;
+    }
+    if (isRecord(parsed)) {
+      const message = parsed.message ?? parsed.error;
+      if (typeof message === "string" && message.length > 0) {
+        return message;
+      }
     }
     return text.slice(0, 200);
   }

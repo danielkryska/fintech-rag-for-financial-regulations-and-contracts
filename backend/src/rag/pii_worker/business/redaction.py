@@ -1,5 +1,3 @@
-"""PII redaction: rewrite chunk text with deterministic typed placeholders."""
-
 from __future__ import annotations
 
 import json

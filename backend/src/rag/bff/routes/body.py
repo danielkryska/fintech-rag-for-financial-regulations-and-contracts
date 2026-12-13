@@ -1,5 +1,3 @@
-"""Body decoding shared by the BFF routes."""
-
 from __future__ import annotations
 
 import base64

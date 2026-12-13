@@ -1,5 +1,3 @@
-"""Typed lookup keys and candidate narrowing for the entity registry."""
-
 from __future__ import annotations
 
 import hashlib

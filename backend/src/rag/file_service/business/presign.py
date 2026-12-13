@@ -1,10 +1,4 @@
-"""Object-key and presign policy helpers (drawn as ``Presign policy``).
-
-The raw object key is ``raw/<tenant>/<docId>/<version>/<filename>``. It is built
-server-side from the directory tenant and the generated id, never from a
-request-supplied path. The registration consumer parses the same key layout to
-find the record it must verify.
-"""
+"""Raw object key ``raw/<tenant>/<docId>/<version>/<filename>``, built server-side."""
 
 from __future__ import annotations
 

@@ -1,9 +1,3 @@
-"""Acronym detection and expansion against the static glossary.
-
-Finding candidates and expanding them are pure functions; the repository only
-supplies the entries for the candidate acronyms.
-"""
-
 from __future__ import annotations
 
 import re

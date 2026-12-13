@@ -1,9 +1,4 @@
-"""Representation: the Lambda entry point for the API Gateway REQUEST authorizer.
-
-One warm process builds one ``AuthorizerService`` (and its 60 s bounded result
-cache) lazily from the environment. Any failure is a generic Deny policy; the
-token and decoder errors are never logged or echoed to the caller.
-"""
+"""Lambda entry point for the API Gateway REQUEST authorizer; never log the token."""
 
 from __future__ import annotations
 

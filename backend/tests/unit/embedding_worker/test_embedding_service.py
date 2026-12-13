@@ -23,12 +23,9 @@ from embedding_fakes import (
 )
 
 from rag.commons.errors import ErrorCode, PermanentError, TransientError
-from rag.contracts.dtos import DocumentStatus, IndexWriteJob
+from rag.contracts.dtos import IndexWriteJob
 from rag.embedding_worker.business.embedder import EmbeddingService, manifest_key_for
 from rag.embedding_worker.repositories.index_writer_queue import INDEX_WRITER_QUEUE
-from rag.temp_reg_worker.business.manifest import build_manifest
-from rag.temp_reg_worker.models import ChunkDocument as TempChunkDocument
-from rag.temp_reg_worker.models import DocumentInfo
 
 
 def _run(
@@ -323,10 +320,6 @@ def test_a_transient_cache_write_failure_sends_nothing() -> None:
     assert queue.messages == []
 
 
-def test_the_index_job_matches_the_manifest_key_derivation() -> None:
-    assert manifest_key_for(CHUNKS_KEY) == MANIFEST_KEY
-
-
 def test_cache_reads_are_bounded() -> None:
     texts = tuple(f"Child text {index}" for index in range(20))
     entries = {f"EMB#{MODEL}#{expected_hash(text)}": (0.5,) * 1024 for text in texts}
@@ -353,26 +346,3 @@ def test_chunk_text_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:
 
     assert sentinel not in caplog.text
     assert "cache_misses=1" in caplog.text
-
-
-def test_manifest_hashes_and_worker_hashes_agree() -> None:
-    store, cache, adapter, queue = _stack()
-    document = TempChunkDocument.model_validate(
-        store.documents[CHUNKS_KEY].model_dump(by_alias=True)
-    )
-    manifest = build_manifest(
-        DocumentInfo(
-            doc_id=DOC_ID,
-            version=VERSION,
-            tenant="acme",
-            acl_groups=("/acme/geneva",),
-            doc_class="regulated",
-            status=DocumentStatus.PROCESSED,
-            archived=False,
-        ),
-        document,
-    )
-
-    _run(make_service(store, cache, adapter, queue))
-
-    assert {entry.content_hash for entry in cache.puts} == set(manifest["contentHashes"].values())

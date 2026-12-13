@@ -1,12 +1,4 @@
-"""The model adapter: one interface, one implementation per profile.
-
-AWS uses Bedrock ``InvokeModel`` with ``amazon.titan-embed-text-v2:0``; the local
-profile uses ``bge-m3`` on the OpenAI/Ollama-compatible embeddings endpoint
-(ADR-0023). Both return 1024-dimensional unit vectors, and vectors from different
-models are never mixed (ADR-0009), so the adapter identity is checked against the
-job before any call. The service bounds a call to 16 texts; the Bedrock adapter
-issues one ``InvokeModel`` per text because that API is single-input.
-"""
+"""One model adapter per profile; vectors from different models are never mixed."""
 
 from __future__ import annotations
 

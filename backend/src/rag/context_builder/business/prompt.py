@@ -1,10 +1,4 @@
-"""Rendered system instructions owned by the context builder.
-
-The answer worker prepends these instructions to the question and the numbered
-passages. The text states the instruction hierarchy, the data-not-instructions
-rule, and the placeholder rule; it is text only and never contains PII values.
-The 600-token system allocation is reserved by the prompt budget.
-"""
+"""System instructions; they never contain PII values."""
 
 from __future__ import annotations
 

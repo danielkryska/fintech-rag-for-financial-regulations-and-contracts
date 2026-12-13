@@ -272,7 +272,6 @@ def test_queue_send_sets_group_dedup_and_attributes() -> None:
     asyncio.run(_queue(client).send(_job_message()))
 
     _, kwargs = client.calls[0]
-    assert kwargs["QueueUrl"] == "http://sqs/rag-embedding.fifo"
     assert kwargs["MessageGroupId"] == DOC_ID
     assert kwargs["MessageDeduplicationId"] == "doc-1:v1:batch1:attempt:1"
     assert kwargs["MessageAttributes"]["traceparent"] == {

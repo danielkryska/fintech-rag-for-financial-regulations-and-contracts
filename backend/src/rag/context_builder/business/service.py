@@ -1,13 +1,4 @@
-"""Business logic: build the numbered answer prompt and resolve PII values.
-
-The service verifies the hop token, maps denied/insufficient outcomes straight
-through, fetches the child chunks and parent sections, re-checks entitlement on
-every chunk, enforces the prompt token budget, numbers the passages, collects
-the only allowed placeholder keys, and resolves them for the entitled caller.
-The resolved map never enters the prompt; the answer worker applies the
-``<passages>`` envelope and the data-not-instructions rule from the structured
-prompt and the system budget.
-"""
+"""Build the numbered prompt; the resolved PII map never enters the prompt."""
 
 from __future__ import annotations
 

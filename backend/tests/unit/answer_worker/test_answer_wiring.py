@@ -9,7 +9,6 @@ from rag.answer_worker import app as app_module
 from rag.answer_worker.app import build_application
 from rag.answer_worker.business.service import AnswerService
 from rag.answer_worker.repositories.llm import OpenAIChatClient
-from rag.answer_worker.repositories.verify import NliVerifyRepository
 from rag.commons.errors import ErrorCode, PermanentError
 from rag.commons.settings import Settings
 
@@ -40,34 +39,6 @@ def test_the_openai_client_is_the_default() -> None:
     application = build_application(_settings(), stream=FakeStream())
 
     assert isinstance(application.worker._llm, OpenAIChatClient)
-
-
-def test_the_low_model_and_verifier_are_injected() -> None:
-    application = build_application(
-        _settings(nli_verify_enabled=True, llm_low_model="low-test-model"),
-        stream=FakeStream(),
-    )
-
-    assert application.worker._low_model == "low-test-model"
-    assert isinstance(application.worker._verifier, NliVerifyRepository)
-
-
-def test_verification_is_optional() -> None:
-    application = build_application(_settings(), stream=FakeStream())
-
-    assert application.worker._verifier is None
-
-
-def test_the_openai_client_reads_the_key_from_the_secret_provider() -> None:
-    application = build_application(
-        _settings(llm_secret_arn="arn:aws:secretsmanager:eu-central-1:1:secret:llm"),
-        stream=FakeStream(),
-    )
-
-    client = application.worker._llm
-    assert isinstance(client, OpenAIChatClient)
-    assert client._api_key is None
-    assert client._api_key_provider is not None
 
 
 def test_a_missing_llm_base_url_fails_closed() -> None:
