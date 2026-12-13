@@ -237,6 +237,8 @@ Population
 3.  The index writer sends _bulk batches of at most 500 actions or 5 MB, with _id = chunkId and action index, so a redelivery overwrites the same documents. Use refresh=false, except refresh=wait_for on a document's last batch, so status INDEXED means searchable.
 4.  A new document version: index the new chunks, then _delete_by_query on docId with docVersion below the new one. The index is derived data; the WORM record in S3 stays (ADR-0006).
 5.  Full rebuild after a model change: create rag-chunks-v<n+1> with refresh_interval: -1 and 0 replicas, bulk-load it from the chunk store and embedding cache, restore refresh and replicas, then swap both aliases in one _aliases call. Keep the old index for 7 days.
+ADR-0024 makes the embedding worker the single writer of the cache and the index writer a read-only consumer. Items are keyed `EMB#<embeddingModel>#<contentHash>`, the vector is stored as little-endian float32 binary, a hit costs no model call, and a write is idempotent by key so a redelivery can overwrite the same item.
+The `rag-files` index is a candidate generator, never a source of truth: the file service re-reads and re-filters the DynamoDB records it names. Documents are keyed by `docId`, so create, rename, status change, and archival are idempotent overwrites; archival sets `archived = true` and never deletes the entry, and the index is created lazily and idempotently.
 Search (retrieve worker, both queries in parallel with identical filters)
 // FILTER: built by utils/filters.py; an empty aclGroups list raises before any call (fail closed)
 [ { "term": { "tenant": "acme" } },
@@ -259,6 +261,7 @@ Then, in utils/:
 2.  Rerank the top 20 passages, with RERANK_TIMEOUT_MS. On timeout, keep the fused order (ADR-0014).
 3.  Keep the best chunk per parent, then cut at RETRIEVE_TOP_N (default 5).
 4.  Thresholds: the top reranker score must be at least MIN_TOP_SCORE and its lead over the 5th must be at least MIN_MARGIN. If not, rewrite the query once with the LLM and search again; if still below, return InsufficientContext. Starting values are 0.30 and 0.05; C7 calibrates them on the golden set (EVAL-03).
+The reranker replaces the fused score, so the order, top-1/margin, and audit describe the reranked list; a timeout or outage keeps the fused order and is recorded as a fallback. A dense-only debug mode skips BM25 and reranking to isolate the vector path; it is a diagnostic switch, not a product path. An empty ACL group or class set fails closed before any retrieval call, and returned hits are filtered to the caller's classes because the contract's single `docClass` filter cannot express a multi-class caller.
 6.2 DynamoDB tables (on-demand billing)
 Table
 Keys
@@ -304,6 +307,9 @@ rag-golden-set
 PK setName, SK caseId
 question, expected answer, evidence (doc, page, text), expected tier, roles
 Seeded from fixtures
+
+The PII registry stores three item kinds under `PK = TENANT#<tenant>`: `ENTITY#<entityId>` (placeholder, ciphertext, KMS-wrapped data key), `KEY#<typedKey>#<entityId>` (sparse GSI1 lookup rows), and `COUNTER#<type>` (the per-tenant, per-type placeholder ordinal). The KMS data key is generated with encryption context `{tenant}` and the same serialised context is the AES-GCM associated data, so a ciphertext cannot be moved to another tenant (ADR-0007). The entity id is a SHA-256 of the sorted typed keys, so concurrent creates converge on one conditional put, and key and placeholder rows are rewritten on every resolve so a half commit repairs itself. GSI1 is eventually consistent, but `find_or_create` re-reads the entity by its deterministic id, so an invisible key row cannot duplicate an entity. The plaintext values are never logged; the baseline is in [SECURITY.md](SECURITY.md) (ADR-0007, ADR-0025).
+
 6.3 S3 buckets
 Bucket
 Keys
@@ -437,6 +443,29 @@ runId
 
 The table lists base names. In the AWS drawings the names carry the environment suffix (for example `rag-pdf-prod.fifo`), and the two standard queues are `rag-file-reg-prod` and `rag-indexing-prod`.
 
+### Cross-cutting design notes
+
+**Worker handler contract.** Every queue-triggered worker shares one Lambda handler contract. One message is one unit of work, and the handler returns `batchItemFailures` only for records that must be retried:
+
+- success → no failure entry; SQS deletes the message.
+- transient `AppError` → report the record as a batch item failure; SQS redelivers it.
+- permanent `AppError` → acknowledge it (no failure entry); redelivery cannot repair a validation or authorization result, and the queue's redrive policy owns the dead-letter path.
+- unexpected exception → report the record as a batch item failure; retry, then dead-letter.
+- non-SQS event → return `{}` and log `outcome=ignored`.
+- a non-mapping record → skip it; it carries no message id to fail.
+
+Logs carry metadata and codes only: document or message ids, tenant, stage, counts, and reason codes; never chunk text, prompts, answers, tokens, or PII values.
+
+**Query preparation and prompt assembly.** Preparation is deterministic and ordered: cheap intake limits, then guard rules, then complexity, then follow-up resolution, then glossary expansion, then the provisional risk tier. A refusal is a normal `denied` prepared message that is acknowledged, not retried. Guard rules strip removable instruction fragments and block system-prompt, role-play, and encoded-instruction attempts; the ONNX guard classifier is deferred (ADR-0013). A follow-up is made standalone by prefixing the most recent user turn, with no model call. Acronyms expand differently per retrieval text: BM25 gets the keyword bag plus definitions, the embedding text gets `ACR (definition)` inline, and both keep typed placeholders. The tier is rules-first and fail-safe: an entity, a guard flag, a follow-up, multiple sub-questions, or risk intent forces `standard`, and a missing or failing classifier also forces `standard`, never `low`; a low tier survives only the stage-2 evidence check (ADR-0022). Prompt assembly reserves 600 tokens for the system instructions and 600 for the question inside a 6,000-token total budget; a longer question reduces the passage allocation and is never truncated. Passages are added in rank order and the lower-ranked remainder is dropped. Each passage is re-checked for tenant and ACL entitlement, a cross-tenant child fails closed, duplicates keep the higher-ranked entry, and the resolved PII map never enters the prompt.
+
+**Stream contract.** `seq` starts at 1 and the client dedupes by event identity. On reconnect the edge replays from `Last-Event-ID` (a Valkey entry id, default `0-0`), and the client keys dedup on `(type, seq)` — status events also on their status code — so a replayed boundary event or the synthetic seq-1 budget notice is not applied twice. The synthetic budget-exhausted status reuses `seq = 1` before any worker event; the worker's own seq-1 status stays distinct by code. The edge is stateless: it relays Valkey entries, sends a keepalive while a blocking read is idle, and never writes usage (ADR-0015, ADR-0012).
+
+**Authorizer cache.** The REQUEST authorizer authenticates only and forwards signed `groups`/`roles`; entitlements are resolved at query time (ADR-0011). It caches allow decisions in a bounded in-process map for at most 60 s, keyed by a SHA-256 digest of the method ARN and token; the clear token is never retained. The cache is a decorator over the verify step, so only allows are stored and a denial is never cached. Each entry's lifetime is capped by the token's own expiry, so a cached allow cannot outlive the token. The 60 s bound limits staleness after a revocation; the cache is per warm process, not a shared service, and `lru_cache` is not used because it has no TTL or per-entry expiry cap.
+
+**Model artifacts and adapters.** One `ModelAdapter` interface has one implementation per profile: Bedrock Titan `InvokeModel` in AWS and bge-m3 on the OpenAI/Ollama endpoint locally (ADR-0023). Both return unit-normalised 1024-dimensional vectors, and the adapter identity is checked against the job before any call, so vectors from different models are never mixed (ADR-0009). Classifier artifacts live in `rag-classifier-models`; one `active.json` names each model and the SHA-256 and size of every file, and the loader refuses a file whose size or hash does not match, so a corrupted or half-published release cannot load. Only SHA-256 is verified at load; the KMS signature on `active.json` is not (see [docs/v1-scope.md](docs/v1-scope.md)). The ONNX risk classifier loads the active artifact at start, reuses the session, and checks the manifest every few minutes to hot-swap a release; a failed refresh or a manifest blip keeps the last loaded model serving, and a missing artifact or inference failure falls back to `standard`.
+
+**Logging and telemetry.** A handler binds non-content metadata (document id/name/size, tenant, stage, message id) into a `ContextVar`; a logging filter copies it onto every record emitted in that request and the JSON formatter renders it top-level, so business-layer log calls need no explicit fields. A deny-list drops `question`, `text`, `piiBlock`, `value`, `prompt`, and `answer` by name, including nested mappings, before any formatter sees the record. The OTLP exporter is created only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, so tests get working tracer and meter providers without network access; tests inject an in-memory exporter, which uses a simple processor, while production uses the OTLP exporter with a batch processor (ADR-0017).
+
 ### CI and test fixtures
 
 8.1 GitHub Actions
@@ -556,4 +585,9 @@ InsufficientContext; no Geneva citation
 M10
 alice tries to upload
 UI
+
+8.4 Local test doubles and fixtures
+- Upload and registration. The UI mock exposes a fake presigned PUT at `${origin}/mock-uploads/:docId`. It reads the signed `x-amz-meta-sha256`, compares it with the declared hash, and flips the record from `UPLOADING` to `REGISTERED`; a missing or mismatched header fails closed, mirroring S3 plus the file-registration worker. Backend unit fakes return a fixed presigned URL and never call S3.
+- Tokens. Backend tests sign real RS256 tokens with a generated RSA key and a `FakeJwksClient`, so issuer, audience, expiry, `azp`, and algorithm-confusion checks run without Keycloak. The UI test helper mints an unsigned `alg: none` token and the MSW API reads the claims without verifying the signature; this is mock-layer only and never reaches the real API.
+- Classifier fixtures. `risk_training.jsonl` spans both tiers, `guard_cases.jsonl` spans benign and injection, and `classifier_models/risk/` holds a trained ONNX model, `metrics.json` with a real holdout metric, and `manifest.json` whose SHA-256 matches the model. The fixture tests assert tier and label coverage, the manifest hash, and that the reported metric came from a non-empty holdout. `glossary.json` seeds `rag-glossary`.
 
