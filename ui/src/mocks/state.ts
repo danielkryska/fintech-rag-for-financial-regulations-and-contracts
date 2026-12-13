@@ -341,11 +341,6 @@ export function archiveMockDocument(
 
 export type MockUploadResult = "registered" | "not-found" | "mismatch";
 
-/**
- * Dev/test only: emulate the registration worker's metadata check. S3 stores the
- * presigned ``x-amz-meta-sha256`` value on the object; registration fails closed
- * when it is missing or does not equal the declared hash.
- */
 export function registerMockUpload(
   docId: string,
   sha256: string | null,
