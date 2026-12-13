@@ -1,5 +1,3 @@
-"""WORM stream audit: open, close, cancel, and quota decisions only."""
-
 from __future__ import annotations
 
 from datetime import UTC, datetime

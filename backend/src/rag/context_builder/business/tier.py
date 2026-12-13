@@ -1,10 +1,4 @@
-"""Final risk tier: the stage-2 evidence check (ADR-0022, proposed).
-
-A low provisional tier survives only when the reranker ran and did not fall
-back, its top-1 score and margin clear the thresholds, every selected passage
-comes from a general-class document, and no placeholder key occurs in a
-passage. Anything else is promoted to standard; uncertainty never routes low.
-"""
+"""Final risk tier; uncertainty never routes low."""
 
 from __future__ import annotations
 

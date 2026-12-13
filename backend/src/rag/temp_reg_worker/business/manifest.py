@@ -1,13 +1,4 @@
-"""Deterministic manifest and processed-key layout for the processed store.
-
-``contentHashes`` maps every child chunk id to the content hash of its embedding
-text, as defined by :mod:`rag.commons.embedding_text`: the section path, a blank
-line, then the redacted core text without the overlap head and tail, SHA-256
-after NFC normalisation and whitespace collapsing. C4 reuses the same hash as
-its embedding-cache key, so re-ingesting unchanged text reuses the cached
-vector. Parent chunks are kept in ``chunks.json`` but are not embedded and
-therefore get no hash.
-"""
+"""Processed-store manifest; ``contentHashes`` maps each child chunk id to its embedding hash."""
 
 from __future__ import annotations
 

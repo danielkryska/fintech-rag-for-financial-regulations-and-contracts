@@ -1,10 +1,4 @@
-"""Representation: the Lambda entry point for the PDF extraction worker.
-
-The worker consumes the ``rag-pdf.fifo`` SQS batch. One message is one unit of
-work; a transient failure is reported as a batch item failure so SQS redelivers
-it, and a permanent failure is acknowledged. Logs carry document metadata and
-codes only, never document text.
-"""
+"""Lambda entry point for the PDF extraction worker; never log document text."""
 
 from __future__ import annotations
 
@@ -71,7 +65,7 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
                 )
                 if exc.is_transient:
                     failures.append({"itemIdentifier": message.message_id})
-            except Exception:  # an unexpected failure is retried, then redriven
+            except Exception:
                 logger.error(
                     "pdf_worker message_id=%s outcome=retry code=INTERNAL latency_ms=%.2f",
                     message.message_id,

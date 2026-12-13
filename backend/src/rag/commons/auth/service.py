@@ -96,7 +96,7 @@ class AuthService:
                 "token verification failed",
                 cause=exc,
             ) from exc
-        except Exception as exc:  # JWKS fetch or key decoding failed
+        except Exception as exc:
             raise PermanentError(
                 ErrorCode.INVALID_TOKEN,
                 "token verification failed",

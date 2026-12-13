@@ -6,8 +6,6 @@ from enum import StrEnum
 
 
 class ProcessingStep(StrEnum):
-    """Ordered processing steps of the ingestion pipeline."""
-
     REGISTER = "REGISTER"
     EXTRACT = "EXTRACT"
     REDACT = "REDACT"

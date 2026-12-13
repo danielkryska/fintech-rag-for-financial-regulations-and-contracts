@@ -1,10 +1,4 @@
-"""Entitlements to mandatory search filters, fail closed.
-
-An empty group set or class set means no retrieval call is made. The contract's
-``docClass`` is a single value, so it is set only when the caller is entitled to
-exactly one class; the entitlement filter is also applied to the returned hits
-so a multi-class caller never sees a disallowed class.
-"""
+"""Entitlements to mandatory search filters; an empty set fails closed."""
 
 from __future__ import annotations
 

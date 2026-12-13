@@ -1,12 +1,4 @@
-"""Representation: the Lambda entry point for the query BFF.
-
-Handler contract for the infrastructure step:
-
-    rag.bff.main.lambda_handler
-
-Logs carry the route, status, latency, tenant, and message id only. The
-question, chat context, request body, and both tokens are never logged.
-"""
+"""Lambda entry point for the query BFF; never log the question, body, or tokens."""
 
 from __future__ import annotations
 

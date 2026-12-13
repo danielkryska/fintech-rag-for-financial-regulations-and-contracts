@@ -1,5 +1,3 @@
-"""SSE framing and the Last-Event-ID parser."""
-
 from __future__ import annotations
 
 import re

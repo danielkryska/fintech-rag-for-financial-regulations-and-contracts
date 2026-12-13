@@ -1,10 +1,4 @@
-"""SQS publisher for the orchestrator's step-completion queue.
-
-Registration is the first pipeline step, so it reports its outcome to the
-orchestrator instead of touching the processing record itself. The queue is
-FIFO: the document id is the message group and ``docId:version:STEP`` the
-deduplication id, so a redelivered registration collapses onto the same notice.
-"""
+"""Registration queue; FIFO dedup id ``docId:version:STEP`` collapses redeliveries."""
 
 from __future__ import annotations
 

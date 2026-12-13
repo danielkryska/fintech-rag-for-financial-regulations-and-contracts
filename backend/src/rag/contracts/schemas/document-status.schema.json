@@ -2,7 +2,6 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://rag.local/contracts/document-status.schema.json",
   "title": "DocumentStatus",
-  "description": "Lifecycle status of a document record across the files and processing slices.",
   "type": "string",
   "enum": [
     "UPLOADING",

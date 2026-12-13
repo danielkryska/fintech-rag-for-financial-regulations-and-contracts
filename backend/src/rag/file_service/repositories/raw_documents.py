@@ -1,12 +1,4 @@
-"""S3 repository for the private raw-document bucket.
-
-The browser writes the binary directly with a presigned PUT; the binary never
-passes through API Gateway or the service. This repository owns the presign, the
-``HeadObject`` verification, and the bounded streaming read used by registration.
-The bucket configuration
-(private, versioned, SSE-KMS, block public access, CORS) is owned by the
-infrastructure step; this code assumes that contract.
-"""
+"""Raw-document bucket; the browser uploads directly with a presigned PUT."""
 
 from __future__ import annotations
 

@@ -1,10 +1,3 @@
-"""Deterministic intake limits and business-refusal reasons.
-
-These checks are cheap and run before any detection work. A refusal is a normal
-business outcome (a ``denied`` PreparedQueryMessage), not an error: the message
-is acknowledged and downstream retrieval is skipped.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass

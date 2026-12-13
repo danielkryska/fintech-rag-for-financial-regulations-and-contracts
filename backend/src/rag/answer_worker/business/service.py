@@ -1,13 +1,4 @@
-"""Business logic: generate a validated answer, re-hydrate it, and stream it.
-
-The model sees placeholders only and returns one JSON object
-(``{segments[], citations[]}``). The worker parses and validates the schema,
-the placeholders, the citation numbers, and PII-like strings, verifies the
-claims when the NLI repository is configured, regenerates once (a low tier
-escalates to the standard model once), and only then substitutes placeholders
-and streams status/token/citation/final/error events. The final audit and
-idempotent quota usage are committed before the final event.
-"""
+"""Generate a validated answer; the model sees placeholders only."""
 
 from __future__ import annotations
 

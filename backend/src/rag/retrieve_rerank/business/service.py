@@ -1,13 +1,4 @@
-"""Business logic: hybrid retrieval, fusion, and passage selection.
-
-The service verifies the hop token, passes a denied preparation result straight
-through, fails closed on empty entitlements, embeds the query, runs BM25 and
-dense k-NN in parallel with identical filters, fuses the ranks with the entity
-boost, reranks the top 20, keeps the best chunk per parent, and cuts at
-``RETRIEVE_TOP_N``. A reranker timeout or outage keeps the fused order; a
-threshold miss triggers one query rewrite and then the insufficient-context
-fallback.
-"""
+"""Hybrid retrieval; an empty entitlement set fails closed."""
 
 from __future__ import annotations
 

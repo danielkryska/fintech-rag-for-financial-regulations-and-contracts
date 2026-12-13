@@ -1,10 +1,4 @@
-"""DynamoDB access to the ``rag-temp-meta`` processing record for retries.
-
-The orchestrator owns every normal transition. This repository adds the one
-deliberate exception: a retry reset moves a quarantined record back to the failed
-step. The reset is conditional on the record still being quarantined, so two
-concurrent retries cannot both win.
-"""
+"""Retry reset of ``rag-temp-meta``; the conditional write stops two retries winning."""
 
 from __future__ import annotations
 

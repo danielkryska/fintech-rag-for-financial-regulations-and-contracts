@@ -1,13 +1,4 @@
-"""Directory repository: resolve a caller's groups and roles at query time.
-
-The file service never trusts ``groups``/``roles`` from the signed token. It
-reads them from the identity provider's administrative directory (ADR-0011,
-FR-04). The local stack uses Keycloak's admin REST API; a deployed environment
-reaches the same API over the private IdP path recorded in the Level 3 drawing.
-
-Only ids, group paths, and role names travel; no user attributes are read or
-logged.
-"""
+"""Resolve groups and roles from the directory; token claims are never trusted."""
 
 from __future__ import annotations
 

@@ -1,5 +1,3 @@
-"""Token counting and cost for the answer audit."""
-
 from __future__ import annotations
 
 from functools import lru_cache

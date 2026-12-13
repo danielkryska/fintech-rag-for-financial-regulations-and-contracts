@@ -1,10 +1,4 @@
-"""Representation: the Lambda entry point for the PII hydration worker.
-
-The worker consumes one ``rag-pii-hydration.fifo`` record per unit of work. A
-transient failure is reported as a batch item failure so SQS redelivers it; a
-permanent failure is acknowledged. Logs carry the message id, tenant, counts,
-and codes only, never the question, chat, or PII text.
-"""
+"""Lambda entry point for the PII hydration worker; never log the question or PII text."""
 
 from __future__ import annotations
 
@@ -71,7 +65,7 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
                 )
                 if exc.is_transient:
                     failures.append({"itemIdentifier": message.message_id})
-            except Exception:  # an unexpected failure is retried, then redriven
+            except Exception:
                 logger.error(
                     "pii_hydration message_id=%s outcome=retry code=INTERNAL latency_ms=%.2f",
                     message.message_id,

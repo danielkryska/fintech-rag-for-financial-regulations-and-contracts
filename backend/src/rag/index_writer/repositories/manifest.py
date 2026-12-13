@@ -1,5 +1,3 @@
-"""Read the processed manifest from the WORM processed store."""
-
 from __future__ import annotations
 
 from typing import Any

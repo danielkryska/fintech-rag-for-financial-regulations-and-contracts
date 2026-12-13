@@ -1,9 +1,4 @@
-"""Representation: the ASGI app for the edge stream.
-
-Routes: ``GET /stream/{msgId}`` (SSE) and ``POST /stream/{msgId}/cancel``.
-The app is stateless; the SSE response relays the Valkey stream entries. Logs
-carry the route, status, and message id only, never a token or answer text.
-"""
+"""ASGI app for the edge stream; never log a token or answer text."""
 
 from __future__ import annotations
 

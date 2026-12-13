@@ -1,5 +1,3 @@
-"""Name normalisation and stem keys for the tenant-scoped entity index."""
-
 from __future__ import annotations
 
 import unicodedata

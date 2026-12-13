@@ -1,9 +1,4 @@
-"""The bounded, short-lived entitlement cache (ADR-0011, at most 60 s).
-
-The cache stores directory-resolved entitlements, never signed token claims. It
-is bounded and safe across warm Lambda invocations. A resolution failure is not
-cached, so the next request tries the directory again and still fails closed.
-"""
+"""Bounded entitlement cache (at most 60 s); never stores signed token claims."""
 
 from __future__ import annotations
 

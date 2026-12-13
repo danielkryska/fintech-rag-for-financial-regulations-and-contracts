@@ -1,5 +1,3 @@
-"""Valkey Streams reader and cancel-key writer for the edge."""
-
 from __future__ import annotations
 
 from typing import Any

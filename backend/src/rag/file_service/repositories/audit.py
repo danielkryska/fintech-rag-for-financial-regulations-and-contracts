@@ -1,8 +1,4 @@
-"""WORM audit repository: append-only JSON with ``If-None-Match: *``.
-
-A create-only write makes the audit store effectively write-once; an HTTP 412
-means the same audit entry already exists and is treated as success.
-"""
+"""Append-only WORM audit; a 412 means the entry already exists and is success."""
 
 from __future__ import annotations
 

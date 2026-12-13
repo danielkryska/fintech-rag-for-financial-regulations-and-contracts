@@ -1,5 +1,3 @@
-"""Representation: route an API Gateway request to the question or feedback handler."""
-
 from __future__ import annotations
 
 from typing import Any

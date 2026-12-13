@@ -1,10 +1,3 @@
-"""Deterministic follow-up resolution against the in-memory chat context.
-
-A short question that leans on a reference ("it", "they", "the same one") or a
-follow-up opener ("and what about") is made standalone by prefixing the most
-recent prior user turn. No model call; the chat context is already redacted.
-"""
-
 from __future__ import annotations
 
 import re

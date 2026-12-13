@@ -1,10 +1,4 @@
-"""Classifier artifact manifests.
-
-The published bundle carries one ``active.json`` at the bucket root and one
-directory per model (``guard/``, ``nli/``, ``risk/``). Every file is addressed
-by the SHA-256 recorded in the manifest, so a loader can reject a corrupted or
-partially replaced artifact.
-"""
+"""Classifier manifests; every file is addressed by the SHA-256 in ``active.json``."""
 
 from __future__ import annotations
 

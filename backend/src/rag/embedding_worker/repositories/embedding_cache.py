@@ -1,10 +1,4 @@
-"""Read and write the content-hash embedding cache in ``rag-chunks``.
-
-The embedding worker is the single owner and writer of the cache (ADR-0024).
-Cache items are keyed by ``EMB#<embeddingModel>#<contentHash>``; the vector is
-stored as little-endian float32 binary. A hit costs no model call, and a write is
-idempotent by key so a redelivery can overwrite the same item safely.
-"""
+"""Content-hash embedding cache in ``rag-chunks``; key ``EMB#<model>#<contentHash>``."""
 
 from __future__ import annotations
 

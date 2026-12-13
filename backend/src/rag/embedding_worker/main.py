@@ -1,10 +1,4 @@
-"""Representation: the Lambda entry point for the embedding worker.
-
-The worker consumes ``rag-embedding.fifo`` with a batch size of one. One message
-is one ``EmbedJob``; a transient failure is reported as a batch item failure so
-SQS redelivers it, and a permanent failure is acknowledged. Logs carry document
-metadata and codes only, never chunk text or a vector.
-"""
+"""Lambda entry point for the embedding worker; never log chunk text or a vector."""
 
 from __future__ import annotations
 
@@ -72,7 +66,7 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
                 )
                 if exc.is_transient:
                     failures.append({"itemIdentifier": message.message_id})
-            except Exception:  # an unexpected failure is retried, then redriven
+            except Exception:
                 logger.error(
                     "embedding_worker message_id=%s outcome=retry code=INTERNAL latency_ms=%.2f",
                     message.message_id,

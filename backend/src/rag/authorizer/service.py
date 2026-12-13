@@ -1,13 +1,4 @@
-"""Business logic: verify the token, forward claims, allow or deny.
-
-The authorizer authenticates only. It verifies RS256, issuer, audience
-``rag-bff``, ``exp``/``nbf``, and ``azp``; it then forwards the signed
-``groups``/``roles`` claims unmodified. It never resolves entitlements or calls
-the directory; the file service/BFF do that at query time (ADR-0011).
-
-The JWKS fetch is owned by ``AuthService`` (the repository layer). This service
-keeps the bounded 60 s allow cache and never stores the clear token.
-"""
+"""Verify the token and forward claims; entitlements are resolved at query time."""
 
 from __future__ import annotations
 

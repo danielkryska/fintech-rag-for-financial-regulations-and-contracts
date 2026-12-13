@@ -1,9 +1,3 @@
-"""EventBridge publication of the processed-document hand-off.
-
-An ACL or class edit on an INDEXED document reuses the same event the promotion
-worker publishes, so the indexing rule routes both through ``rag-indexing``.
-"""
-
 from __future__ import annotations
 
 from typing import Any

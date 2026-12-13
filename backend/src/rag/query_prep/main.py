@@ -1,10 +1,4 @@
-"""Representation: the Lambda entry point for the query-preparation worker.
-
-The worker consumes one ``rag-query-prep.fifo`` record per unit of work. A
-transient failure is reported as a batch item failure so SQS redelivers it; a
-permanent failure is acknowledged. Logs carry the message id, tenant, guard and
-tier codes, counts, and codes only, never the question.
-"""
+"""Lambda entry point for the query-preparation worker; never log the question."""
 
 from __future__ import annotations
 
@@ -71,7 +65,7 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
                 )
                 if exc.is_transient:
                     failures.append({"itemIdentifier": message.message_id})
-            except Exception:  # an unexpected failure is retried, then redriven
+            except Exception:
                 logger.error(
                     "query_prep message_id=%s outcome=retry code=INTERNAL latency_ms=%.2f",
                     message.message_id,

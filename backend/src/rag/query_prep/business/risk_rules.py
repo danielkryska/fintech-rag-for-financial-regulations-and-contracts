@@ -1,8 +1,4 @@
-"""Stage-1 provisional risk tier: deterministic rules plus a classifier hook.
-
-Rules that prove a higher-risk intent always win over a low-tier classifier
-result.
-"""
+"""Stage-1 provisional risk tier; a higher-risk rule always wins over a low-tier result."""
 
 from __future__ import annotations
 

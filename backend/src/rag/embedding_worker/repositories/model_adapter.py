@@ -1,5 +1,3 @@
-"""The embedding worker's model adapter, shared from ``rag.commons``."""
-
 from __future__ import annotations
 
 from rag.commons.model_adapter import (

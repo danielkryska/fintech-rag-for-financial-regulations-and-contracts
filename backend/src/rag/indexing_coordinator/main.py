@@ -1,11 +1,4 @@
-"""Representation: the Lambda entry point for the indexing coordinator.
-
-The worker consumes the standard ``rag-indexing`` queue. One message is one
-``FileProcessed`` event; a transient failure is reported as a batch item failure
-so SQS redelivers it, and a permanent failure is acknowledged so the queue's
-redrive policy can move it to the dead-letter queue. Logs carry document
-metadata and codes only, never the event payload.
-"""
+"""Lambda entry point for the indexing coordinator; never log the event payload."""
 
 from __future__ import annotations
 
@@ -73,7 +66,7 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
                 )
                 if exc.is_transient:
                     failures.append({"itemIdentifier": message.message_id})
-            except Exception:  # an unexpected failure is retried, then redriven
+            except Exception:
                 logger.error(
                     "indexing_coordinator message_id=%s outcome=retry code=INTERNAL "
                     "latency_ms=%.2f",

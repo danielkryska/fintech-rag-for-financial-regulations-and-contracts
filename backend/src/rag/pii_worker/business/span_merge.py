@@ -1,5 +1,3 @@
-"""Merge rule and NER spans, clipping overlaps instead of losing text."""
-
 from __future__ import annotations
 
 from collections.abc import Sequence

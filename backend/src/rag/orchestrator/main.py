@@ -1,11 +1,3 @@
-"""Representation: the Lambda entry point for the processing orchestrator.
-
-The orchestrator consumes the ``rag-orchestrator.fifo`` SQS batch. One message is
-one unit of work; a transient failure is reported as a batch item failure so SQS
-redelivers it, and a permanent failure is acknowledged so the queue's redrive
-policy moves it to the dead-letter queue.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -71,7 +63,7 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
                 )
                 if exc.is_transient:
                     failures.append({"itemIdentifier": message.message_id})
-            except Exception:  # an unexpected failure is retried, then redriven
+            except Exception:
                 logger.error(
                     "orchestrator message_id=%s outcome=retry code=INTERNAL latency_ms=%.2f",
                     message.message_id,

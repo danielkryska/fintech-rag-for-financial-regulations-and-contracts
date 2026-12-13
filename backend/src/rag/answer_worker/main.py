@@ -1,10 +1,4 @@
-"""Representation: the Lambda entry point for the answer worker.
-
-The worker consumes one ``rag-answer.fifo`` record per unit of work. A
-transient failure is reported as a batch item failure; a permanent failure is
-acknowledged. Logs carry the message id, tenant, outcome, counts, and codes
-only, never the prompt or answer text.
-"""
+"""Lambda entry point for the answer worker; never log the prompt or answer text."""
 
 from __future__ import annotations
 
@@ -73,7 +67,7 @@ async def _handle(event: Any, application: Application) -> dict[str, Any]:
                 )
                 if exc.is_transient:
                     failures.append({"itemIdentifier": message.message_id})
-            except Exception as exc:  # an unexpected failure is retried, then redriven
+            except Exception as exc:
                 with bind_log_fields(error=type(exc).__name__, stack=_stack(exc)):
                     logger.error(
                         "answer_worker message_id=%s outcome=retry code=INTERNAL latency_ms=%.2f",

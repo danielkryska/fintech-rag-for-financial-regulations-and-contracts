@@ -1,14 +1,4 @@
-"""The in-process authorizer result cache.
-
-The cache stores allow decisions for at most 60 s, keyed by a SHA-256 digest of
-the method ARN and token. The clear token is never retained. The service caps an
-entry's lifetime by the token's own expiry, so a cached allow can never outlive
-the token. The cache is bounded and safe across warm Lambda invocations.
-
-Caching is expressed as a decorator over the authorizer's decision function.
-``functools.lru_cache`` cannot be used here: it has no TTL and no per-entry
-expiry cap, so a cached allow could outlive the token it was derived from.
-"""
+"""Bounded allow cache (at most 60 s); a cached allow never outlives the token."""
 
 from __future__ import annotations
 
