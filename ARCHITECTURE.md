@@ -469,7 +469,7 @@ Logs carry metadata and codes only: document or message ids, tenant, stage, coun
 ### CI and test fixtures
 
 8.1 GitHub Actions
-CI runs static checks and unit tests only; no emulator, no models, no end-to-end runs. Pin every action to a commit SHA, and the Terraform version in .terraform-version.
+CI runs static checks and unit tests only; no emulator, no models, no end-to-end runs. Pin every action to a commit SHA, and the Terraform version in .terraform-version. The workflow below is illustrative and abbreviated: `.github/workflows/ci.yml` is the source of truth, pins every action to a commit SHA, and also runs the `ner` job against `local/ner-service` (ruff, mypy, pytest).
 name: ci
 on:
   pull_request:

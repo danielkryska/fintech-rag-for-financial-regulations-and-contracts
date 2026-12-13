@@ -6,8 +6,9 @@ is not reduced: it is exercised end to end, with synthetic data only.
 
 v1 runs in two profiles. The **target AWS production profile** is described by
 [ADR-0001](../ADR/0001-llm-hosting-and-selection.md) through
-[ADR-0022](../ADR/0022-risk-tier-classification-for-low-risk-queries.md) and stays the source of
-truth. The **local prototype profile** is described by
+[ADR-0022](../ADR/0022-risk-tier-classification-for-low-risk-queries.md), together with
+[ADR-0024](../ADR/0024-embedding-cache-ownership-and-placement.md) and
+[ADR-0025](../ADR/0025-server-side-pii-rehydration.md), and stays the source of truth. The **local prototype profile** is described by
 [ADR-0023](../ADR/0023-local-prototype-profile.md) and runs the same code, contracts, stores,
 queues, security rules, and evaluation method on local stand-in infrastructure at zero cost.
 

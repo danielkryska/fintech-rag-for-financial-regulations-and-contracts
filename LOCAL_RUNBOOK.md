@@ -27,11 +27,11 @@ Podman), GNU Make, Python 3.12 with Poetry, and Node.js 22.
    outputs; `local/.env.local` carries the matching values for host-facing runs such as the
    integration tests.
 4. Run the backend gates with `make lint` and `make test` (they also run the UI lint, type check,
-   and tests when `ui/package.json` exists). `make test` runs unit tests only, excluding the
-   `integration` marker. `make smoke` runs the `smoke`-marked subset of the integration tests
-   (cited answer, denial, cancel, rerank timeout, ingest-to-index/search) as the fast end-to-end
-   path against the running stack from step 3; the full `pytest -m integration` suite stays the
-   pre-merge run.
+   and tests when `ui/package.json` exists). `make test` runs the backend tests that are not
+   marked `integration` (the unit and contract suites). `make smoke` runs the `smoke`-marked
+   subset of the integration tests (cited answer, denial, cancel, rerank timeout,
+   ingest-to-index/search) as the fast end-to-end path against the running stack from step 3;
+   the full `pytest -m integration` suite stays the pre-merge run.
 5. Run the UI dev server with `cd ui && npm install && npm run dev`, then open
    <http://localhost:5173>. `make bootstrap` already copied `ui/.env.example` to `ui/.env.local`;
    edit that file to override the defaults, then restart the dev server.
